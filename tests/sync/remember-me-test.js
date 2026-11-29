@@ -25,5 +25,12 @@ T('a browser without the password API: nothing breaks', run(true, 'owner', 'secr
 T('the app itself never keeps a password (only the username and the Property ID)', !/localStorage\.setItem\('maha\.remember(Pass|Password|Pw)/i.test(src) && src.includes("localStorage.setItem('maha.rememberUser',un)"));
 T('the sign-in fields are named for the browser (username, password)', src.includes('<input id="lgUser" name="username" autocomplete="username"') && src.includes('<input id="lgPass" name="password" type="password" autocomplete="current-password"'));
 T('offered after a hotel sign-in worked (cloud and local), not for provider accounts', src.includes('return}offerSavePassword(un,pw);staffEnter(r.h,r.u);') && src.includes('offerSavePassword(un,pw);staffEnter(h,u);') && cut('const want=lgTargetSys;enterProvider(', 'offerSavePassword(un,pw);staffEnter(r.h,r.u)').indexOf('offerSavePassword') < 0);
+/* the look of the sign-in box */
+const eye=cut('function lgEyeSvg(', 'function offerSavePassword(');
+const E=new Function(eye+';return lgEyeSvg')();
+T('the password eye is crossed out (closed) while the password is hidden', /M4 4l16 16/.test(E(false)));
+T('the password eye is open (not crossed) while the password is shown', !/M4 4l16 16/.test(E(true)) && /circle/.test(E(true)));
+T('the username box has the person icon and the password box the key icon', src.includes("${ic('user',19)}</span><input id=\"lgUser\"") && src.includes("${ic('key',19)}</span><input id=\"lgPass\""));
+T('clicking the eye swaps the icon, the type and the label', src.includes("b.innerHTML=lgEyeSvg(shown);b.setAttribute('aria-label',shown?'Hide password':'Show password')"));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
