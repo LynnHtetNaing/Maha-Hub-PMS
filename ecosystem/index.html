@@ -3041,6 +3041,7 @@ html[data-mode=dark] .idlelock .eco-field input:-webkit-autofill,html[data-mode=
 .eco-shell .eco-login .eco-form .eco-lbl{font-size:12.5px;gap:3px}
 .eco-shell.eco-dk .eco-form .eco-lbl{color:#c9d1d6}
 .shdd{position:relative}
+.shdd-note{display:block;margin-top:6px;color:#0f766e;font-size:12.5px;font-weight:600}.eco-shell.eco-dk .shdd-note{color:#7fd3b9}
 .shdd-native{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
 .eco-field .shdd-btn{flex:1;display:flex;align-items:center;justify-content:space-between;place-items:normal;gap:8px;border:0;background:transparent;color:var(--ink);padding:9px 0;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:left;min-width:0;width:auto}
 .shdd-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shdd-lbl.shph{color:#a79c8c;font-weight:600}
@@ -3098,7 +3099,7 @@ html .modal .mx,html[data-skin="modern"] .modal .mx,html .modal.ncenter .mx,.txm
 .modal .mx svg,.bkp .mx svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;fill:none;display:block}
 @media (max-width:700px){html .modal .mx,html[data-skin="modern"] .modal .mx,html .modal.ncenter .mx,.txmodal .mx,.bkp .mx{width:36px!important;height:36px!important;flex:0 0 36px!important}.modal .mx svg,.bkp .mx svg{width:18px;height:18px}.selpg .sp-expx{width:36px;height:36px;flex:0 0 36px}.mfa2-x{width:36px;height:36px}}
 </style>
-</head><body><script>try{var h=location.hostname,p=location.pathname.toLowerCase(),n='Maha PMS';if(h.indexOf('console.')===0)n='Maha Provider';else if(h.indexOf('solutions.')===0||p==='/solutions'||p==='/solutions/')n='Maha Solutions';var sw=null,m='';try{sw=JSON.parse(sessionStorage.getItem('maha.switching')||'null');sessionStorage.removeItem('maha.switching')}catch(e){}if(sw&&sw.name&&sw.at&&Date.now()-sw.at<30000){n=sw.name;m=sw.msg||''}else{var r='';try{r=sessionStorage.getItem('mahahub.sess')||localStorage.getItem('mahahub.sess')||''}catch(e){}if(p.indexOf('/solutions-booking')===0||(r.indexOf('"standalone":"book"')>-1&&r.indexOf('"provider":true')<0))n='Maha Booking'}var d=false;try{d=localStorage.getItem('maha.pref.mode')==='dark'}catch(e){}if(window.MahaLoader)MahaLoader.show({name:n,dark:d,msg:m})}catch(e){}</script><div id="app"></div><div id="toast" role="status" aria-live="polite"></div><div id="print"></div>
+</head><body><script>try{var h=location.hostname,p=location.pathname.toLowerCase(),n='Maha PMS';if(h.indexOf('console.')===0)n='Maha Provider';else if(h.indexOf('solutions.')===0||p==='/solutions'||p==='/solutions/')n='Maha Solutions';var sw=null,m='',r='';try{r=sessionStorage.getItem('mahahub.sess')||localStorage.getItem('mahahub.sess')||''}catch(e){}try{sw=JSON.parse(sessionStorage.getItem('maha.switching')||'null');sessionStorage.removeItem('maha.switching')}catch(e){}if(sw&&sw.name&&sw.at&&Date.now()-sw.at<30000){n=sw.name;m=sw.msg||''}else{if(p.indexOf('/solutions-booking')===0||(r.indexOf('"standalone":"book"')>-1&&r.indexOf('"provider":true')<0))n='Maha Booking'}var d=false;try{d=!!r&&localStorage.getItem('maha.pref.mode')==='dark'}catch(e){}if(window.MahaLoader)MahaLoader.show({name:n,dark:d,msg:m})}catch(e){}</script><div id="app"></div><div id="toast" role="status" aria-live="polite"></div><div id="print"></div>
 <script>const ICON="/brand/maha/pms-icon-96.png";
 const ICON_BAR="/brand/maha/gate-gold.png";
 const ECO_HERO="/brand/login-hero-bg.jpg";
@@ -5507,11 +5508,13 @@ const DEFAULT_RULES={
   postRoomAfterChecks:true,
   guestFolioHidesRemark:true,
   requireDayShiftsForCloseDay:false,   /* off until the provider switches it on for a real hotel */
+  morningFirstAfterCloseDay:true,   /* after a Close Day the first shift of the new business date is Morning: only Morning can be chosen until a Morning shift of that date has been opened */
   blockNightAfterCloseDay:true,   /* after the Close Day nobody can open the Night shift of the new business date until an Afternoon shift of that date is open, or the Night period (22:00) has come */
   simpleShifts:true,   /* ON for every hotel: a shift is only a label chosen at sign-in, cash is a personal optional record, nothing blocks Close Day. Off = the strict cash control below */
   flexibleShiftLogin:false   /* off: a person with an unclosed shift always continues it. On: they choose any shift at sign-in */
 };
 const RULE_META=[
+  {k:'morningFirstAfterCloseDay',title:'Morning first after Close Day',blurb:'After Close Day, the first shift of the new business date is Morning: Morning is chosen for the person and the other shifts cannot be chosen until a Morning shift of that date has been opened. Switch it off for a hotel that has no Morning shift.'},
   {k:'blockNightAfterCloseDay',title:'Night shift after Close Day',blurb:'After Close Day, the Night shift of the new business date cannot be opened until an Afternoon shift of that date is open, or the Night period (from 22:00) has come. The night person goes on as Morning.'},
   {k:'simpleShifts',title:'Simple shifts',blurb:'On: a shift is only a label chosen at sign-in; opening and closing cash are optional personal records; a closed shift can be opened again on the same business date; Close Day never waits for shifts. Off: the strict cash control below (shared opening float, count at close, no reopen).'},
   {k:'allowCheckBackSameDay',title:'Allow check-back same day',blurb:'After check-out, guest may check back in on the same business day before Close Day. Turn off to block check-back entirely.'},
@@ -9059,12 +9062,16 @@ function shiftFitsNow(h,name){const p=shiftPeriod(h,name);if(!p)return true;cons
   return false}
 /* After a Close Day the hotel is on a new business date. Its Night shift is for the end of that day, so it opens only when an Afternoon shift of the date is open, or the clock has reached 22:00 on that date.
    Before the Close Day (the night is still running: the business date is yesterday after midnight, or it is 22:00 or later) Night opens as usual. */
+/* After a Close Day the new business date starts with a Morning shift (the night person goes on as Morning): until one exists, only Morning can be chosen. */
+function morningFirstLocked(h){if(!h||!h.set||!h.set.bd||!(h.audits||[]).length)return false;return !(h.shifts||[]).some(x=>x.bd===h.set.bd&&x.name==='Morning'&&!x.virtual)}
 function nightBlockedNow(h){if(!h||!h.set||!h.set.bd)return false;const t=tzp(Date.now(),dispZone()),ty=t.y+'-'+t.m+'-'+t.d,now=+t.h*60+ +t.mi,bd=h.set.bd;
   if((h.shifts||[]).some(x=>x.bd===bd&&x.name==='Afternoon'&&!x.virtual))return false;
   if(bd<ty)return false;
   if(bd===ty&&now>=22*60)return false;
   return true}
-async function shiftCheckOk(h,name){if(shiftFitsNow(h,name))return true;const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone());return !!(await shiftAsk(name,p,t))}
+async function shiftCheckOk(h,name){if(shiftFitsNow(h,name))return true;
+  if(name==='Morning'&&ruleOn(h,'morningFirstAfterCloseDay')&&morningFirstLocked(h))return true;   /* Morning is the only shift allowed now (after the Close Day): no question */
+  const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone());return !!(await shiftAsk(name,p,t))}
 /* The Shift drop-down on the sign-in page is our own list (the browser draws its own list in its own colours and ignores Dark). The real <select id="lgShiftSel">
    stays (hidden) as the place that keeps the value, so everything that reads it keeps working. */
 function shddSync(){const sel=$('#lgShiftSel'),lb=$('#shLbl');if(!sel||!lb)return;const ph=!sel.value,o=sel.options[sel.selectedIndex];lb.textContent=ph||!o?'Select your shift':o.textContent.replace(/\s+/g,' ').trim();lb.classList.toggle('shph',ph)}
@@ -9107,8 +9114,9 @@ function ecoPreviewHotel(){
 }
 /* The pages before a system opens (Sign in, Warning, Select System, Select Property) are always Light when first seen.
    Their Light/Dark button only lasts for this browser tab and never touches the mode a person uses inside a system. */
-function preMode(){try{return sessionStorage.getItem('maha.pre.mode')==='dark'?'dark':'light'}catch(e){return 'light'}}
-function setPreMode(m){try{sessionStorage.setItem('maha.pre.mode',m)}catch(e){}}
+var PRE_MODE='light';   /* kept in memory only: a refresh, a new sign-in or anything beyond starts Light again, and it never touches the mode used inside a system */
+function preMode(){return PRE_MODE}
+function setPreMode(m){PRE_MODE=m==='dark'?'dark':'light'}
 function lgDark(){return !IS_APP&&preMode()==='dark'}
 function showLogin(msg){
   /* no one is signed in: the sign-in page keeps its own light look, never the Dark theme - skinIsModern() is
@@ -9125,7 +9133,7 @@ function showLogin(msg){
   if(lgTargetSys&&!hotelSystems(preview,null).some(s=>s.kind===lgTargetSys&&CHOOSER_OPEN.includes(s.kind)))lgTargetSys=null;
   try{applySysPath(lgTargetSys||null)}catch(e){}
   const lgOpen=!!(lgTargetSys||lgProvider), lgChosen=!!lgTargetSys;
-  document.getElementById('app').innerHTML=`<div class="eco-shell${hostRole()==='console'?' eco-console':''}${lgOpen?' is-signin':''}${lgChosen?' is-chosen':''}${lgTargetSys==='book'?' is-booking-login':''}${(!lgOpen&&lgDark())?' eco-dk':''}">
+  document.getElementById('app').innerHTML=`<div class="eco-shell${hostRole()==='console'?' eco-console':''}${lgOpen?' is-signin':''}${lgChosen?' is-chosen':''}${lgTargetSys==='book'?' is-booking-login':''}${lgDark()?' eco-dk':''}">
   <section class="eco-hero" style="--eco-photo:url('${ECO_HERO}')" aria-label="Maha Hub ecosystem">
     <div class="eco-hero-bg" aria-hidden="true"></div>
     <div class="eco-leaves" aria-hidden="true"></div>
@@ -9159,7 +9167,7 @@ function showLogin(msg){
         <label><span>Password</span><div class="eco-field"><span class="eco-ico-in" aria-hidden="true">${ic('key',19)}</span><input id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Password"><button type="button" id="lgEye" aria-label="Show password" title="Show password">${lgEyeSvg(false)}</button></div></label>
         ${IS_APP?'<label><span>Property ID</span><div class="eco-field"><span class="eco-ico-in" aria-hidden="true">⌂</span><input id="lgProp" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Property ID"></div></label>':''}
         <div id="lgExtra"${(lgTargetSys==='book'||(location.hostname||'').toLowerCase().startsWith('booking.'))?' hidden':''}>
-          <div id="shWrap" class="eco-lbl"><span>Shift</span><div class="eco-field shdd"><span class="eco-ico-in" aria-hidden="true">${LG_CLOCK}</span><select id="lgShiftSel" class="shdd-native" aria-label="Shift" tabindex="-1" aria-hidden="true"><option value="" disabled selected>Select your shift</option>${SHIFT_DEFS.map(d=>`<option value="${d[0]}">${shiftLabel(d)}</option>`).join('')}</select><button type="button" class="shdd-btn" id="shBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Shift"><span class="shdd-lbl shph" id="shLbl">Select your shift</span><svg class="shdd-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><ul class="shdd-list" id="shList" role="listbox" hidden></ul></div></div>
+          <div id="shWrap" class="eco-lbl"><span>Shift</span><div class="eco-field shdd"><span class="eco-ico-in" aria-hidden="true">${LG_CLOCK}</span><select id="lgShiftSel" class="shdd-native" aria-label="Shift" tabindex="-1" aria-hidden="true"><option value="" disabled selected>Select your shift</option>${SHIFT_DEFS.map(d=>`<option value="${d[0]}">${shiftLabel(d)}</option>`).join('')}</select><button type="button" class="shdd-btn" id="shBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Shift"><span class="shdd-lbl shph" id="shLbl">Select your shift</span><svg class="shdd-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><ul class="shdd-list" id="shList" role="listbox" hidden></ul></div><small class="shdd-note" id="shNote" hidden></small></div>
         </div>
         <div class="eco-row auth-row"><label class="eco-check"><input type="checkbox" id="lgRemember"> Remember me</label><button type="button" class="eco-link gold" id="lgForgot">Forgot password?</button></div>
         <div class="eco-err" id="lgErr" role="alert"></div>
@@ -9175,8 +9183,10 @@ function showLogin(msg){
   try{const pf=sessionStorage.getItem('maha.prefill');if(pf){sessionStorage.removeItem('maha.prefill');const o=JSON.parse(pf);if(o&&typeof o.u==='string'&&$('#lgUser'))$('#lgUser').value=o.u}}catch(e){}
   /* the Shift line: the person must choose one (the one that fits the time now is marked); nothing is chosen for them */
   const nowShift=suggestShift();
-  const paintShiftOptions=()=>{const sel=$('#lgShiftSel');if(!sel)return;const f=findStaff($('#lgUser').value.trim().toLowerCase()),night=!!(f&&nightOkFor(f.u,f.h));
-    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(d[0]==='Night'&&f&&(!night||(ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h))))});
+  const paintShiftOptions=()=>{const sel=$('#lgShiftSel');if(!sel)return;const f=findStaff($('#lgUser').value.trim().toLowerCase()),night=!!(f&&nightOkFor(f.u,f.h)),mf=!!(f&&ruleOn(f.h,'morningFirstAfterCloseDay')&&morningFirstLocked(f.h));
+    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(mf&&d[0]!=='Morning')||(d[0]==='Night'&&f&&(!night||(ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h))))});
+    if(mf)lgShift='Morning';   /* the only choice: it is chosen for the person */
+    {const nt=$('#shNote');if(nt){nt.hidden=!mf;nt.textContent=mf?'Close Day was done. Sign in as Morning first.':''}}
     if(lgShift&&[...sel.options].some(o=>o.value===lgShift&&!o.disabled))sel.value=lgShift;else{lgShift=null;sel.value=''}shddSync()};
   const setShift=v=>{lgShift=v||null;const sel=$('#lgShiftSel');if(sel)sel.value=v||'';shddSync();try{hint()}catch(e){}};
   const syncBookingLoginFields=()=>{
@@ -9398,6 +9408,7 @@ function doLogin(){
      Everybody who signs in to Maha PMS chooses a shift: there are no more no-shift people at the sign-in */
   if(lgTargetSys&&lgTargetSys!=='hub'){s={name:'No shift'};DB.session=stampSession({hotel:hc,userId:u.id,noShift:true});log('Signed in');try{localStorage.setItem('maha.lastHotel.'+String(u.username||'').toLowerCase(),hc)}catch(e){}writeLiveSession(DB.session);saveDB();enterStaffSystem(h);return}
   if(!lgShift){err.textContent='Choose your shift.';return}
+  if(!s&&lgShift!=='Morning'&&ruleOn(h,'morningFirstAfterCloseDay')&&morningFirstLocked(h)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Close Day was done. The first shift of '+fd(h.set.bd)+' is Morning. Sign in as Morning first.';return}
   if(!s&&lgShift==='Night'&&!nightOkFor(u,h)){err.textContent='The Night shift is only for Front Office and HOD.';return}
   if(!s&&lgShift==='Night'&&ruleOn(h,'blockNightAfterCloseDay')&&nightBlockedNow(h)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Close Day was done. The Night shift of '+fd(h.set.bd)+' opens when the Afternoon shift is open, or from 22:00. Sign in as Morning until then.';return}
   /* a shift chosen outside its period (and the person is not just continuing it): ask once to check it is the right one. It is only a question - Confirm goes on, so a past shift can be opened again to fix something */
@@ -9427,7 +9438,7 @@ function clearPending(){dropLogin(PEND_KEY)}
 function getPending(){try{return JSON.parse(loginStore().getItem(PEND_KEY)||'null')}catch(e){return null}}
 async function signOut(silent,msg){
   if(!silent&&DB.session&&!DB.session.provider&&curShift()&&!curShift().noShift&&!simpleShifts(H)&&!await dlgConfirm('Sign out? Your shift stays open until you close it in My Shift & Cashier.'))return;
-  clearPending();
+  clearPending();PRE_MODE='light';
   if(DB.session){if(DB.session.provider){DB.provLog.unshift({at:Date.now(),user:user().name,a:'Provider signed out'});try{ALOG.add('','Sign in / out','Signed out');ALOG.send()}catch(e){}}else log('Signed out')}
   if(MahaAuth.on())MahaAuth.signOut();
   clearEntryTickets();DB.session=null;H=null;lgTargetSys=null;clearLiveSession();saveDB();closeAllModals();applySysPath(null);routeClear();showLogin(msg||(silent?'Your shift is closed. Sign in to open a new shift.':''))}
