@@ -9183,7 +9183,7 @@ function doLogin(){
   if(!un||!pw){err.textContent='Enter your username and password.';return}
   try{if($('#lgRemember')&&$('#lgRemember').checked){localStorage.setItem('maha.rememberUser',un);if($('#lgProp'))localStorage.setItem('maha.rememberProp',$('#lgProp').value.trim().toUpperCase())}else{localStorage.removeItem('maha.rememberUser');localStorage.removeItem('maha.rememberProp')}}catch(e){}
   const fail=()=>{fails++;if(fails>=5){lockUntil=Date.now()+60000;fails=0}err.textContent='Username or password is not correct.';$('#lgPass').value='';$('#lgPass').focus()};
-  const pv=MahaAuth.on()?null:DB.providers.find(x=>x.username===un);if(pv){if(pv.hash!==pwHash(pv.salt,pw))return fail();fails=0;
+  const pv=MahaAuth.on()?null:DB.providers.find(x=>x.username===un);if(pv){if(pv.hash!==pwHash(pv.salt,pw))return fail();fails=0;offerSavePassword(un,pw);
     const finish=(how)=>{const first=Object.keys(DB.hotels)[0];DB.session=stampSession({provider:true,userId:pv.id,hotel:first});H=DB.hotels[first];
       DB.provLog.unshift({at:Date.now(),user:pv.name,a:'Provider signed in'+(how?' ('+how+')':'')+(pv.email&&pv.emailAlerts!==false?' – alert emailed to '+pv.email:'')});writeLiveSession(DB.session);saveDB();applySysPath(null);renderShell();go(pv.mfa&&pv.mfa.enabled?'prov.home':'prov.account')};
     if(pv.mfa&&pv.mfa.enabled){providerSecondStep(pv,()=>finish('with Google Authenticator'));return}finish('');return}
@@ -9194,7 +9194,7 @@ function doLogin(){
       if(!r.ok){if(r.reason==='invalid')return fail();err.textContent=r.message||'Sign-in did not finish. Try again.';return}
       err.textContent='';try{PlatSet.begin()}catch(e){}   /* the shared codes and logos load in the background; the screen updates when they arrive */
       if(r.provider){   /* an admin may sign in on a system address too: password only on a device trusted for 14 days (limited, view only), else with the Authenticator */
-        const want=lgTargetSys;enterProvider(un,r.userId,pmsAddr());if(onSplitHost()&&want&&want!=='hub'&&sysAllowed(want)&&!pmsAddr()){location.assign(sysUrl(want,H))}return}offerSavePassword(un,pw);staffEnter(r.h,r.u);
+        offerSavePassword(un,pw);const want=lgTargetSys;enterProvider(un,r.userId,pmsAddr());if(onSplitHost()&&want&&want!=='hub'&&sysAllowed(want)&&!pmsAddr()){location.assign(sysUrl(want,H))}return}offerSavePassword(un,pw);staffEnter(r.h,r.u);
     },()=>{if(btn)btn.disabled=false;err.textContent='Sign-in did not finish. Try again.'});
     return;
   }

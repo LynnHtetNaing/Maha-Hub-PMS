@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Maha CRM">
+<script src="/brand/maha/maha-ui.js"></script>
 <script src="/brand/maha/maha-loader.js"></script>
 <script src="/brand/maha/maha-otp.js"></script>
 <script src="/brand/maha/maha-admin-mfa.js"></script>
@@ -5447,30 +5448,34 @@ const Auth = (() => {
       <label class="f"><span>Password</span><input id="auP" type="password" autocomplete="current-password"></label><div class="au-err" id="auE" role="alert">${h(msg || '')}</div>
       <button class="btn primary au-go" id="auG" type="submit">Sign in</button></form>`);
     try { const u = localStorage.getItem('maha.crm.lastUser'); if (u) { el.querySelector('#auU').value = u; el.querySelector('#auP').focus(); } } catch {}
+    /* the same sign-in box as every Maha system: person icon, key icon, eye, Remember me (shared brand/maha/maha-ui.js) */
+    const ui = window.MahaUI ? window.MahaUI.enhanceSignIn(el.querySelector('#auF'), {user: '#auU', pass: '#auP', remember: {id: 'auRem', label: 'Remember me', checked: true, before: '#auE'}}) : null;
+    const rem = () => !ui || ui.remember();
     el.querySelector('#auF').onsubmit = async e => {
       e.preventDefault(); const u = el.querySelector('#auU').value.trim(), p = el.querySelector('#auP').value, err = el.querySelector('#auE'), go = el.querySelector('#auG');
       if (!u || !p) { err.textContent = 'Enter your username and password.'; return; }
       go.disabled = true; err.textContent = 'Checking…';
       const r = await signIn(u, p); go.disabled = false;
-      if (r.ok) { try { localStorage.setItem('maha.crm.lastUser', u); } catch {} hide(); return; }
-      if (r.needCode) { try { localStorage.setItem('maha.crm.lastUser', u); } catch {} showCode(u, p, r.needCode); return; }
+      const keep = () => { try { if (rem()) localStorage.setItem('maha.crm.lastUser', u); else localStorage.removeItem('maha.crm.lastUser'); } catch {} };
+      if (r.ok) { keep(); if (window.MahaUI) window.MahaUI.offerSavePassword(u, p, rem()); hide(); return; }
+      if (r.needCode) { keep(); showCode(u, p, r.needCode, '', rem()); return; }
       err.textContent = r.message || 'Sign-in did not finish.'; el.querySelector('#auP').value = ''; el.querySelector('#auP').focus();
     };
   }
-  function showCode(u, p, info, msg) {
+  function showCode(u, p, info, msg, remember) {
     const el = frame(`<h1>Check your email</h1><p class="au-sub">We sent a 6-digit code to <b>${h(info.sentTo)}</b>. It is valid for 10 minutes. Look in the junk folder if it does not arrive.</p>
       <form id="auF"><label class="f"><span>Code</span><input id="auC" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus></label>
       <label class="au-chk"><input type="checkbox" id="auR" checked> Remember this device for 30 days</label><div class="au-err" id="auE" role="alert">${h(msg || '')}</div>
       <button class="btn primary au-go" id="auG" type="submit">Continue</button><button class="btn au-link" id="auN" type="button">Send a new code</button><button class="btn au-link" id="auX" type="button">Cancel</button></form>`);
     const otp = window.MahaOtp ? window.MahaOtp.attach(el.querySelector('#auC'), {onComplete: () => el.querySelector('#auG').click()}) : null;   /* six boxes: a right code plays the fireworks, a wrong one shakes the boxes */
     el.querySelector('#auX').onclick = () => showLogin();
-    el.querySelector('#auN').onclick = async () => { el.querySelector('#auE').textContent = 'Sending…'; const r = await signIn(u, p); if (r.needCode) showCode(u, p, r.needCode, 'A new code was sent.'); else if (r.ok) hide(); else el.querySelector('#auE').textContent = r.message || ''; };
+    el.querySelector('#auN').onclick = async () => { el.querySelector('#auE').textContent = 'Sending…'; const r = await signIn(u, p); if (r.needCode) showCode(u, p, r.needCode, 'A new code was sent.', remember); else if (r.ok) hide(); else el.querySelector('#auE').textContent = r.message || ''; };
     el.querySelector('#auF').onsubmit = async e => {
       e.preventDefault(); const code = el.querySelector('#auC').value.trim(), err = el.querySelector('#auE'), go = el.querySelector('#auG');
       if (!/^\d{6}$/.test(code)) { err.textContent = 'Type the 6 digits.'; return; }
       go.disabled = true; err.textContent = 'Checking…'; otp && otp.busy(true);
       const r = await verify(u, info.challenge, code, el.querySelector('#auR').checked); go.disabled = false; otp && otp.busy(false); err.textContent = '';
-      if (r.ok) { if (otp && !r.celebrated) await otp.win(); hide(); return; }
+      if (r.ok) { if (otp && !r.celebrated) await otp.win(); if (window.MahaUI) window.MahaUI.offerSavePassword(u, p, remember); hide(); return; }
       if (r.error === 'wrong') { if (otp) otp.error(r.message); else { err.textContent = r.message; el.querySelector('#auC').value = ''; el.querySelector('#auC').focus(); } return; }
       showLogin(r.message);
     };
