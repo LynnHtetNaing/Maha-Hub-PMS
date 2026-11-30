@@ -180,5 +180,6 @@ T('it ends by itself: 5 minutes after first seen, 1 minute after done, and a mar
 T('a device that signs in after Close Day does not see an old warning (done shows only on a device that already had it)', src.includes("if(m.state==='done'){if(!CDW.el)return;"));
 T('the warning text: starter in bold, business date from-to, sign-out and Morning Shift lines, moving dots', src.includes("Started by: '+esc(") && src.includes('Business Date from') && src.includes('You will be signed out automatically once it is done.') && src.includes('Sign in again as Morning Shift for Business Date') && src.includes('cdw-dots') && src.includes('font-weight:800;font-size:14px;margin-bottom:12px'));
 T('the warning has a Dark look', src.includes('.shq-dk .cdw-pill{') && src.includes('.shq-dk .cdw-dots span{') && src.includes("CDW.el.classList.toggle('shq-dk',dk)"));
+T('the Close Day note on the sign-in is red in Light and a soft coral in Dark (easy to see)', src.includes('.shdd-note{display:block;margin-top:6px;color:#b42318;') && src.includes('.eco-shell.eco-dk .shdd-note{color:#ff9f8f}'));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

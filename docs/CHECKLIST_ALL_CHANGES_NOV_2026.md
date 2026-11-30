@@ -72,7 +72,7 @@ This list is updated in every PR: new work is added, and a line that a later cha
 ## I. Close Day, Morning first and Night rule
 50. [ ] Close Day does **not** wait for other shifts. Shifts left open are closed as "Not counted" (never as a difference of 0.00).
 51. [ ] After Close Day everybody is signed out ("Signing you out in 6 seconds").
-52. [ ] Right after Close Day, the sign-in **Shift** list has **Morning** chosen for the person (any role, Night staff too) and Afternoon and Night greyed. A short line says "Close Day was done. Sign in as Morning first." (L/D)
+52. [ ] Right after Close Day, the sign-in **Shift** list has **Morning** chosen for the person (any role, Night staff too) and Afternoon and Night greyed. A short line in **red** (Light) or **soft coral** (Dark) says "Close Day was done. Sign in as Morning first." (L/D)
 53. [ ] If another shift is forced after the password: "Close Day was done. The first shift of ... is Morning. Sign in as Morning first."
 54. [ ] That Morning sign-in asks **no** time question, even at 14:01 or at night.
 55. [ ] Once a Morning shift of the new business date exists (open or closed), the normal rules return: Night is allowed when an Afternoon shift of that date is open or from 22:00.
