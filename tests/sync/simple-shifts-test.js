@@ -32,15 +32,15 @@ T('one Shift line under the password: a drop-down you must choose from, nothing 
 T('the old row of shift boxes is gone', !src.includes('data-shift="${s}"') && !/\$\$\('\[data-shift\]'\)/.test(src));
 T('the shift that fits the time now is marked, the person still has to choose', src.includes("(d[0]===nowShift?'  \\u00b7 now':'')") && !src.includes('setShift(lgShift||suggestShift())'));
 T('signing in without choosing a shift is refused before anything is sent', src.includes("if(shOn&&!lgShift){err.textContent='Choose your shift.'"));
-T('opening cash is optional (empty is fine, a number is kept, text is refused)', src.includes('Opening cash <small>(optional)</small>') && src.includes("err.textContent='Opening cash is a number (or leave it empty).'"));
+T('the sign-in box has no cash field any more: the Opening Shift Cash pop-up comes after sign-in', !src.includes('id="lgCash"') && !src.includes('<label id="cashWrap">') && src.includes('function openingCashScreen(s){'));
 T('there are no more no-shift people at the Maha PMS sign-in (only Maha Booking and the other systems skip the shift)', src.includes("if(lgTargetSys&&lgTargetSys!=='hub'){s={name:'No shift'}") && !src.includes("if(shiftless(u)||(lgTargetSys&&lgTargetSys!=='hub'))"));
 
 /* ---- opening, reopening, cash ---- */
 const login = cut("fails=0;H=h;const flexS=ruleOnStrict(h,'flexibleShiftLogin'),simple=simpleShifts(h);", 'writeLiveSession(DB.session);saveDB();enterStaffSystem(h)}}');
 T('a closed shift of the same person, shift and business date opens again: the same record, nothing cleared, the last count kept in a trail', login.includes('x.bd===h.set.bd&&x.status===\'closed\'') && login.includes('closed.reopens=(closed.reopens||[]).concat([{at:Date.now(),closedAt:closed.closeAt,expected:closed.expected,counted:closed.counted') && login.includes("closed.status='open';delete closed.closeAt;delete closed.notCounted;") && !login.includes("'counted','variance'"));
 T('only the same business date: after Close Day a new shift opens for the new date (an older closed shift is never touched)', login.includes('x.bd===h.set.bd&&x.status===\'closed\''));
-T('the opening cash is tied to each person separately (openCash of their own shift), never matched with anybody else', login.includes('openCash:(simple&&cashTyped!=null)?cashTyped:0') && login.includes('if(simple&&cashTyped!=null&&!(s.openCash>0))s.openCash=cashTyped;') && !login.includes('myOpen'));
-T('strict mode keeps its shared float and the "cannot reopen" message', login.includes('if(!simple&&!flexS){') && login.includes('is already closed. The provider must allow it to be opened again.'));
+T('opening cash is tied to each person separately (openCash of their own shift), never matched with anybody else', src.includes('else s.openCash=typed;') && !login.includes('cashTyped') && login.includes('cashAsked:false'));
+T('strict mode keeps its shared float (asked in the pop-up, must match) and the "cannot reopen" message', login.includes('is already closed. The provider must allow it to be opened again.') && src.includes("This does not match the opening float of the '+sh1(s.name)+' shift") && src.includes('const strict=!simpleShifts(H);'));
 T('the log says when a shift was opened again', login.includes('Opened ${sh1(s.name)} shift again'));
 
 /* ---- closing, Close Day, reports ---- */
@@ -63,5 +63,16 @@ T('the shift page, other open shifts and the provider list show the letter', src
 T('the log lines written for shifts use the letter', src.includes('Closed ${sh1(s.name)} shift (not counted)') && src.includes('Signed in, continued ${sh1(s.name)} shift') && src.includes("sh1(x.name)+' shift at its expected cash'"));
 T('the report columns show the letter (lines, rebates, adjustments, refunds, amendments, cash movements, shift lists)', (src.match(/sh1\((?:[a-z]+\.)+shiftName\)/g) || []).length >= 9 && src.includes('sh1(x.h.shift)]') && src.includes("sh1(x.shift||'')]") && src.includes('c:[fd(s.bd),sh1(s.name),s.userName||') && src.includes('Shift : ${sh1(s.name)} · '));
 T('only the sign-in list keeps the full names, so a person picks from clear words', defs.shiftLabel(defs.SHIFT_DEFS[2]) === 'Night Shift (N) - 22:00 - 06:00');
+
+/* ---- the Opening Shift Cash pop-up, and one shift for everybody ---- */
+const flow = cut('async function chooseAreaAndEnter(', 'const multi=props&&props.length>1');
+T('the pop-up comes first: after the "subscription ended" page check, before the subscription notice and before the Frontend / Backend choice', flow.indexOf('await openingCashScreen(cs)') > flow.indexOf('subBlockScreen(H)') && flow.indexOf('await openingCashScreen(cs)') < flow.indexOf('await showSubscriptionScreens()'));
+T('it is asked once: only when the person joined the shift now (cashAsked:false); a person continuing a shift is not asked again, and Save or Skip ends it', flow.includes('cs.cashAsked===false') && src.includes('const done=()=>{s.cashAsked=true;') && src.includes('id="ocSkip">Skip</button>'));
+T('in Simple shifts a person can skip or save a number; text is refused', src.includes("if(raw===''){if(strict){") && src.includes("'Type a number, or press Skip.'"));
+T('a reload before the pop-up is answered comes back to it (it is part of the sign-in pages that survive a reload)', src.includes('if(pend.who){SEL_ON=true;afterLoginRoute(') || src.includes('SEL_ON=true;afterLoginRoute(H,pend.who'));
+T('a person who joins a shift that somebody else closed opens it again and sees its last count (the shift is one shift for everybody)', login.includes('const gAll=h.shifts.filter(x=>x.bd===h.set.bd&&x.name===lgShift&&!x.virtual)') && login.includes('s.after={closedAt:gLast.closeAt,expected:gLast.expected,counted:gLast.counted') && src.includes('const rp=(s.reopens||[]).slice(-1)[0]||s.after;'));
+T('closing a shift closes it for everybody in it (with a warning) and they are signed out', src.includes("peers=(s.grp&&(simpleShifts(H)||!flexNow))?H.shifts.filter(") && src.includes('people are in it and all of them will be signed out.') && src.includes("note:'Closed with the shift by '+user().name"));
+T('the others are signed out by themselves within seconds when their shift is closed', src.includes("if(DB.session.shiftId&&!DB.session.noShift&&!curShift()){signOut(true,'Your shift was closed. Sign in to open a new shift.');return}"));
+T('signing out and signing in to another shift needs no close (a sign-out leaves the shift open, a new shift record opens for the chosen shift)', src.includes('Your shift stays open until you close it in My Shift'));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
