@@ -143,5 +143,16 @@ T('setShift repaints the label too', src.includes("if(sel)sel.value=v||'';shddSy
  T('the browser colour never flashes (a very long colour transition)', css.includes('transition:background-color 99999s ease-out 0s!important'));
  const ui = fs.readFileSync('brand/maha/maha-ui.js', 'utf8');
  T('the shared interface file does the same for every other system (the CRM box, the shared sign-in fields); a dark system sets --mu-field-bg and --mu-field-ink', ui.includes('.mu-field input:-webkit-autofill') && ui.includes('.au-box input:-webkit-autofill') && ui.includes('var(--mu-field-bg,#fff)') && ui.includes('var(--mu-field-ink,#1a272f)') && fs.readFileSync('docs/system-ui-standard.md', 'utf8').includes('--mu-field-bg'));}
+
+/* ---- Light first, a Dark choice only for this page view ---- */
+{const code = src.slice(src.indexOf("var PRE_MODE='light';"), src.indexOf('function lgDark(){'));
+ const m = new Function(code + ';return {preMode,setPreMode,get:()=>PRE_MODE,reset:()=>{PRE_MODE=\'light\'}}')();
+ T('the pages before a system start Light (a new page view has no choice stored)', m.preMode() === 'light');
+ m.setPreMode('dark'); T('a manual switch to Dark is kept while the person stays in this page view', m.preMode() === 'dark');
+ m.setPreMode('light'); T('and back to Light the same way', m.preMode() === 'light');
+ m.setPreMode('dark'); m.setPreMode('banana'); T('anything else is Light', m.preMode() === 'light');
+ T('nothing is stored anywhere (a refresh or a new tab starts Light), and a sign-out starts the next sign-in Light', !src.includes('maha.pre.mode') && src.includes("clearPending();PRE_MODE='light';"));
+ T('the very first loading screen is Light unless a person is signed in (then it follows the system\'s own mode)', src.includes("d=!!r&&localStorage.getItem('maha.pref.mode')==='dark'"));
+ T('the sign-in page, the chooser and the other pages show Dark only when the person switched it (the shell class follows the same choice as the button)', src.includes("${lgDark()?' eco-dk':''}") && src.includes("b.innerHTML=lgDark()?'☀ Light':'☾ Dark'") && src.includes("sh.classList.toggle('eco-dk',lgDark())"));}
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

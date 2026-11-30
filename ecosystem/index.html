@@ -3098,7 +3098,7 @@ html .modal .mx,html[data-skin="modern"] .modal .mx,html .modal.ncenter .mx,.txm
 .modal .mx svg,.bkp .mx svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;fill:none;display:block}
 @media (max-width:700px){html .modal .mx,html[data-skin="modern"] .modal .mx,html .modal.ncenter .mx,.txmodal .mx,.bkp .mx{width:36px!important;height:36px!important;flex:0 0 36px!important}.modal .mx svg,.bkp .mx svg{width:18px;height:18px}.selpg .sp-expx{width:36px;height:36px;flex:0 0 36px}.mfa2-x{width:36px;height:36px}}
 </style>
-</head><body><script>try{var h=location.hostname,p=location.pathname.toLowerCase(),n='Maha PMS';if(h.indexOf('console.')===0)n='Maha Provider';else if(h.indexOf('solutions.')===0||p==='/solutions'||p==='/solutions/')n='Maha Solutions';var sw=null,m='';try{sw=JSON.parse(sessionStorage.getItem('maha.switching')||'null');sessionStorage.removeItem('maha.switching')}catch(e){}if(sw&&sw.name&&sw.at&&Date.now()-sw.at<30000){n=sw.name;m=sw.msg||''}else{var r='';try{r=sessionStorage.getItem('mahahub.sess')||localStorage.getItem('mahahub.sess')||''}catch(e){}if(p.indexOf('/solutions-booking')===0||(r.indexOf('"standalone":"book"')>-1&&r.indexOf('"provider":true')<0))n='Maha Booking'}var d=false;try{d=localStorage.getItem('maha.pref.mode')==='dark'}catch(e){}if(window.MahaLoader)MahaLoader.show({name:n,dark:d,msg:m})}catch(e){}</script><div id="app"></div><div id="toast" role="status" aria-live="polite"></div><div id="print"></div>
+</head><body><script>try{var h=location.hostname,p=location.pathname.toLowerCase(),n='Maha PMS';if(h.indexOf('console.')===0)n='Maha Provider';else if(h.indexOf('solutions.')===0||p==='/solutions'||p==='/solutions/')n='Maha Solutions';var sw=null,m='',r='';try{r=sessionStorage.getItem('mahahub.sess')||localStorage.getItem('mahahub.sess')||''}catch(e){}try{sw=JSON.parse(sessionStorage.getItem('maha.switching')||'null');sessionStorage.removeItem('maha.switching')}catch(e){}if(sw&&sw.name&&sw.at&&Date.now()-sw.at<30000){n=sw.name;m=sw.msg||''}else{if(p.indexOf('/solutions-booking')===0||(r.indexOf('"standalone":"book"')>-1&&r.indexOf('"provider":true')<0))n='Maha Booking'}var d=false;try{d=!!r&&localStorage.getItem('maha.pref.mode')==='dark'}catch(e){}if(window.MahaLoader)MahaLoader.show({name:n,dark:d,msg:m})}catch(e){}</script><div id="app"></div><div id="toast" role="status" aria-live="polite"></div><div id="print"></div>
 <script>const ICON="/brand/maha/pms-icon-96.png";
 const ICON_BAR="/brand/maha/gate-gold.png";
 const ECO_HERO="/brand/login-hero-bg.jpg";
@@ -9107,8 +9107,9 @@ function ecoPreviewHotel(){
 }
 /* The pages before a system opens (Sign in, Warning, Select System, Select Property) are always Light when first seen.
    Their Light/Dark button only lasts for this browser tab and never touches the mode a person uses inside a system. */
-function preMode(){try{return sessionStorage.getItem('maha.pre.mode')==='dark'?'dark':'light'}catch(e){return 'light'}}
-function setPreMode(m){try{sessionStorage.setItem('maha.pre.mode',m)}catch(e){}}
+var PRE_MODE='light';   /* kept in memory only: a refresh, a new sign-in or anything beyond starts Light again, and it never touches the mode used inside a system */
+function preMode(){return PRE_MODE}
+function setPreMode(m){PRE_MODE=m==='dark'?'dark':'light'}
 function lgDark(){return !IS_APP&&preMode()==='dark'}
 function showLogin(msg){
   /* no one is signed in: the sign-in page keeps its own light look, never the Dark theme - skinIsModern() is
@@ -9125,7 +9126,7 @@ function showLogin(msg){
   if(lgTargetSys&&!hotelSystems(preview,null).some(s=>s.kind===lgTargetSys&&CHOOSER_OPEN.includes(s.kind)))lgTargetSys=null;
   try{applySysPath(lgTargetSys||null)}catch(e){}
   const lgOpen=!!(lgTargetSys||lgProvider), lgChosen=!!lgTargetSys;
-  document.getElementById('app').innerHTML=`<div class="eco-shell${hostRole()==='console'?' eco-console':''}${lgOpen?' is-signin':''}${lgChosen?' is-chosen':''}${lgTargetSys==='book'?' is-booking-login':''}${(!lgOpen&&lgDark())?' eco-dk':''}">
+  document.getElementById('app').innerHTML=`<div class="eco-shell${hostRole()==='console'?' eco-console':''}${lgOpen?' is-signin':''}${lgChosen?' is-chosen':''}${lgTargetSys==='book'?' is-booking-login':''}${lgDark()?' eco-dk':''}">
   <section class="eco-hero" style="--eco-photo:url('${ECO_HERO}')" aria-label="Maha Hub ecosystem">
     <div class="eco-hero-bg" aria-hidden="true"></div>
     <div class="eco-leaves" aria-hidden="true"></div>
@@ -9427,7 +9428,7 @@ function clearPending(){dropLogin(PEND_KEY)}
 function getPending(){try{return JSON.parse(loginStore().getItem(PEND_KEY)||'null')}catch(e){return null}}
 async function signOut(silent,msg){
   if(!silent&&DB.session&&!DB.session.provider&&curShift()&&!curShift().noShift&&!simpleShifts(H)&&!await dlgConfirm('Sign out? Your shift stays open until you close it in My Shift & Cashier.'))return;
-  clearPending();
+  clearPending();PRE_MODE='light';
   if(DB.session){if(DB.session.provider){DB.provLog.unshift({at:Date.now(),user:user().name,a:'Provider signed out'});try{ALOG.add('','Sign in / out','Signed out');ALOG.send()}catch(e){}}else log('Signed out')}
   if(MahaAuth.on())MahaAuth.signOut();
   clearEntryTickets();DB.session=null;H=null;lgTargetSys=null;clearLiveSession();saveDB();closeAllModals();applySysPath(null);routeClear();showLogin(msg||(silent?'Your shift is closed. Sign in to open a new shift.':''))}
