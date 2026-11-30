@@ -117,5 +117,7 @@ T('the rule is on for every hotel and the provider can switch it off for a hotel
  T('a hotel without an Afternoon shift: Night opens when the clock reaches 22:00', NB(21, 59, 29, '2026-11-29') === true && NB(22, 0, 29, '2026-11-29') === false);
  T('no hotel or no business date: nothing is blocked', NB(10, 0, 29, '') === false);}
 T('a blocked Night is greyed out in the sign-in list where the hotel is known, and refused after the password with a plain message', src.includes("ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h)") && src.includes("if(!s&&lgShift==='Night'&&ruleOn(h,'blockNightAfterCloseDay')&&nightBlockedNow(h)){") && src.includes('opens when the Afternoon shift is open, or from 22:00. Sign in as Morning until then.'));
+
+T('the list that opens when a shift is picked follows Light and Dark (the browser draws it, so color-scheme is set, and the option colours too)', src.includes('cursor:pointer;font-family:inherit;color-scheme:light}') && src.includes('.eco-shell.eco-dk .eco-field select{color:#eef2f4;color-scheme:dark}') && src.includes('.eco-shell.eco-dk .eco-field select option{background:#22262a;color:#eef2f4}') && src.includes('.selpg.dark select,.selpg.dark option{color-scheme:dark}'));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
