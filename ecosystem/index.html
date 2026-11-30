@@ -5434,10 +5434,12 @@ const DEFAULT_RULES={
   postRoomAfterChecks:true,
   guestFolioHidesRemark:true,
   requireDayShiftsForCloseDay:false,   /* off until the provider switches it on for a real hotel */
+  blockNightAfterCloseDay:true,   /* after the Close Day nobody can open the Night shift of the new business date until an Afternoon shift of that date is open, or the Night period (22:00) has come */
   simpleShifts:true,   /* ON for every hotel: a shift is only a label chosen at sign-in, cash is a personal optional record, nothing blocks Close Day. Off = the strict cash control below */
   flexibleShiftLogin:false   /* off: a person with an unclosed shift always continues it. On: they choose any shift at sign-in */
 };
 const RULE_META=[
+  {k:'blockNightAfterCloseDay',title:'Night shift after Close Day',blurb:'After Close Day, the Night shift of the new business date cannot be opened until an Afternoon shift of that date is open, or the Night period (from 22:00) has come. The night person goes on as Morning.'},
   {k:'simpleShifts',title:'Simple shifts',blurb:'On: a shift is only a label chosen at sign-in; opening and closing cash are optional personal records; a closed shift can be opened again on the same business date; Close Day never waits for shifts. Off: the strict cash control below (shared opening float, count at close, no reopen).'},
   {k:'allowCheckBackSameDay',title:'Allow check-back same day',blurb:'After check-out, guest may check back in on the same business day before Close Day. Turn off to block check-back entirely.'},
   {k:'requireZeroBalanceCheckout',title:'Zero balance before check-out',blurb:'Folio must settle to 0.00 before check-out.'},
@@ -8982,6 +8984,13 @@ function shiftFitsNow(h,name){const p=shiftPeriod(h,name);if(!p)return true;cons
   /* the night person finishes the Close Day and goes on as Morning (check-outs, bills ...) before 06:00: once the business date has moved on past the calendar date (or reached today's date in the early hours), Morning is the expected shift */
   if(name==='Morning'&&h&&h.set&&h.set.bd){const ty=t.y+'-'+t.m+'-'+t.d;if(h.set.bd>ty||(now<f&&h.set.bd>=ty))return true}
   return false}
+/* After a Close Day the hotel is on a new business date. Its Night shift is for the end of that day, so it opens only when an Afternoon shift of the date is open, or the clock has reached 22:00 on that date.
+   Before the Close Day (the night is still running: the business date is yesterday after midnight, or it is 22:00 or later) Night opens as usual. */
+function nightBlockedNow(h){if(!h||!h.set||!h.set.bd)return false;const t=tzp(Date.now(),dispZone()),ty=t.y+'-'+t.m+'-'+t.d,now=+t.h*60+ +t.mi,bd=h.set.bd;
+  if((h.shifts||[]).some(x=>x.bd===bd&&x.name==='Afternoon'&&!x.virtual))return false;
+  if(bd<ty)return false;
+  if(bd===ty&&now>=22*60)return false;
+  return true}
 async function shiftCheckOk(h,name){if(shiftFitsNow(h,name))return true;const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone());return !!(await dlgConfirm(`You chose the ${name} shift (${p.from} - ${p.to}), but it is ${t.h}:${t.mi} now. Is this the shift you want to open?`))}
 const LG_CLOCK='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 function suggestShift(){const h=+tzp(Date.now(),dispZone()).h;return h>=6&&h<14?'Morning':h>=14&&h<22?'Afternoon':'Night'}
@@ -9064,7 +9073,7 @@ function showLogin(msg){
   /* the Shift line: the person must choose one (the one that fits the time now is marked); nothing is chosen for them */
   const nowShift=suggestShift();
   const paintShiftOptions=()=>{const sel=$('#lgShiftSel');if(!sel)return;const f=findStaff($('#lgUser').value.trim().toLowerCase()),night=!!(f&&nightOkFor(f.u,f.h));
-    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(d[0]==='Night'&&f&&!night)});
+    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(d[0]==='Night'&&f&&(!night||(ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h))))});
     if(lgShift&&[...sel.options].some(o=>o.value===lgShift&&!o.disabled))sel.value=lgShift;else{lgShift=null;sel.value=''}};
   const setShift=v=>{lgShift=v||null;const sel=$('#lgShiftSel');if(sel)sel.value=v||'';try{hint()}catch(e){}};
   const syncBookingLoginFields=()=>{
@@ -9285,9 +9294,10 @@ function doLogin(){
      Everybody who signs in to Maha PMS chooses a shift: there are no more no-shift people at the sign-in */
   if(lgTargetSys&&lgTargetSys!=='hub'){s={name:'No shift'};DB.session=stampSession({hotel:hc,userId:u.id,noShift:true});log('Signed in');try{localStorage.setItem('maha.lastHotel.'+String(u.username||'').toLowerCase(),hc)}catch(e){}writeLiveSession(DB.session);saveDB();enterStaffSystem(h);return}
   if(!lgShift){err.textContent='Choose your shift.';return}
+  if(!s&&lgShift==='Night'&&!nightOkFor(u,h)){err.textContent='The Night shift is only for Front Office and HOD.';return}
+  if(!s&&lgShift==='Night'&&ruleOn(h,'blockNightAfterCloseDay')&&nightBlockedNow(h)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Close Day was done. The Night shift of '+fd(h.set.bd)+' opens when the Afternoon shift is open, or from 22:00. Sign in as Morning until then.';return}
   /* a shift chosen outside its period (and the person is not just continuing it): ask once to check it is the right one. It is only a question - Confirm goes on, so a past shift can be opened again to fix something */
   if(!s&&!await shiftCheckOk(h,lgShift)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Choose your shift again.';return}
-  if(!s&&lgShift==='Night'&&!nightOkFor(u,h)){err.textContent='The Night shift is only for Front Office and HOD.';return}
   if(!s){
     const closed=h.shifts.filter(x=>x.userId===u.id&&x.name===lgShift&&x.bd===h.set.bd&&x.status==='closed').sort((a,b)=>(b.closeAt||0)-(a.closeAt||0))[0];
     if(closed&&simple){   /* Simple shifts: the same shift opens again - on the same business date only. After Close Day nothing of an older date is touched: a new shift opens for the new date */

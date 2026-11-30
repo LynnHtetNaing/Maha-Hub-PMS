@@ -103,5 +103,19 @@ T('the sign-in list shows the hotel\'s own period for each shift once the hotel 
  T('the normal afternoon: Morning at 15:00 with the business date of today still asks (Morning staff go on as Afternoon)', mk2(15, 0, 28)(hb('2026-11-28'), 'Morning') === false);
  T('this allowance is for Morning only: Afternoon at 04:30 after the Close Day still asks', mk2(4, 30, 28)(hb('2026-11-28'), 'Afternoon') === false);
  T('Morning and Afternoon close around 13:00-14:00 and 21:00-22:00; what is left is done as the next shift (Afternoon from 14:00, Night from 22:00)', mk2(13, 30, 28)(hb('2026-11-28'), 'Morning') === true && mk2(14, 10, 28)(hb('2026-11-28'), 'Afternoon') === true && mk2(22, 10, 28)(hb('2026-11-28'), 'Night') === true);}
+
+/* ---- Night shift after the Close Day (the wider rule) ---- */
+T('the rule is on for every hotel and the provider can switch it off for a hotel', /blockNightAfterCloseDay:true,/.test(cut('const DEFAULT_RULES={', '};')) && src.includes("{k:'blockNightAfterCloseDay',title:'Night shift after Close Day'"));
+{const code = cut('const SHIFT_DEFS=', 'const LG_CLOCK=') + cut('function shiftPeriod(', 'function suggestShift(');
+ const NB = (hh, mi, day, bd, shifts) => new Function('tzp', 'dispZone', 'dlgConfirm', code + ';return nightBlockedNow')(() => ({ y: '2026', m: '11', d: String(day).padStart(2, '0'), h: String(hh).padStart(2, '0'), mi: String(mi).padStart(2, '0') }), () => 'Asia/Bangkok', async () => true)({ set: { bd }, shifts: shifts || [] });
+ T('normal evening: 22:30 on the business date, Night opens', NB(22, 30, 28, '2026-11-28') === false);
+ T('the night is still running after midnight (Close Day not done, business date is yesterday): Night opens', NB(1, 0, 29, '2026-11-28') === false);
+ T('Close Day done at 02:00 (business date is today): Night is blocked, also at 04:00 and at 10:00', NB(2, 0, 29, '2026-11-29') === true && NB(4, 0, 29, '2026-11-29') === true && NB(10, 0, 29, '2026-11-29') === true);
+ T('Close Day done before midnight (business date is already past today): Night is blocked even after 22:00', NB(23, 40, 28, '2026-11-29') === true);
+ T('once an Afternoon shift of that date is open, Night may open (even before 22:00)', NB(19, 0, 29, '2026-11-29', [{ bd: '2026-11-29', name: 'Afternoon', status: 'open' }]) === false);
+ T('an Afternoon shift of an older date does not count', NB(10, 0, 29, '2026-11-29', [{ bd: '2026-11-28', name: 'Afternoon', status: 'closed' }]) === true);
+ T('a hotel without an Afternoon shift: Night opens when the clock reaches 22:00', NB(21, 59, 29, '2026-11-29') === true && NB(22, 0, 29, '2026-11-29') === false);
+ T('no hotel or no business date: nothing is blocked', NB(10, 0, 29, '') === false);}
+T('a blocked Night is greyed out in the sign-in list where the hotel is known, and refused after the password with a plain message', src.includes("ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h)") && src.includes("if(!s&&lgShift==='Night'&&ruleOn(h,'blockNightAfterCloseDay')&&nightBlockedNow(h)){") && src.includes('opens when the Afternoon shift is open, or from 22:00. Sign in as Morning until then.'));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
