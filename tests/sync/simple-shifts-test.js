@@ -154,5 +154,20 @@ T('setShift repaints the label too', src.includes("if(sel)sel.value=v||'';shddSy
  T('nothing is stored anywhere (a refresh or a new tab starts Light), and a sign-out starts the next sign-in Light', !src.includes('maha.pre.mode') && src.includes("clearPending();PRE_MODE='light';"));
  T('the very first loading screen is Light unless a person is signed in (then it follows the system\'s own mode)', src.includes("d=!!r&&localStorage.getItem('maha.pref.mode')==='dark'"));
  T('the sign-in page, the chooser and the other pages show Dark only when the person switched it (the shell class follows the same choice as the button)', src.includes("${lgDark()?' eco-dk':''}") && src.includes("b.innerHTML=lgDark()?'☀ Light':'☾ Dark'") && src.includes("sh.classList.toggle('eco-dk',lgDark())"));}
+
+/* ---- Morning first after the Close Day ---- */
+T('the rule is on for every hotel and the provider can switch it off for a hotel (for example one without a Morning shift)', /morningFirstAfterCloseDay:true,/.test(cut('const DEFAULT_RULES={', '};')) && src.includes("{k:'morningFirstAfterCloseDay',title:'Morning first after Close Day'"));
+{const code = cut('const SHIFT_DEFS=', 'const LG_CLOCK=') + cut('function shiftPeriod(', 'function suggestShift(');
+ const L = new Function('tzp', 'dispZone', 'dlgConfirm', code + ';return morningFirstLocked')(() => ({}), () => '', async () => true);
+ const hh = (shifts, audits, bd) => ({ set: { bd: bd || '2026-11-30' }, shifts: shifts || [], audits: audits === undefined ? [{ date: '2026-11-29' }] : audits });
+ T('after a Close Day and before any Morning shift of the new date: Morning is the only shift (locked)', L(hh([])) === true);
+ T('once a Morning shift of the date exists (open or closed) the lock ends', L(hh([{ bd: '2026-11-30', name: 'Morning', status: 'open' }])) === false && L(hh([{ bd: '2026-11-30', name: 'Morning', status: 'closed' }])) === false);
+ T('a Morning shift of an older date does not end it; an Afternoon or Night shift of the date does not either', L(hh([{ bd: '2026-11-29', name: 'Morning', status: 'closed' }])) === true && L(hh([{ bd: '2026-11-30', name: 'Afternoon', status: 'open' }])) === true);
+ T('a hotel that never ran a Close Day (its first day) is not locked', L(hh([], [])) === false);
+ T('no clock is used: the lock does not depend on the time of day', !/tzp|dispZone/.test(cut('function morningFirstLocked(h){', 'function nightBlockedNow(h){')));
+ T('a pretend (virtual) shift does not count as the Morning shift', L(hh([{ bd: '2026-11-30', name: 'Morning', status: 'open', virtual: true }])) === true);}
+T('the sign-in list: Morning is chosen for the person, the others are greyed, a short line says why', src.includes("mf=!!(f&&ruleOn(f.h,'morningFirstAfterCloseDay')&&morningFirstLocked(f.h))") && src.includes("o.disabled=(mf&&d[0]!=='Morning')||") && src.includes("if(mf)lgShift='Morning';") && src.includes("'Close Day was done. Sign in as Morning first.'") && src.includes('<small class="shdd-note" id="shNote" hidden></small>'));
+T('after the password (hotel not known before) another shift is refused with a plain message', src.includes("if(!s&&lgShift!=='Morning'&&ruleOn(h,'morningFirstAfterCloseDay')&&morningFirstLocked(h)){") && src.includes("is Morning. Sign in as Morning first.'"));
+T('when Morning is the only shift allowed there is no "outside its time" question', src.includes("if(name==='Morning'&&ruleOn(h,'morningFirstAfterCloseDay')&&morningFirstLocked(h))return true;"));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
