@@ -32,24 +32,36 @@ T('one Shift line under the password: a drop-down you must choose from, nothing 
 T('the old row of shift boxes is gone', !src.includes('data-shift="${s}"') && !/\$\$\('\[data-shift\]'\)/.test(src));
 T('the shift that fits the time now is marked, the person still has to choose', src.includes("(d[0]===nowShift?'  \\u00b7 now':'')") && !src.includes('setShift(lgShift||suggestShift())'));
 T('signing in without choosing a shift is refused before anything is sent', src.includes("if(shOn&&!lgShift){err.textContent='Choose your shift.'"));
-T('opening cash is optional (empty is fine, a number is kept, text is refused)', src.includes('Opening cash <small>(optional - your own record)</small>') && src.includes("err.textContent='Opening cash is a number (or leave it empty).'"));
+T('opening cash is optional (empty is fine, a number is kept, text is refused)', src.includes('Opening cash <small>(optional)</small>') && src.includes("err.textContent='Opening cash is a number (or leave it empty).'"));
 T('there are no more no-shift people at the Maha PMS sign-in (only Maha Booking and the other systems skip the shift)', src.includes("if(lgTargetSys&&lgTargetSys!=='hub'){s={name:'No shift'}") && !src.includes("if(shiftless(u)||(lgTargetSys&&lgTargetSys!=='hub'))"));
 
 /* ---- opening, reopening, cash ---- */
 const login = cut("fails=0;H=h;const flexS=ruleOnStrict(h,'flexibleShiftLogin'),simple=simpleShifts(h);", 'writeLiveSession(DB.session);saveDB();enterStaffSystem(h)}}');
-T('a closed shift of the same person, shift and business date opens again (same record, a "reopened" mark, the old count cleared)', login.includes('x.bd===h.set.bd&&x.status===\'closed\'') && login.includes("closed.status='open';closed.reopens=(closed.reopens||[]).concat([{at:Date.now()}])") && login.includes("'notCounted'"));
+T('a closed shift of the same person, shift and business date opens again: the same record, nothing cleared, the last count kept in a trail', login.includes('x.bd===h.set.bd&&x.status===\'closed\'') && login.includes('closed.reopens=(closed.reopens||[]).concat([{at:Date.now(),closedAt:closed.closeAt,expected:closed.expected,counted:closed.counted') && login.includes("closed.status='open';delete closed.closeAt;delete closed.notCounted;") && !login.includes("'counted','variance'"));
 T('only the same business date: after Close Day a new shift opens for the new date (an older closed shift is never touched)', login.includes('x.bd===h.set.bd&&x.status===\'closed\''));
-T('the opening cash is the person\'s own record (myOpen): no shared float, no group, nothing the totals read', login.includes('s.myOpen=cashTyped') && login.includes('grp:simple?undefined:(grp.key||undefined)') && !/openCash:cashTyped/.test(login));
+T('the opening cash is tied to each person separately (openCash of their own shift), never matched with anybody else', login.includes('openCash:(simple&&cashTyped!=null)?cashTyped:0') && login.includes('if(simple&&cashTyped!=null&&!(s.openCash>0))s.openCash=cashTyped;') && !login.includes('myOpen'));
 T('strict mode keeps its shared float and the "cannot reopen" message', login.includes('if(!simple&&!flexS){') && login.includes('is already closed. The provider must allow it to be opened again.'));
-T('the log says when a shift was opened again', login.includes('Opened ${s.name} shift again'));
+T('the log says when a shift was opened again', login.includes('Opened ${sh1(s.name)} shift again'));
 
 /* ---- closing, Close Day, reports ---- */
 T('closing a shift without a count is allowed (saved as "not counted", never as a difference of 0.00)', src.includes("if(simple&&String($('#csC',el).value).trim()===''){") && src.includes('notCounted:true,note:$(\'#csN\',el).value.trim()}'));
-T('the closing float is only asked in strict mode', src.includes("if(cfRaw===''&&!simple){"));
-T('the shared shift-float panel is not shown with Simple shifts', src.includes('const sfPanel=flexNow&&!simpleShifts(H)?'));
-T('the shift page shows the person\'s own opening cash record', src.includes('Opening cash (my own record)'));
+T('the closing float is only asked in strict mode, and nothing restricts the close (a currency left blank, any float amount)', src.includes("if(cfRaw===''&&!simple){") && src.includes("cb[k]=raw===''?((ex===0||simple)?ex:null):r2(+raw);") && src.includes('if(!simple&&(cf<0||cf>cnt+0.004)){'));
+T('the shift float panel and the opening cash row work as before', src.includes('const sfPanel=flexNow?`') && src.includes('<tr><td>Opening cash</td><td class="n">${m2(t.open)}</td></tr>'));
+T('after a reopen the shift page shows the last count', src.includes('Last count before this shift was opened again'));
 T('Close Day closes shifts left open as "not counted"', src.includes("notCounted:true,note:'Closed by Close Day - not counted'"));
 T('Close Day does not wait for other cashiers (the rule is forced off) and flexible Close Day closes the rest', src.includes("if(ruleOn(H,'requireOtherCashiersClosedForCloseDay'))H.shifts.filter") && src.includes("if(ruleOnStrict(H,'flexibleShiftLogin'))H.shifts.filter(x=>x.status==='open'&&!x.virtual).forEach"));
 T('reports say "Not counted" and leave those shifts out of the count and difference totals', (src.match(/Not counted/g) || []).length >= 5 && src.includes('s.notCounted?0:+s.counted||0'));
+
+/* ---- short names everywhere a shift is shown (M, A, N) ---- */
+const sh = new Function(cut('const SHIFT_DEFS=', 'const shiftLabel=') + 'function sh1(n){const d=SHIFT_DEFS.find(x=>x[0]===n);return d?d[1]:(n==null?\'\':String(n))};return sh1')();
+T('a shift is shown as M, A or N; Provider, No shift and empty stay as they are', sh('Morning') === 'M' && sh('Afternoon') === 'A' && sh('Night') === 'N' && sh('Provider') === 'Provider' && sh('No shift') === 'No shift' && sh('') === '' && sh(undefined) === '');
+T('the helper is the one in the page', src.includes("function sh1(n){const d=SHIFT_DEFS.find(x=>x[0]===n);return d?d[1]:(n==null?'':String(n))}"));
+T('the top bar and phone bar show the letter', (src.match(/' · '\+esc\(sh1\(curShift\(\)\.name\)\)/g) || []).length >= 2);
+T('folio lists, line info and every history show the letter', src.includes('esc(sh1(x.l.shiftName))') && src.includes('esc(sh1(l.shiftName||\'\'))') && src.includes('<td>${esc(sh1(h.shift))}</td>') && src.includes('esc(sh1(x.h.shift))'));
+T('the user logs, cash handover and Close Day messages show the letter', src.includes("esc(sh1(x.shift||''))") && src.includes('from the ${sh1(x.fromShift)} shift') && src.includes("sh1(nm)+' shift of '"));
+T('the shift page, other open shifts and the provider list show the letter', src.includes('${esc(sh1(s.name))} shift · opened') && src.includes('<td>${sh1(o.name)}</td>') && src.includes('<td>${esc(sh1(s.name))}</td><td>${fd(s.bd)}</td>'));
+T('the log lines written for shifts use the letter', src.includes('Closed ${sh1(s.name)} shift (not counted)') && src.includes('Signed in, continued ${sh1(s.name)} shift') && src.includes("sh1(x.name)+' shift at its expected cash'"));
+T('the report columns show the letter (lines, rebates, adjustments, refunds, amendments, cash movements, shift lists)', (src.match(/sh1\((?:[a-z]+\.)+shiftName\)/g) || []).length >= 9 && src.includes('sh1(x.h.shift)]') && src.includes("sh1(x.shift||'')]") && src.includes('c:[fd(s.bd),sh1(s.name),s.userName||') && src.includes('Shift : ${sh1(s.name)} · '));
+T('only the sign-in list keeps the full names, so a person picks from clear words', defs.shiftLabel(defs.SHIFT_DEFS[2]) === 'Night Shift (N) - 22:00 - 06:00');
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
