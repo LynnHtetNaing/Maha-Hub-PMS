@@ -7,7 +7,7 @@ let fails = 0;
 const T = (n, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fails++; };
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('code not found: ' + a); return src.slice(i, j); };
 
-const fn = cut('function offerSavePassword(', 'function doLogin(');
+const fn = cut('function offerSavePassword(', 'async function doLogin(');
 const run = (checked, un, pw, hasApi) => {
   const stored = [];
   const win = hasApi ? { PasswordCredential: function (o) { Object.assign(this, o); } } : {};
