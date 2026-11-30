@@ -24,7 +24,7 @@ T('a browser without the password API: nothing breaks', run(true, 'owner', 'secr
 
 T('the app itself never keeps a password (only the username and the Property ID)', !/localStorage\.setItem\('maha\.remember(Pass|Password|Pw)/i.test(src) && src.includes("localStorage.setItem('maha.rememberUser',un)"));
 T('the sign-in fields are named for the browser (username, password)', src.includes('<input id="lgUser" name="username" autocomplete="username"') && src.includes('<input id="lgPass" name="password" type="password" autocomplete="current-password"'));
-T('offered after a hotel sign-in worked (cloud and local), not for provider accounts', src.includes('return}offerSavePassword(un,pw);staffEnter(r.h,r.u);') && src.includes('offerSavePassword(un,pw);staffEnter(h,u);') && cut('const want=lgTargetSys;enterProvider(', 'offerSavePassword(un,pw);staffEnter(r.h,r.u)').indexOf('offerSavePassword') < 0);
+T('offered after a sign-in worked: hotel staff (cloud and local) and the Console / provider sign-in', src.includes('return}offerSavePassword(un,pw);staffEnter(r.h,r.u);') && src.includes('offerSavePassword(un,pw);staffEnter(h,u);') && src.includes('offerSavePassword(un,pw);const want=lgTargetSys;') && src.includes('fails=0;offerSavePassword(un,pw);'));
 /* the look of the sign-in box */
 const eye=cut('function lgEyeSvg(', 'function offerSavePassword(');
 const E=new Function(eye+';return lgEyeSvg')();
