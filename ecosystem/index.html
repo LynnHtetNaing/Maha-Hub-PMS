@@ -739,6 +739,14 @@ body.navcollapse .mtoggle{flex:none;width:38px;height:38px;position:static}
 .eco-field .eco-ico-in{color:#8a8070;display:grid;place-items:center;flex:none}
 .eco-field input{flex:1;border:0;background:transparent;color:var(--ink);padding:14px 0;outline:none;min-width:0;font-size:18px}
 .eco-field input::placeholder{color:#a79c8c}
+.eco-field select{flex:1;border:0;background:transparent;color:var(--ink);padding:14px 0;outline:none;min-width:0;font-size:18px;cursor:pointer;font-family:inherit}
+.eco-shell .eco-login .eco-field select{font-size:15px;padding:9px 0}
+.eco-field select:invalid{color:#a79c8c}
+.eco-field select option{color:#1f2d36}
+.eco-shell.eco-dk .eco-field select{color:#eef2f4}
+.eco-shell.eco-dk .eco-field select:invalid{color:#7f8b92}
+.eco-shell.eco-dk .eco-field select option{background:#22262a;color:#eef2f4}
+#shWrap small,#cashWrap small{font-weight:400;opacity:.7}
 .eco-field button{border:0;background:transparent;color:#8a8070;cursor:pointer;padding:4px;display:grid;place-items:center}
 .eco-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#6a6256;flex-wrap:wrap}
 .eco-row.auth-row{display:grid;grid-template-columns:1fr auto;align-items:center;margin:0;padding:0;width:100%}
@@ -5426,9 +5434,11 @@ const DEFAULT_RULES={
   postRoomAfterChecks:true,
   guestFolioHidesRemark:true,
   requireDayShiftsForCloseDay:false,   /* off until the provider switches it on for a real hotel */
+  simpleShifts:true,   /* ON for every hotel: a shift is only a label chosen at sign-in, cash is a personal optional record, nothing blocks Close Day. Off = the strict cash control below */
   flexibleShiftLogin:false   /* off: a person with an unclosed shift always continues it. On: they choose any shift at sign-in */
 };
 const RULE_META=[
+  {k:'simpleShifts',title:'Simple shifts',blurb:'On: a shift is only a label chosen at sign-in; opening and closing cash are optional personal records; a closed shift can be opened again on the same business date; Close Day never waits for shifts. Off: the strict cash control below (shared opening float, count at close, no reopen).'},
   {k:'allowCheckBackSameDay',title:'Allow check-back same day',blurb:'After check-out, guest may check back in on the same business day before Close Day. Turn off to block check-back entirely.'},
   {k:'requireZeroBalanceCheckout',title:'Zero balance before check-out',blurb:'Folio must settle to 0.00 before check-out.'},
   {k:'nightShiftRestrictedRoles',title:'Night shift role restriction',blurb:'Only Front Office / HOD / Manager-type roles may open Night shift (Housekeeping blocked).'},
@@ -5443,8 +5453,11 @@ const RULE_META=[
   {k:'flexibleShiftLogin',title:'Flexible shift sign-in',blurb:'Off: a person who did not close a shift continues it at the next sign-in. On: they choose any shift (Morning, Afternoon, Night) each time, continue an unclosed one or open another, and Close Day closes the shifts left open at their expected cash. Not linked to the opening cash rule. People who sign in without a shift are not affected.',off:true},
   {k:'requireDayShiftsForCloseDay',title:'Morning and Afternoon shifts before Close Day',blurb:'Close Day is refused unless the Morning and Afternoon shifts of the business day were both opened and closed. Off by default.',off:true}
 ];
-function ruleOnStrict(h,k){h=h||H;if(!h)return false;shapeHotel(h);return h.set.rules[k]===true}
-function ruleOn(h,k){h=h||H;if(!h)return DEFAULT_RULES[k]!==false;shapeHotel(h);return h.set.rules[k]!==false}
+/* Simple shifts decides these four rules whatever is stored for them; their saved values wait for the day a hotel is switched back to strict */
+const SIMPLE_FORCED={flexibleShiftLogin:true,blockClosedShiftReopen:false,requireOtherCashiersClosedForCloseDay:false,requireDayShiftsForCloseDay:false};
+function simpleShifts(h){h=h||H;if(!h)return true;shapeHotel(h);return h.set.rules.simpleShifts!==false}
+function ruleOnStrict(h,k){h=h||H;if(!h)return false;shapeHotel(h);if(k in SIMPLE_FORCED&&h.set.rules.simpleShifts!==false)return SIMPLE_FORCED[k];return h.set.rules[k]===true}
+function ruleOn(h,k){h=h||H;if(!h)return DEFAULT_RULES[k]!==false;shapeHotel(h);if(k in SIMPLE_FORCED&&h.set.rules.simpleShifts!==false)return SIMPLE_FORCED[k];return h.set.rules[k]!==false}
 const FEAT_LEGACY={'fn.fo.dash':'dashboard','fn.fo.roster':'roster','fn.res.group':'groups','fn.bill.master':'groups','fn.bill.city':'city','fn.cd.petty':'petty','fn.tax.tm30':'tax','fn.tax.etax':'tax','fn.tax.copies':'tax','fn.ai.guest':'ai','fn.ai.revenue':'ai','fn.help.home':'help','fn.ac.buy':'buy'};
 const HOTEL_PLANS={
   essential:{name:'Essential',note:'Stay, folio, housekeeping and Close Day. Groups, dashboard, roster, forecast, city ledger, tax, AI, reports and purchasing stay hidden.'},
@@ -8936,6 +8949,9 @@ function refresh(){try{ulSafety()}catch(e){}saveDB();render()}
 let lgProvider=false,lgShift=null,lgTargetSys=null,lgPickAnim=null,fails=0,lockUntil=0;
 const IS_APP=document.documentElement.classList.contains('is-app');   /* the installed phone app: no system chooser, a welcome layer first, a Property ID line */
 let APPW_DONE=false;
+const SHIFT_DEFS=[['Morning','M','06:00','14:00'],['Afternoon','A','14:00','22:00'],['Night','N','22:00','06:00']];
+const shiftLabel=d=>d[0]+' Shift ('+d[1]+') - '+d[2]+' - '+d[3];
+const LG_CLOCK='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 function suggestShift(){const h=+tzp(Date.now(),dispZone()).h;return h>=6&&h<14?'Morning':h>=14&&h<22?'Afternoon':'Night'}
 function ecoSysLabel(kind){
   return ({hub:'Maha PMS',connect:'Maha Connect',book:'Maha Booking',reach:'Maha Reach',sales:'Maha Sales'}[kind])||'Maha Hub';
@@ -8999,8 +9015,8 @@ function showLogin(msg){
         <label><span>Password</span><div class="eco-field"><span class="eco-ico-in" aria-hidden="true">${ic('key',19)}</span><input id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Password"><button type="button" id="lgEye" aria-label="Show password" title="Show password">${lgEyeSvg(false)}</button></div></label>
         ${IS_APP?'<label><span>Property ID</span><div class="eco-field"><span class="eco-ico-in" aria-hidden="true">⌂</span><input id="lgProp" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Property ID"></div></label>':''}
         <div id="lgExtra"${(lgTargetSys==='book'||(location.hostname||'').toLowerCase().startsWith('booking.'))?' hidden':''}>
-          <div id="shWrap" style="margin-bottom:10px"><span style="display:block;margin-bottom:6px">Shift</span><div class="eco-segs segs">${['Morning','Afternoon','Night'].map(s=>`<button type="button" data-shift="${s}">${s}<small>${{Morning:'06:00–14:00',Afternoon:'14:00–22:00',Night:'22:00–06:00'}[s]}</small></button>`).join('')}</div></div>
-          <label id="cashWrap"><span>Opening cash</span><div class="eco-field"><input id="lgCash" inputmode="decimal" placeholder="0"></div></label>
+          <label id="shWrap"><span>Shift</span><div class="eco-field"><span class="eco-ico-in" aria-hidden="true">${LG_CLOCK}</span><select id="lgShiftSel" aria-label="Shift" required><option value="" disabled selected>Select your shift</option>${SHIFT_DEFS.map(d=>`<option value="${d[0]}">${shiftLabel(d)}</option>`).join('')}</select></div></label>
+          <label id="cashWrap"><span>Opening cash <small>(optional - your own record)</small></span><div class="eco-field"><span class="eco-ico-in" aria-hidden="true">${ic('wallet',19)}</span><input id="lgCash" inputmode="decimal" placeholder="Skip, or type the cash you start with"></div></label>
         </div>
         <div class="eco-row auth-row"><label class="eco-check"><input type="checkbox" id="lgRemember"> Remember me</label><button type="button" class="eco-link gold" id="lgForgot">Forgot password?</button></div>
         <div class="eco-err" id="lgErr" role="alert"></div>
@@ -9014,7 +9030,12 @@ function showLogin(msg){
   try{const rem=localStorage.getItem('maha.rememberUser');if(rem&&$('#lgRemember')){$('#lgRemember').checked=true;$('#lgUser').value=rem;const rp=localStorage.getItem('maha.rememberProp');if(rp&&$('#lgProp'))$('#lgProp').value=rp}}catch(e){}
   /* a one-time username carried in from the "set your password" page (its own link, consumed and cleared once) */
   try{const pf=sessionStorage.getItem('maha.prefill');if(pf){sessionStorage.removeItem('maha.prefill');const o=JSON.parse(pf);if(o&&typeof o.u==='string'&&$('#lgUser'))$('#lgUser').value=o.u}}catch(e){}
-  const setShift=v=>{lgShift=v;$$('[data-shift]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.shift===v?'true':'false'));try{hint()}catch(e){}};
+  /* the Shift line: the person must choose one (the one that fits the time now is marked); nothing is chosen for them */
+  const nowShift=suggestShift();
+  const paintShiftOptions=()=>{const sel=$('#lgShiftSel');if(!sel)return;const f=findStaff($('#lgUser').value.trim().toLowerCase()),night=!!(f&&nightOkFor(f.u,f.h));
+    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(d[0]==='Night'&&f&&!night)});
+    if(lgShift&&[...sel.options].some(o=>o.value===lgShift&&!o.disabled))sel.value=lgShift;else{lgShift=null;sel.value=''}};
+  const setShift=v=>{lgShift=v||null;const sel=$('#lgShiftSel');if(sel)sel.value=v||'';try{hint()}catch(e){}};
   const syncBookingLoginFields=()=>{
     if(lgTargetSys==='book'||(location.hostname||'').toLowerCase().startsWith('booking.')){$('#lgExtra').hidden=true}
     const hide=lgTargetSys==='book'||(location.hostname||'').toLowerCase().startsWith('booking.');
@@ -9028,7 +9049,8 @@ function showLogin(msg){
     const shell=document.querySelector('.eco-shell');
     if(shell)shell.classList.toggle('is-booking-login',hide);
   };
-  $$('[data-shift]').forEach(b=>b.onclick=()=>setShift(b.dataset.shift));setShift(lgShift||suggestShift());
+  if($('#lgShiftSel'))$('#lgShiftSel').onchange=()=>setShift($('#lgShiftSel').value);
+  paintShiftOptions();
   let panelWasOpen=lgOpen;
   const applyPick=()=>{
     const box=$('#lgCards');if(!box)return;
@@ -9116,12 +9138,10 @@ function showLogin(msg){
     $('#lgExtra').hidden=pvu;
     if(pvu){$('#lgGo').textContent='Sign in to provider console →';return}
     const f=findStaff($('#lgUser').value.trim().toLowerCase());const h=f&&f.h,u=f&&f.u;
-    {let known='';try{known=localStorage.getItem('maha.shiftless.'+$('#lgUser').value.trim().toLowerCase())||''}catch(e){}
-     if((u&&shiftless(u))||(!u&&known==='1')){$('#lgExtra').hidden=true;$('#lgGo').textContent=(u&&u.noShift)?'Login (no shift) →':'Login →';return}}
-    const flexR=u&&ruleOnStrict(h,'flexibleShiftLogin'),open=u&&h.shifts.find(s=>s.userId===u.id&&s.status==='open'&&(!flexR||s.name===lgShift));
-    $('#lgGo').textContent=open?`Continue ${open.name} shift →`:'Login →';
-    $('#cashWrap').hidden=!!open||!!flexR;   /* strict: every person who opens a shift fills the opening cash, the same number for the whole shift. Flexible: no float at sign-in */
-    const night=!!(u&&nightOkFor(u,h));$$('[data-shift]').forEach(b=>{if(b.dataset.shift==='Night'){b.disabled=!night;b.title=night?'Night shift, 22:00 to 06:00':'Night shift is for Front Office and HOD'}});if(!night&&lgShift==='Night')setShift('Afternoon');
+    paintShiftOptions();$('#lgExtra').hidden=false;
+    const flexR=u&&ruleOnStrict(h,'flexibleShiftLogin'),open=u&&lgShift&&h.shifts.find(s=>s.userId===u.id&&s.status==='open'&&s.name===lgShift),back=u&&lgShift&&!open&&simpleShifts(h)&&h.shifts.find(s=>s.userId===u.id&&s.name===lgShift&&s.bd===h.set.bd&&s.status==='closed');
+    $('#lgGo').textContent=open?`Continue ${open.name} shift →`:back?`Open ${back.name} shift again →`:'Login →';
+    $('#cashWrap').hidden=!!open&&!simpleShifts(h);   /* strict: the opening float is asked once per shift. Simple shifts: always an optional personal record */
   };
   $$('#lgCards [data-sys]').forEach(b=>b.onclick=()=>pickSys(b));
   {const mbs=$$('.eco-mode'),sh=document.querySelector('.eco-shell');const lab=()=>mbs.forEach(b=>{b.innerHTML=lgDark()?'☀ Light':'☾ Dark'});lab();mbs.forEach(b=>{if(IS_APP)b.hidden=true;b.onclick=()=>{setPreMode(lgDark()?'light':'dark');sh.classList.toggle('eco-dk',lgDark());lab()}})}
@@ -9181,6 +9201,9 @@ function doLogin(){
   if(Date.now()<lockUntil){err.textContent=`Too many wrong attempts. Try again in ${Math.ceil((lockUntil-Date.now())/1000)} seconds.`;return}
   const un=$('#lgUser').value.trim().toLowerCase(),pw=$('#lgPass').value;
   if(!un||!pw){err.textContent='Enter your username and password.';return}
+  {const shOn=$('#lgShiftSel')&&$('#lgExtra')&&!$('#lgExtra').hidden;   /* every person signing in to Maha PMS chooses a shift from the list: nothing is chosen for them, and typing alone does not get in */
+   if(shOn&&!lgShift){err.textContent='Choose your shift.';try{$('#lgShiftSel').focus()}catch(e){}return}
+   const cv0=shOn&&$('#lgCash')?String($('#lgCash').value).trim():'';if(cv0!==''&&!/^\d{1,9}(\.\d{1,2})?$/.test(cv0.replace(/,/g,''))){err.textContent='Opening cash is a number (or leave it empty).';try{$('#lgCash').focus()}catch(e){}return}}
   try{if($('#lgRemember')&&$('#lgRemember').checked){localStorage.setItem('maha.rememberUser',un);if($('#lgProp'))localStorage.setItem('maha.rememberProp',$('#lgProp').value.trim().toUpperCase())}else{localStorage.removeItem('maha.rememberUser');localStorage.removeItem('maha.rememberProp')}}catch(e){}
   const fail=()=>{fails++;if(fails>=5){lockUntil=Date.now()+60000;fails=0}err.textContent='Username or password is not correct.';$('#lgPass').value='';$('#lgPass').focus()};
   const pv=MahaAuth.on()?null:DB.providers.find(x=>x.username===un);if(pv){if(pv.hash!==pwHash(pv.salt,pw))return fail();fails=0;offerSavePassword(un,pw);
@@ -9227,21 +9250,29 @@ function doLogin(){
   if(h.active===false){if(MahaAuth.on())MahaAuth.signOut();err.textContent='This hotel is not active yet. Please contact Maha Hub support.';return}
   if(hostRole()==='console'){if(MahaAuth.on())MahaAuth.signOut();err.textContent='This address is for the provider only.';return}
   if(lgTargetSys&&!hotelSystems(h,u).some(x=>x.kind===lgTargetSys&&x.open)){if(MahaAuth.on())MahaAuth.signOut();err.textContent=ecoSysLabel(lgTargetSys)+' is not open for your account.';return}   /* no code, no other system: just not allowed */
-  fails=0;H=h;const flexS=ruleOnStrict(h,'flexibleShiftLogin');let s=h.shifts.find(x=>x.userId===u.id&&x.status==='open'&&(!flexS||x.name===lgShift));
-  try{localStorage.setItem('maha.shiftless.'+String(u.username||'').toLowerCase(),shiftless(u)?'1':'0')}catch(e){}   /* the next sign-in page already knows whether to show the shift and cash boxes */
-  /* no system but Maha PMS has a front-desk shift or cash drawer at all - signing into Maha Booking (or any
-     other non-PMS system) never asks for one, whatever this person's own shift setting is */
-  if(shiftless(u)||(lgTargetSys&&lgTargetSys!=='hub')){s={name:'No shift'};DB.session=stampSession({hotel:hc,userId:u.id,noShift:true});log(u.noShift?'Signed in without a shift':'Signed in');try{localStorage.setItem('maha.lastHotel.'+String(u.username||'').toLowerCase(),hc)}catch(e){}writeLiveSession(DB.session);saveDB();enterStaffSystem(h);return}
+  fails=0;H=h;const flexS=ruleOnStrict(h,'flexibleShiftLogin'),simple=simpleShifts(h);let s=h.shifts.find(x=>x.userId===u.id&&x.status==='open'&&(!flexS||x.name===lgShift));
+  /* no system but Maha PMS has a front-desk shift or cash drawer at all - signing into Maha Booking (or any other non-PMS system) never asks for one.
+     Everybody who signs in to Maha PMS chooses a shift: there are no more no-shift people at the sign-in */
+  if(lgTargetSys&&lgTargetSys!=='hub'){s={name:'No shift'};DB.session=stampSession({hotel:hc,userId:u.id,noShift:true});log('Signed in');try{localStorage.setItem('maha.lastHotel.'+String(u.username||'').toLowerCase(),hc)}catch(e){}writeLiveSession(DB.session);saveDB();enterStaffSystem(h);return}
+  if(!lgShift){err.textContent='Choose your shift.';return}
   if(!s&&lgShift==='Night'&&!nightOkFor(u,h)){err.textContent='The Night shift is only for Front Office and HOD.';return}
-  if(!s){const closed=h.shifts.find(x=>x.userId===u.id&&x.name===lgShift&&x.bd===h.set.bd&&x.status==='closed'&&!x.reopenOk);
-    if(closed&&ruleOn(h,'blockClosedShiftReopen')){err.textContent=`The ${lgShift} shift for ${fd(h.set.bd)} is already closed. The provider must allow it to be opened again.`;return}
-    let grp=sfGroupNow(h,lgShift,flexS);
-    if(!flexS){const ocW=$('#cashWrap'),ocv=String($('#lgCash').value).trim();if(ocW)ocW.hidden=false;if(!/^\d{1,9}(\.\d{1,2})?$/.test(ocv)){err.textContent='Enter your opening cash (type 0 if the drawer is empty).';try{$('#lgCash').focus()}catch(e){}return}
-      const typed=r2(+ocv);   /* one float for the shift: the first number typed is kept (no name on it), everyone after types the same */
-      if(grp.have){if(Math.abs(typed-grp.open)>0.004){err.textContent='This does not match the opening float of the '+lgShift+' shift. Count the drawer again and type the same amount.';try{$('#lgCash').focus()}catch(e){}return}}
-      else{const fl=sfRec(h,grp.key,true);fl.open=typed;const pc=sfPrevClose(h);if(pc!=null)fl.prev=pc;fl.entries.push({at:Date.now(),o:typed,first:true})}}
-    s={id:'s'+uid(),userId:u.id,userName:u.username,role:u.role,name:lgShift,bd:h.set.bd,openAt:Date.now(),openCash:0,grp:grp.key||undefined,status:'open',dept:u.position||u.role};h.shifts.push(s);DB.session=stampSession({hotel:hc,userId:u.id,shiftId:s.id});log(`Opened ${s.name} shift`)}
-  else{DB.session=stampSession({hotel:hc,userId:u.id,shiftId:s.id});log(`Signed in, continued ${s.name} shift`)}
+  const cashTyped=(()=>{const el=$('#lgCash'),v=el?String(el.value).trim().replace(/,/g,''):'';return v!==''&&/^\d{1,9}(\.\d{1,2})?$/.test(v)?r2(+v):null})();
+  if(!s){
+    const closed=h.shifts.filter(x=>x.userId===u.id&&x.name===lgShift&&x.bd===h.set.bd&&x.status==='closed').sort((a,b)=>(b.closeAt||0)-(a.closeAt||0))[0];
+    if(closed&&simple){   /* Simple shifts: the same shift opens again - on the same business date only. After Close Day nothing of an older date is touched: a new shift opens for the new date */
+      ['closeAt','expected','counted','variance','notCounted','closedBy','note','expectedBy','countedBy','varianceBy','closeFloat','cashDrop','floatShort'].forEach(k=>{delete closed[k]});
+      closed.status='open';closed.reopens=(closed.reopens||[]).concat([{at:Date.now()}]);s=closed;log(`Opened ${s.name} shift again`)}
+    else{
+      if(closed&&!closed.reopenOk&&ruleOn(h,'blockClosedShiftReopen')){err.textContent=`The ${lgShift} shift for ${fd(h.set.bd)} is already closed. The provider must allow it to be opened again.`;return}
+      let grp=sfGroupNow(h,lgShift,flexS);
+      if(!simple&&!flexS){const ocW=$('#cashWrap'),ocv=String($('#lgCash').value).trim();if(ocW)ocW.hidden=false;if(!/^\d{1,9}(\.\d{1,2})?$/.test(ocv)){err.textContent='Enter your opening cash (type 0 if the drawer is empty).';try{$('#lgCash').focus()}catch(e){}return}
+        const typed=r2(+ocv);   /* strict: one float for the shift: the first number typed is kept (no name on it), everyone after types the same */
+        if(grp.have){if(Math.abs(typed-grp.open)>0.004){err.textContent='This does not match the opening float of the '+lgShift+' shift. Count the drawer again and type the same amount.';try{$('#lgCash').focus()}catch(e){}return}}
+        else{const fl=sfRec(h,grp.key,true);fl.open=typed;const pc=sfPrevClose(h);if(pc!=null)fl.prev=pc;fl.entries.push({at:Date.now(),o:typed,first:true})}}
+      s={id:'s'+uid(),userId:u.id,userName:u.username,role:u.role,name:lgShift,bd:h.set.bd,openAt:Date.now(),openCash:0,grp:simple?undefined:(grp.key||undefined),status:'open',dept:u.position||u.role};h.shifts.push(s);log(`Opened ${s.name} shift`)}
+    if(simple&&cashTyped!=null&&s.myOpen==null)s.myOpen=cashTyped;   /* the person's own record: it is kept with the shift, no total, float or report uses it */
+    DB.session=stampSession({hotel:hc,userId:u.id,shiftId:s.id})}
+  else{if(simple&&cashTyped!=null&&s.myOpen==null)s.myOpen=cashTyped;DB.session=stampSession({hotel:hc,userId:u.id,shiftId:s.id});log(`Signed in, continued ${s.name} shift`)}
   writeLiveSession(DB.session);saveDB();enterStaffSystem(h)}}
 /* "Still choosing": after sign-in, the pages before the system (property, subscription notice, Frontend / Backend) must stay if the page is reloaded.
    This tab-only marker is set when sign-in succeeds and removed the moment the system opens or the person signs out. */
@@ -11959,7 +11990,7 @@ VIEWS['cd.shift']=el=>{
   const sfRows=['Morning','Afternoon','Night'].map(n=>{const fr=sfRec(H,sfKeyOf(s.bd,n,1));return fr&&(fr.open||fr.close)?`<tr><td>${n}</td><td class="n">${m2(fr.open||0)}</td><td class="n">${m2(fr.close||0)}</td></tr>`:''}).join('');
   const prevRow=(()=>{const fr=s.grp?sfRec(H,s.grp):null;return fr&&fr.prev!=null?`<tr><td>Closing float of the last shift</td><td class="n ${Math.abs((fr.open||0)-fr.prev)>0.004?'bad':''}">${m2(fr.prev)}</td></tr>`:''})();
   const sfm=CL_SFMSG;CL_SFMSG='';
-  const sfPanel=flexNow?`<div class="panel"><div class="ph">Shift float</div><div class="cscl">${sfm?`<div class="clblk" style="grid-column:1/-1"><b>${esc(sfm)}</b></div>`:''}${fld('Shift',`<select id="sfSh">${['Morning','Afternoon','Night'].map(n=>opt(n,n,s.name)).join('')}</select>`)}${fld('Opening amount',`<input id="sfO" class="n" inputmode="decimal" placeholder="0.00">`)}${fld('Closing amount',`<input id="sfC" class="n" inputmode="decimal" placeholder="0.00">`)}</div><div class="btns"><button class="btn gold" id="sfSave">Save</button></div><table class="grid kv"><tr><th>Shift</th><th class="n">Opening</th><th class="n">Closing</th></tr>${sfRows||'<tr><td colspan="3" class="empty">No shift float saved today.</td></tr>'}</table></div>`:'';
+  const sfPanel=flexNow&&!simpleShifts(H)?`<div class="panel"><div class="ph">Shift float</div><div class="cscl">${sfm?`<div class="clblk" style="grid-column:1/-1"><b>${esc(sfm)}</b></div>`:''}${fld('Shift',`<select id="sfSh">${['Morning','Afternoon','Night'].map(n=>opt(n,n,s.name)).join('')}</select>`)}${fld('Opening amount',`<input id="sfO" class="n" inputmode="decimal" placeholder="0.00">`)}${fld('Closing amount',`<input id="sfC" class="n" inputmode="decimal" placeholder="0.00">`)}</div><div class="btns"><button class="btn gold" id="sfSave">Save</button></div><table class="grid kv"><tr><th>Shift</th><th class="n">Opening</th><th class="n">Closing</th></tr>${sfRows||'<tr><td colspan="3" class="empty">No shift float saved today.</td></tr>'}</table></div>`:'';
   const others=H.shifts.filter(x=>x.status==='open'&&x.id!==s.id);
   el.innerHTML=pageHead('My Shift & Cashier',`<span class="sub">${esc(s.name)} shift · opened ${tm(s.openAt)} · business date ${fd(s.bd)}</span>`)+`<div class="csg shiftv">
    <div class="panel"><div class="ph">Collections this shift</div><table class="grid kv">${(()=>{const rowsOf=(inn,out)=>{const r=[];Object.entries(inn).forEach(([k,v])=>{if(v)r.push(`<tr><td>${esc(k)}</td><td class="n">${m2(v)}</td></tr>`)});Object.entries(out).forEach(([k,v])=>{if(v)r.push(`<tr><td>Refund · ${esc(k)}</td><td class="n bad">${m2(v)}</td></tr>`)});return r.join('')};
@@ -11967,12 +11998,12 @@ VIEWS['cd.shift']=el=>{
        const lab=(o)=>Object.entries(o).flatMap(([c,mm])=>Object.entries(mm).map(([k,v])=>[k+' ('+c+')',v]));
        return rowsOf(Object.fromEntries(lab(t.byCurIn)),Object.fromEntries(lab(t.byCurOut)))})()||'<tr><td colspan="2" class="empty">No payments taken yet.</td></tr>'}
      <tr class="tot"><td>Total collected</td><td class="n">${curMulti(H)?Object.entries(t.byCur).map(([c,mm])=>c+' '+m2(sum(Object.values(mm)))).join(' · ')||'0.00':m2(sum(Object.values(t.by)))}</td></tr></table></div>
-   <div class="panel"><div class="ph">Float (cash in hand)</div><table class="grid kv"><tr><td>Opening cash</td><td class="n">${m2(t.open)}</td></tr>${prevRow}<tr><td>− Paid out</td><td class="n">${m2(t.paidOut)}</td></tr><tr><td>− Petty cash</td><td class="n">${m2(t.pettyOut)}</td></tr><tr><td>+ Petty cash paid in</td><td class="n">${m2(t.pettyIn)}</td></tr><tr><td>− Refund (cash)</td><td class="n ${t.refundFloat?'bad':''}">${m2(t.refundFloat)}</td></tr><tr class="tot"><td>Float in hand</td><td class="n">${m2(t.floatIn)}</td></tr></table></div>
+   <div class="panel"><div class="ph">Float (cash in hand)</div><table class="grid kv">${simpleShifts(H)?`<tr><td>Opening cash (my own record)</td><td class="n">${s.myOpen!=null?m2(s.myOpen):'-'}</td></tr>`:`<tr><td>Opening cash</td><td class="n">${m2(t.open)}</td></tr>`}${prevRow}<tr><td>− Paid out</td><td class="n">${m2(t.paidOut)}</td></tr><tr><td>− Petty cash</td><td class="n">${m2(t.pettyOut)}</td></tr><tr><td>+ Petty cash paid in</td><td class="n">${m2(t.pettyIn)}</td></tr><tr><td>− Refund (cash)</td><td class="n ${t.refundFloat?'bad':''}">${m2(t.refundFloat)}</td></tr><tr class="tot"><td>Float in hand</td><td class="n">${m2(t.floatIn)}</td></tr></table></div>
    ${curMulti(H)?`<div class="panel"><div class="ph">Other currencies</div><table class="grid kv">${curOthers(H).map(c=>`<tr><td>Cash received (${esc(c)})</td><td class="n">${m2(t.cashByIn[c]||0)}</td></tr><tr><td>− Refund (${esc(c)})</td><td class="n ${(t.cashByOut[c]||0)?'bad':''}">${m2(t.cashByOut[c]||0)}</td></tr><tr class="tot"><td>Expected Cash Drop (${esc(c)})</td><td class="n">${m2(t.dropBy[c]||0)}</td></tr>`).join('')}</table></div>`:''}
    <div class="panel"><div class="ph">Cash drop</div><table class="grid kv"><tr><td>Cash received${curMulti(H)?' ('+esc(curMain())+')':''}</td><td class="n">${m2(t.cashIn)}</td></tr><tr><td>− Refund (cash)</td><td class="n ${t.refundApplied?'bad':''}">${m2(t.refundApplied)}</td></tr><tr class="tot"><td>Expected Cash Drop${curMulti(H)?' ('+esc(curMain())+')':''}</td><td class="n">${m2(t.drop)}</td></tr></table></div>
    ${grpPanel}${sfPanel}
    <div class="panel csclose"><div class="ph">Close shift</div><div class="cscl">
-    ${fld('Cash counted in the drawer'+(curMulti(H)?' ('+esc(curMain())+')':''),`<input type="number" id="csC" step="0.01" class="n" placeholder="0.00">`)}
+    ${fld('Cash counted in the drawer'+(simpleShifts(H)?' (optional)':'')+(curMulti(H)?' ('+esc(curMain())+')':''),`<input type="number" id="csC" step="0.01" class="n" placeholder="0.00">`)}
     ${curMulti(H)?curOthers(H).map(c=>fld('Cash counted in the drawer ('+esc(c)+')',`<input type="number" id="csC_${c}" step="0.01" class="n" placeholder="0.00">`)).join(''):''}
     ${fld('Closing float left in the drawer',`<input type="number" id="csF" step="0.01" class="n" placeholder="0.00">`)}
     ${fld('Note (optional)',`<input id="csN">`)}</div><table class="grid kv"><tr><td>Cash to drop (counted − closing float)</td><td class="n" id="csDrop">-</td></tr>${flexNow?'':`<tr><td>Float shortage (opening float − closing float)</td><td class="n" id="csShort">-</td></tr>`}</table><div class="err" id="csE"></div>
@@ -11981,9 +12012,13 @@ VIEWS['cd.shift']=el=>{
    ${others.length?`<div class="panel mt"><div class="ph">Other open shifts</div><table class="grid"><tr><th>User</th><th>Shift</th><th>Opened</th><th></th></tr>${others.map(o=>`<tr><td>${esc(o.userName)}${(()=>{const ou=H.users.find(x=>x.id===o.userId);return ou&&(ou.cancelled||ou.active===false)?' <span class="sub" style="color:#b3261e">(user cancelled, shift still open)</span>':''})()}</td><td>${o.name}</td><td>${fd(o.bd)} ${tm(o.openAt)}</td><td>${can('closeothers')?`<button class="btn sm ghost" data-cls="${o.id}">Close this shift</button>`:''}</td></tr>`).join('')}</table></div>`:''}`;
   {const gO=(()=>{const fr=s.grp?sfRec(H,s.grp):null;return fr?r2(fr.open||0):t.open})(),upd=()=>{const num=q=>{const v=String(($(q,el)||{}).value||'').trim();return v===''?null:r2(+v.replace(/,/g,'')||0)},cn=num('#csC'),cf=num('#csF'),d=$('#csDrop',el),sh=$('#csShort',el);if(d)d.textContent=cn!=null&&cf!=null?m2(cn-cf):'-';if(sh){sh.textContent=cf!=null?m2(gO-cf):'-';sh.classList.toggle('bad',cf!=null&&gO-cf>0.004)}};['#csC','#csF'].forEach(q=>{if($(q,el))$(q,el).addEventListener('input',upd)})}
   $('#csRep',el).onclick=()=>{try{const d=REPORTS.find(r=>r.code==='CB_04'),res=reportPages(d,{from:s.bd,to:s.bd,shift:'',shiftName:s.name,o:{}});printPages(res.html,'Shift report - '+s.name+' shift')}catch(e){toast('The shift report could not open.')}};
-  $('#csGo',el).onclick=async ()=>{if(!el._csWarned){el._csWarned=true;$('#csE',el).textContent='Please print the Shift report before you close your shift. Press Close my shift again to close it.';return}const c=$('#csC',el).value;if(c===''){$('#csE',el).textContent='Count the cash in the drawer and enter the amount.';return}const cnt=r2(+c),v=r2(cnt-r2(t.expected+peerExp));const cb={},vb={};let vAny=false;curOthers(H).forEach(k=>{const raw=$('#csC_'+k,el)?$('#csC_'+k,el).value:'',ex=r2((t.cashBy[k]||0)+peerCash(k));cb[k]=raw===''?(ex===0?0:null):r2(+raw);if(cb[k]!=null){vb[k]=r2(cb[k]-ex);if(vb[k]!==0)vAny=true}});
+  $('#csGo',el).onclick=async ()=>{const simple=simpleShifts(H);
+    if(simple&&String($('#csC',el).value).trim()===''){   /* Simple shifts: closing without a count is allowed; the shift is saved as "not counted", never as a difference of 0.00 */
+      Object.assign(s,{status:'closed',closeAt:Date.now(),expected:t.expected,counted:t.expected,variance:0,notCounted:true,note:$('#csN',el).value.trim()},curMulti(H)?{expectedBy:t.expectedBy,countedBy:Object.assign({},t.expectedBy),varianceBy:Object.keys(t.expectedBy||{}).reduce((m,k)=>{m[k]=0;return m},{})}:{});
+      log(`Closed ${s.name} shift (not counted)`);saveDB();signOut(true);return}
+    if(!simple&&!el._csWarned){el._csWarned=true;$('#csE',el).textContent='Please print the Shift report before you close your shift. Press Close my shift again to close it.';return}const c=$('#csC',el).value;if(c===''){$('#csE',el).textContent='Count the cash in the drawer and enter the amount.';return}const cnt=r2(+c),v=r2(cnt-r2(t.expected+peerExp));const cb={},vb={};let vAny=false;curOthers(H).forEach(k=>{const raw=$('#csC_'+k,el)?$('#csC_'+k,el).value:'',ex=r2((t.cashBy[k]||0)+peerCash(k));cb[k]=raw===''?(ex===0?0:null):r2(+raw);if(cb[k]!=null){vb[k]=r2(cb[k]-ex);if(vb[k]!==0)vAny=true}});
     if(Object.values(cb).some(x=>x==null)){$('#csE',el).textContent='Count the cash in each currency and enter the amounts.';return}
-    const cfRaw=String(($('#csF',el)||{}).value||'').trim();if(cfRaw===''){$('#csE',el).textContent='Type the closing float left in the drawer (type 0 if none).';return}const cf=r2(+cfRaw.replace(/,/g,'')||0);if(cf<0||cf>cnt+0.004){$('#csE',el).textContent='The closing float cannot be more than the cash counted.';return}
+    const cfRaw=String(($('#csF',el)||{}).value||'').trim();if(cfRaw===''&&!simple){$('#csE',el).textContent='Type the closing float left in the drawer (type 0 if none).';return}const cf=r2(+cfRaw.replace(/,/g,'')||0);if(cf<0||cf>cnt+0.004){$('#csE',el).textContent='The closing float cannot be more than the cash counted.';return}
     if((v!==0||vAny)&&!await dlgConfirm(`Cash variance ${m2(v)}${curOthers(H).map(k=>vb[k]?', '+k+' '+m2(vb[k]):'').join('')}. Close the shift with this variance?`))return;
     const own=r2(cnt-peerExp),ownB=Object.assign({[curMain()]:own},Object.fromEntries(Object.keys(cb).map(k=>[k,r2(cb[k]-peerCash(k))])));
     Object.assign(s,{status:'closed',closeAt:Date.now(),expected:t.expected,counted:own,variance:v,note:$('#csN',el).value.trim()},curMulti(H)?{expectedBy:t.expectedBy,countedBy:ownB,varianceBy:Object.assign({[curMain()]:v},vb)}:{});
@@ -12130,7 +12165,7 @@ function runCloseDay(){const bd=H.set.bd,nd=addD(bd,1);
   const stSet=(i,c)=>{const e=$o('[data-st="'+i+'"]');if(e){e.classList.remove('run','done');if(c)e.classList.add(c)}};
   const work=[()=>{if(!cdReady().ok)throw new Error('Checks failed')},
     ()=>{const ls=allLinesH(H).filter(l=>l.night===bd&&l.kind==='room'),rv=curMulti(H)?allBookings().flatMap(b=>b.lines.filter(l=>l.night===bd&&l.kind==='room').map(l=>({c:bCur(b),a:l.amt,e:curLineEq(b,l)}))):null;H.audits.push({date:bd,at:Date.now(),user:user().name,rooms:ls.length,rev:rv?r2(sum(rv,x=>x.e)):r2(sum(ls,l=>l.amt)),revCur:rv?rv.reduce((o,x)=>{o[x.c]=r2((o[x.c]||0)+x.a);return o},{}):undefined,ns:allBookings().filter(b=>b.status==='noshow'&&b.statusDate===bd).length,shifts:H.shifts.filter(x=>x.bd===bd).length,variance:r2(sum(H.shifts.filter(x=>x.bd===bd),x=>x.variance||0)),inhouse:tonightIH().length,discClosed:Object.values(H.disc||{}).filter(d=>d.bd===bd&&d.status==='closed').length})},
-    ()=>{const cl=s=>{const t=shiftTotals(s);Object.assign(s,{status:'closed',closeAt:Date.now(),expected:t.expected,counted:t.expected,variance:0,note:'Closed by Close Day'},curMulti(H)?{expectedBy:t.expectedBy,countedBy:Object.assign({},t.expectedBy),varianceBy:Object.keys(t.expectedBy).reduce((o,k)=>{o[k]=0;return o},{})}:{})};
+    ()=>{const cl=s=>{const t=shiftTotals(s);Object.assign(s,{status:'closed',closeAt:Date.now(),expected:t.expected,counted:t.expected,variance:0,notCounted:true,note:'Closed by Close Day - not counted'},curMulti(H)?{expectedBy:t.expectedBy,countedBy:Object.assign({},t.expectedBy),varianceBy:Object.keys(t.expectedBy).reduce((o,k)=>{o[k]=0;return o},{})}:{})};
       const s=curShift();if(s&&!s.virtual)cl(s);if(ruleOnStrict(H,'flexibleShiftLogin'))H.shifts.filter(x=>x.status==='open'&&!x.virtual).forEach(x=>{cl(x);log('Close Day closed '+x.userName+"'s "+x.name+' shift at its expected cash')})},
     ()=>{H.set.lockedThrough=bd;archiveDummyLines(H);const nd2=closeDayDirty(bd);if(nd2)log('Close Day: '+nd2+' occupied room'+(nd2===1?'':'s')+' set to dirty')},()=>{log('Close Day '+fd(bd)+' done')},()=>{H.set.bd=nd;saveDB()}];
   /* The real work runs first, all at once. Closing the shift ends the session check, so the steps must not be spread over seconds. The log below only shows what already happened. */
@@ -13593,7 +13628,7 @@ VIEWS['prov.rules']=el=>{
      <div class="panel mt"><div class="ph">Rules for <b>${esc(H?H.code:'')}</b></div><div class="pad" id="rlBox"></div>
      <div class="btns pad"><button class="btn gold" id="rlSave">Save rules</button><button class="btn ghost" id="rlReset">Restore defaults</button><button class="btn ghost" id="rlSystems">← Systems</button></div></div>`;
   const paint=()=>{const box=$('#rlBox',el);if(!box||!H)return;shapeHotel(H);
-    box.innerHTML=`<div class="featgrid">${RULE_META.map(r=>`<label class="chk" title="${esc(r.blurb)}"><input type="checkbox" data-rule="${r.k}" ${(r.off?ruleOnStrict(H,r.k):ruleOn(H,r.k))?'checked':''}> <span><b>${esc(r.title)}</b><div class="sub">${esc(r.blurb)}</div></span></label>`).join('')}</div>`;
+    box.innerHTML=`<div class="featgrid">${RULE_META.map(r=>`<label class="chk" title="${esc(r.blurb)}"><input type="checkbox" data-rule="${r.k}" ${(r.off?H.set.rules[r.k]===true:H.set.rules[r.k]!==false)?'checked':''}> <span><b>${esc(r.title)}</b><div class="sub">${esc(r.blurb)}${(r.k in SIMPLE_FORCED)&&simpleShifts(H)?' <i>(not used while Simple shifts is on)</i>':''}</div></span></label>`).join('')}</div>`;
   };
   paint();
   $('#rlHotel',el).onchange=()=>{openHotel($('#rlHotel',el).value);paint()};
@@ -15297,7 +15332,7 @@ const REPORTS=[
      psSorted(paymentsIn(t.ls),x=>x.l).forEach(x=>{const y=bline(x.l);rows.push({t:'r',c:[tm(x.l.time),y.b.room||'',gName(y.g),x.l.code,x.l.method+(x.l.kind==='corrpay'?' (correct)':''),x.l.ref,m2(x.amt)]})});
      Object.entries(t.by).forEach(([k,v])=>rows.push({t:'s',c:['','','Total '+k,'','','',m2(v)]}));
      rows.push({t:'r',c:['','','Opening cash','','','',m2(t.open)]},{t:'r',c:['','','Expected cash in drawer','','','',m2(t.expected)]});
-     if(s.status==='closed')rows.push({t:'r',c:['','','Counted cash','','','',m2(s.counted||0)]},{t:'s',c:['','','Variance','','','',m2(s.variance||0)]})});
+     if(s.status==='closed')rows.push({t:'r',c:['','','Counted cash','','','',s.notCounted?'Not counted':m2(s.counted||0)]},{t:'s',c:['','','Variance','','','',s.notCounted?'Not counted':m2(s.variance||0)]})});
    return {cols:[C('Time',8),C('Room#',8),C('Guest Name',24),C('Code',7),C('Payment Type',20),C('Reference',18),C('Amount',15,'r')],rows:rows.length?rows:[{t:'n',text:'No shift on this date.'}]}}},
  {g:'Cashier & Billing',code:'CB_03',title:'Billing Report',mode:'today',run:p=>{const ls=chargeLines(p.to,p.to).sort((a,b)=>{const x=bline(a).b.room||'',y=bline(b).b.room||'';return x.localeCompare(y)||a.time-b.time});
    return {cols:[C('Room#',7),C('Guest Name',18),C('Time',6),C('Code',6),C('Description',20),C('Folio',5,'c'),C('Amount',12,'r'),C('User',14),C('Shift',12)],
@@ -15425,7 +15460,7 @@ const REPORTS=[
  {g:'Night Audit',code:'NA_03',title:'Close Day Report',mode:'pastOne',run:p=>{const a=H.audits.find(x=>x.date===p.to);if(!a)return {cols:[C('Notice',100)],rows:[{t:'n',text:'Close Day has not been run for this date.'}]};
    const s=stats(p.to,p.to),sh=H.shifts.filter(x=>x.bd===p.to);
    return {cols:[C('Item',40),C('Value',30,'r'),C('Detail',30)],rows:[{t:'r',c:['Closed by',a.user,fdt(a.at)]},{t:'r',c:['Room charges posted',a.rooms,m2(a.rev)]},{t:'r',c:['No-shows',a.ns,'']},{t:'r',c:['Occupancy',s.occp.toFixed(2)+'%',s.occ+' of '+s.rooms]},{t:'r',c:['Total revenue',m2(s.tot),'']},{t:'h',text:'Shifts'}]
-     .concat(sh.map(x=>({t:'r',c:[x.name+' – '+x.userName,m2(x.variance||0),x.status==='closed'?'Closed '+tm(x.closeAt):'Open']})))}}},
+     .concat(sh.map(x=>({t:'r',c:[x.name+' – '+x.userName,x.notCounted?'Not counted':m2(x.variance||0),x.status==='closed'?'Closed '+tm(x.closeAt):'Open']})))}}},
  /* ---------- F&B ---------- */
  {g:'F&B',code:'FB_01',title:'Breakfast In House Report',mode:'pastOne',run:p=>{const d=p.to,items=inHouseOn(addD(d,-1)).filter(b=>b.meal&&b.dep>=d).sort((a,b)=>a.room.localeCompare(b.room));
    return {cols:[C('Room#',10),C('Guest Name',30),C('Meal Type',12),C('Adults',10,'r'),C('Children',10,'r'),C('VIP',10),C('Dep Date',18)],
@@ -15517,8 +15552,8 @@ REPORTS.push(
   run:p=>{const u=ropt(p,'user'),sn=ropt(p,'shift'),q=ropt(p,'sort');let ss=H.shifts.filter(s=>s.bd>=p.from&&s.bd<=p.to&&!s.noShift&&(!u||s.userName===u)&&(!sn||s.name===sn)&&(ropt(p,'var')!=='diff'||Math.abs(+s.variance||0)>0.004));
    ss=sortBy(ss,q==='var'?s=>Math.abs(+s.variance||0):q==='user'?s=>s.userName||'':s=>s.bd+(s.openAt||0),q==='var');
    return {cols:[C('Date',8),C('Shift',8),C('Cashier',16),C('Opened',8),C('Closed',8),C('Expected Cash',13,'r'),C('Counted Cash',13,'r'),C('Difference',12,'r'),C('Status',8),C('Note',14)],
-    rows:ss.map(s=>({t:'r',c:[fd(s.bd),s.name,s.userName||'',s.openAt?tm(new Date(s.openAt)):'',s.closeAt?tm(new Date(s.closeAt)):'',s.status==='closed'?m2(s.expected||0):'',s.status==='closed'?m2(s.counted||0):'',s.status==='closed'?m2(s.variance||0):'',s.status==='closed'?'Closed':'Open',s.note||'']}))
-     .concat([{t:'g',c:['Total '+ss.length,'','','','',m2(sum(ss,s=>+s.expected||0)),m2(sum(ss,s=>+s.counted||0)),m2(sum(ss,s=>+s.variance||0)),'','']}]),note:'Difference = cash counted by the cashier - cash the system expected for the shift.'}}},
+    rows:ss.map(s=>({t:'r',c:[fd(s.bd),s.name,s.userName||'',s.openAt?tm(new Date(s.openAt)):'',s.closeAt?tm(new Date(s.closeAt)):'',s.status==='closed'?m2(s.expected||0):'',s.status==='closed'?(s.notCounted?'Not counted':m2(s.counted||0)):'',s.status==='closed'?(s.notCounted?'Not counted':m2(s.variance||0)):'',s.status==='closed'?'Closed':'Open',s.note||'']}))
+     .concat([{t:'g',c:['Total '+ss.length,'','','','',m2(sum(ss,s=>+s.expected||0)),m2(sum(ss,s=>s.notCounted?0:+s.counted||0)),m2(sum(ss,s=>s.notCounted?0:+s.variance||0)),'','']}]),note:'Difference = cash counted by the cashier - cash the system expected for the shift.'}}},
 /* ---------- Statistics ---------- */
  {g:'Statistics',code:'ST_03',title:'Guest Revenue per Pax',mode:'range',opts:[{id:'sort',l:'Sort by',c:[['','Guest name'],['rev','Revenue']]},{id:'ord',l:'Order',c:[['','A-Z / low to high'],['desc','Z-A / high to low']]}],
   run:p=>{const ls=chargeLines(p.from,p.to),map={};
