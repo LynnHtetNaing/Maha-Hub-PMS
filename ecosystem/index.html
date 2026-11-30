@@ -3081,6 +3081,15 @@ html[data-mode=dark] .idlelock .eco-field input:-webkit-autofill,html[data-mode=
 .shq-yes{border:0;color:#fff;background:linear-gradient(135deg,#059669,#0d9488);box-shadow:0 10px 22px rgba(5,150,105,.3)}
 .shq-btns button:focus-visible{outline:3px solid rgba(13,148,136,.45);outline-offset:2px}
 @media (hover:hover){.shq-yes:hover{filter:brightness(1.08)}.shq-no:hover{background:#f1f6f3}}
+.cdcd-num{text-align:center;font:800 72px/1 Inter,"Noto Sans",system-ui,sans-serif;color:#0f766e;margin:2px 0 8px;letter-spacing:-.02em}.cdcd-paused .cdcd-num{opacity:.45}
+.cdcd-who{margin:10px 0 2px;text-align:center;color:#52705f;font-size:13.5px;line-height:1.5}
+.shq-dk .cdcd-num{color:#86d9bf}.shq-dk .cdcd-who{color:#9aa6ad}
+.cdw{z-index:99999}.cdw .shq{width:min(620px,100%)}.cdw .shq-top small{white-space:nowrap}.cdw .shq-top b{white-space:nowrap}.cdw .cdw-ar{display:inline-block;margin:0 2px}
+.cdw-bd{text-align:center;padding-bottom:20px}.cdw-pill{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 16px;border-radius:99px;background:#e3f4ec;border:1px solid #a9d8c4;color:#17352c;font-weight:800;font-size:14px;margin-bottom:12px;vertical-align:top}
+.cdw-m{margin:0 0 4px;font-weight:700;font-size:15px;color:#0d2a24;white-space:nowrap}.cdw-s{margin:0 0 6px;color:#52705f;font-size:13.5px;line-height:1.5;white-space:nowrap}
+.cdw-dots{margin:8px 0 12px}.cdw-dots span{display:inline-block;width:9px;height:9px;border-radius:50%;background:#0f766e;margin:0 4px;opacity:.35;animation:cdwB 1.2s infinite}.cdw-dots span:nth-child(2){animation-delay:.2s}.cdw-dots span:nth-child(3){animation-delay:.4s}@keyframes cdwB{50%{opacity:1}}
+@media (max-width:640px){.cdw .shq-top small,.cdw .shq-top b,.cdw-m,.cdw-s{white-space:normal}}@media (prefers-reduced-motion:reduce){.cdw-dots span{animation:none;opacity:.7}}
+.shq-dk .cdw-pill{background:#1f3a34;border-color:#2f5c50;color:#eef2f4}.shq-dk .cdw-m{color:#eef2f4}.shq-dk .cdw-s{color:#9aa6ad}.shq-dk .cdw-dots span{background:#86d9bf}
 .shq-dk .shq{background:#22262a;color:#eef2f4;box-shadow:0 30px 80px rgba(0,0,0,.7)}
 .shq-dk .shq-top{background:linear-gradient(135deg,#17372d,#122b23);color:#9fe0c6}
 .shq-dk .shq-ic{background:rgba(255,255,255,.08);color:#6fd1b2;box-shadow:none}
@@ -12289,10 +12298,65 @@ VIEWS['cd.close']=el=>{
   $$('[data-dcl]',el).forEach(b=>b.onclick=async ()=>{if(!needNight())return;const n=await dlgAsk(`Room ${b.dataset.dcl}: what did housekeeping confirm?`,'Checked with housekeeping');if(n===null)return;Object.assign(H.disc[b.dataset.dcl],{status:'closed',user:user().name,note:n.trim(),closedAt:Date.now()});log(`Room discrepancy ${b.dataset.dcl} closed`);refresh()});
   $$('[data-dro]',el).forEach(b=>b.onclick=()=>{if(!needNight())return;Object.assign(H.disc[b.dataset.dro],{status:'open',user:'',note:''});log(`Room discrepancy ${b.dataset.dro} reopened`);refresh()});
   $('#cdR',el).onclick=()=>{render();toast('Refreshed')};$('#cdC',el).onclick=()=>{cdTab='guest';render();toast('Rates that differ from the rate code are highlighted.')};
-  $('#cdP',el).onclick=()=>{if(!needNight())return;if(!cdReady().preOk){render();toast('Finish every other check first, then Post room.');return}const n=postRoom();saveDB();cdTab='logs';render();toast(n?`${n} room charge(s) posted`:'All room charges are already posted for tonight.')};
+  $('#cdP',el).onclick=async()=>{if(!needNight())return;if(!cdReady().preOk){render();toast('Finish every other check first, then Post room.');return}if(!await cdCountdown('Post room'))return;const n=postRoom();cdWarnSet('Post room','off');saveDB();cdTab='logs';render();toast(n?`${n} room charge(s) posted`:'All room charges are already posted for tonight.')};
   $('#cdGo',el).onclick=async ()=>{if(!needNight())return;if(!cdReady().ok){render();toast('Finish every check first.');return}
-    if(!await dlgConfirm(`Close Day for ${fd(bd)}?\n\n• ${fd(bd)} will be locked\n• The business date moves to ${fd(addD(bd,1))}\n• Your shift closes and you are signed out`))return;runCloseDay()};
+    if(!await dlgConfirm(`Close Day for ${fd(bd)}?\n\n• ${fd(bd)} will be locked\n• The business date moves to ${fd(addD(bd,1))}\n• Your shift closes and you are signed out`))return;if(!await cdCountdown('Close Day'))return;runCloseDay()};
 };
+/* Before Post room or Close Day starts: a 30-second countdown with Stop and Pause, on the device that started it only.
+   When it starts, one small marker (set.cdWarn) is saved; the other devices get it with their normal sync (about 12 seconds) and show a strict
+   warning (no button, no way to close). It ends by itself: the device signs out after Close Day, Stop removes the marker,
+   1 minute after "done", or 5 minutes after it first appeared (a stuck marker must never lock a device for good). */
+const CD_COUNT=30,CD_DEV='d'+Math.random().toString(36).slice(2,10);
+let CD_WID=null;
+function cdWarnSet(what,state){try{
+  if(!H||!H.set)return;
+  const u=user(),s=curShift(),bd=H.set.bd,old=H.set.cdWarn;
+  if(state==='starting')CD_WID='w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  H.set.cdWarn={id:CD_WID||(old&&old.id)||'w0',dev:CD_DEV,what,state,by:u?u.name:'',shift:s?s.name:(old&&old.shift)||'',from:(old&&old.from)||bd,to:(old&&old.to)||addD(bd,1),at:Date.now()};
+  if(state==='starting'){H.set.cdWarn.from=bd;H.set.cdWarn.to=addD(bd,1)}
+  saveDB()}catch(e){}}
+function cdCountdown(what){return new Promise(res=>{
+  const bdTxt=fd(H.set.bd),me=curShift(),others=(H.shifts||[]).filter(x=>x.status==='open'&&!x.virtual&&(!me||x.id!==me.id));
+  const w=document.createElement('div');w.className='shq-wrap'+(document.documentElement.dataset.mode==='dark'?' shq-dk':'');
+  const who=others.length?'Still signed in: '+others.map(x=>esc(x.userName)+' ('+esc(x.name)+')').join(', ')+'.<br>Tell them to finish their work.':'No one else is signed in.';
+  w.innerHTML=`<div class="shq" role="alertdialog" aria-modal="true" aria-labelledby="cdcdT"><div class="shq-top"><span class="shq-ic">${LG_CLOCK}</span><div><b id="cdcdT">${esc(what)} is about to start</b><small>Finish what you are doing</small></div></div>
+    <div class="shq-body"><div class="cdcd-num" id="cdcdN">${CD_COUNT}</div><p class="shq-q" id="cdcdM">${esc(what)} for ${esc(bdTxt)} starts in ${CD_COUNT} seconds</p><p class="cdcd-who">${who}</p></div>
+    <div class="shq-btns"><button type="button" class="shq-no" id="cdcdStop">Stop</button><button type="button" class="shq-no" id="cdcdPause">Pause</button></div></div>`;
+  document.body.appendChild(w);
+  cdWarnSet(what,'starting');
+  let left=CD_COUNT,paused=false;
+  const num=w.querySelector('#cdcdN'),msg=w.querySelector('#cdcdM'),pb=w.querySelector('#cdcdPause');
+  const paint=()=>{num.textContent=left;msg.textContent=paused?what+' is paused':what+' for '+bdTxt+' starts in '+left+' second'+(left===1?'':'s');pb.textContent=paused?'Continue':'Pause';w.classList.toggle('cdcd-paused',paused)};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false)}};
+  const t=setInterval(()=>{if(paused)return;left--;if(left<=0)finish(true);else paint()},1000);
+  const finish=ok=>{clearInterval(t);document.removeEventListener('keydown',key,true);w.remove();if(!ok){cdWarnSet(what,'off');try{log(what+' was stopped before it started')}catch(e){}}res(ok)};
+  document.addEventListener('keydown',key,true);
+  w.querySelector('#cdcdStop').onclick=()=>finish(false);
+  pb.onclick=()=>{paused=!paused;paint()};
+  try{w.querySelector('#cdcdStop').focus()}catch(e){}})}
+/* The strict warning on every other device. Nothing in it can be clicked; it ends only by itself. */
+const CDW={el:null,id:null,seen:0,doneAt:0};
+function cdWarnHide(){if(CDW.el){CDW.el.remove();CDW.el=null}}
+function cdWarnWatch(){try{
+  if(typeof DB==='undefined'||!DB||!DB.session||DB.session.provider||typeof H==='undefined'||!H||!H.set){cdWarnHide();return}
+  const m=H.set.cdWarn,now=Date.now();
+  if(!m||m.dev===CD_DEV||(m.state!=='starting'&&m.state!=='done')){cdWarnHide();return}
+  if(m.id!==CDW.id){CDW.id=m.id;CDW.seen=now;CDW.doneAt=0}
+  if(m.state==='starting'&&Math.abs(now-(+m.at||0))>15*60000){cdWarnHide();return}
+  if(now-CDW.seen>5*60000){cdWarnHide();return}
+  if(m.state==='done'){if(!CDW.el)return;if(!CDW.doneAt)CDW.doneAt=now;if(now-CDW.doneAt>60000){cdWarnHide();return}}
+  const dk=document.documentElement.dataset.mode==='dark';
+  if(!CDW.el){
+    const cd=m.what==='Close Day',w=document.createElement('div');w.className='shq-wrap cdw';w.setAttribute('role','alertdialog');w.setAttribute('aria-modal','true');
+    const sub=cd?'Business Date from '+esc(fd(m.from))+' <span class="cdw-ar">&rarr;</span> '+esc(fd(m.to)):'Business Date '+esc(fd(m.from));
+    const last=cd?'<p class="cdw-s">You will be signed out automatically once it is done.</p><p class="cdw-s">'+(ruleOn(H,'morningFirstAfterCloseDay')?'Sign in again as Morning Shift for Business Date '+esc(fd(m.to))+'.':'Sign in again for Business Date '+esc(fd(m.to))+'.')+'</p>':'<p class="cdw-s">This screen closes by itself when it is done.</p>';
+    w.innerHTML='<div class="shq"><div class="shq-top"><span class="shq-ic">'+LG_CLOCK+'</span><div><b>'+esc(m.what)+' is starting</b><small>'+sub+'</small></div></div>'
+      +'<div class="shq-body cdw-bd"><span class="cdw-pill">Started by: '+esc(m.by||'')+(m.shift?' ('+esc(m.shift)+')':'')+'</span><p class="cdw-m">Please finish and save your work now.</p><p class="cdw-dots"><span></span><span></span><span></span></p>'+last+'</div></div>';
+    document.body.appendChild(w);CDW.el=w;
+    try{if(document.activeElement)document.activeElement.blur()}catch(e){}}
+  CDW.el.classList.toggle('shq-dk',dk)}catch(e){}}
+document.addEventListener('keydown',e=>{if(CDW.el){e.preventDefault();e.stopPropagation()}},true);
+setInterval(cdWarnWatch,1000);
 /* Close Day run: a full-page "Closing Day" screen. The real work is the same six steps as before; the page only shows it nicely. */
 /* Close Day: every room with a guest in house becomes dirty (OC to OD) for tomorrow's stay-over cleaning. Do Not Disturb stays on the room; out of order and dummy rooms are not touched. */
 function closeDayDirty(bd){let n=0;H.rooms.forEach(rm=>{if(rm.dummy)return;if(rm.ooo&&rm.ooo.from<=bd&&bd<=rm.ooo.to)return;if(!allBookings().some(b=>b.room===rm.no&&b.status==='inhouse'))return;if(rm.hk!=='dirty'){rm.hk='dirty';rm.hkNote='Occupied dirty after Close Day';n++}});return n}
@@ -12325,9 +12389,10 @@ function runCloseDay(){const bd=H.set.bd,nd=addD(bd,1);
     ()=>{const ls=allLinesH(H).filter(l=>l.night===bd&&l.kind==='room'),rv=curMulti(H)?allBookings().flatMap(b=>b.lines.filter(l=>l.night===bd&&l.kind==='room').map(l=>({c:bCur(b),a:l.amt,e:curLineEq(b,l)}))):null;H.audits.push({date:bd,at:Date.now(),user:user().name,rooms:ls.length,rev:rv?r2(sum(rv,x=>x.e)):r2(sum(ls,l=>l.amt)),revCur:rv?rv.reduce((o,x)=>{o[x.c]=r2((o[x.c]||0)+x.a);return o},{}):undefined,ns:allBookings().filter(b=>b.status==='noshow'&&b.statusDate===bd).length,shifts:H.shifts.filter(x=>x.bd===bd).length,variance:r2(sum(H.shifts.filter(x=>x.bd===bd),x=>x.variance||0)),inhouse:tonightIH().length,discClosed:Object.values(H.disc||{}).filter(d=>d.bd===bd&&d.status==='closed').length})},
     ()=>{const cl=s=>{const t=shiftTotals(s);Object.assign(s,{status:'closed',closeAt:Date.now(),expected:t.expected,counted:t.expected,variance:0,notCounted:true,note:'Closed by Close Day - not counted'},curMulti(H)?{expectedBy:t.expectedBy,countedBy:Object.assign({},t.expectedBy),varianceBy:Object.keys(t.expectedBy).reduce((o,k)=>{o[k]=0;return o},{})}:{})};
       const s=curShift();if(s&&!s.virtual)cl(s);if(ruleOnStrict(H,'flexibleShiftLogin'))H.shifts.filter(x=>x.status==='open'&&!x.virtual).forEach(x=>{cl(x);log('Close Day closed '+x.userName+"'s "+sh1(x.name)+' shift at its expected cash')})},
-    ()=>{H.set.lockedThrough=bd;archiveDummyLines(H);const nd2=closeDayDirty(bd);if(nd2)log('Close Day: '+nd2+' occupied room'+(nd2===1?'':'s')+' set to dirty')},()=>{log('Close Day '+fd(bd)+' done')},()=>{H.set.bd=nd;saveDB()}];
+    ()=>{H.set.lockedThrough=bd;archiveDummyLines(H);const nd2=closeDayDirty(bd);if(nd2)log('Close Day: '+nd2+' occupied room'+(nd2===1?'':'s')+' set to dirty')},()=>{log('Close Day '+fd(bd)+' done')},()=>{H.set.bd=nd;cdWarnSet('Close Day','done')}];
   /* The real work runs first, all at once. Closing the shift ends the session check, so the steps must not be spread over seconds. The log below only shows what already happened. */
   let failMsg=null;try{for(const w of work)w()}catch(e){failMsg=e.message||String(e)}
+  if(failMsg)cdWarnSet('Close Day','off');
   (async()=>{
     if(failMsg){stSet(0,'bad');line('Close Day stopped: '+failMsg,'','err');$o('#cdfSm').textContent='stopped';$o('#cdfFoot').innerHTML='<b>Close Day stopped.</b> Nothing was changed after this step. <button class="cdf-btn" id="cdfX">Back</button>';$o('#cdfX').onclick=()=>{o.remove();try{render()}catch(e){}};return}
     line('Close Day started for business date '+fd(bd),'','hd');await wait(500);
