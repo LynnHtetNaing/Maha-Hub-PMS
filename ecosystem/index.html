@@ -8978,7 +8978,11 @@ const SHIFT_DEFS=[['Morning','M','06:00','14:00'],['Afternoon','A','14:00','22:0
 const shiftLabel=(d,p)=>d[0]+' Shift ('+d[1]+') - '+(p?p.from:d[2])+' - '+(p?p.to:d[3]);
 function shiftPeriod(h,name){const c=((h&&h.shiftCodes)||[]).find(x=>x.name===name&&x.from&&x.to),d=SHIFT_DEFS.find(x=>x[0]===name);return c?{from:c.from,to:c.to}:(d?{from:d[2],to:d[3]}:null)}
 /* Is it inside the period of this shift now? (the Night period crosses midnight) */
-function shiftFitsNow(h,name){const p=shiftPeriod(h,name);if(!p)return true;const t=tzp(Date.now(),dispZone()),now=+t.h*60+ +t.mi,mm=x=>{const a=String(x).split(':');return +a[0]*60+ +a[1]},f=mm(p.from),e=mm(p.to);return f<=e?(now>=f&&now<e):(now>=f||now<e)}
+function shiftFitsNow(h,name){const p=shiftPeriod(h,name);if(!p)return true;const t=tzp(Date.now(),dispZone()),now=+t.h*60+ +t.mi,mm=x=>{const a=String(x).split(':');return +a[0]*60+ +a[1]},f=mm(p.from),e=mm(p.to);if(f<=e?(now>=f&&now<e):(now>=f||now<e))return true;
+  /* the night person finishes the Close Day and goes on as Morning (check-outs, bills ...) before 06:00: once the business date has moved on past the calendar date (or reached today's date in the early hours), Morning is the expected shift */
+  if(name==='Morning'&&h&&h.set&&h.set.bd){const ty=t.y+'-'+t.m+'-'+t.d;if(h.set.bd>ty||(now<f&&h.set.bd>=ty))return true}
+  return false}
+async function shiftCheckOk(h,name){if(shiftFitsNow(h,name))return true;const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone());return !!(await dlgConfirm(`You chose the ${name} shift (${p.from} - ${p.to}), but it is ${t.h}:${t.mi} now. Is this the shift you want to open?`))}
 const LG_CLOCK='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 function suggestShift(){const h=+tzp(Date.now(),dispZone()).h;return h>=6&&h<14?'Morning':h>=14&&h<22?'Afternoon':'Night'}
 function ecoSysLabel(kind){
@@ -9222,17 +9226,13 @@ function showEcosystemPick(){openSystemsSwitcher()}
 /* the eye of the password box: a closed eye (crossed out) while the password is hidden, an open eye while it is shown */
 function lgEyeSvg(shown){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'+(shown?'':'<path d="M4 4l16 16"/>')+'</svg>'}
 function offerSavePassword(un,pw){try{const c=document.getElementById('lgRemember');if(!c||!c.checked||!un||!pw)return;if(!window.PasswordCredential||!navigator.credentials||!navigator.credentials.store)return;navigator.credentials.store(new PasswordCredential({id:un,password:pw,name:un})).catch(()=>{})}catch(e){}}
-async function doLogin(){
+function doLogin(){
   const err=$('#lgErr');if(!err)return;
   if(Date.now()<lockUntil){err.textContent=`Too many wrong attempts. Try again in ${Math.ceil((lockUntil-Date.now())/1000)} seconds.`;return}
   const un=$('#lgUser').value.trim().toLowerCase(),pw=$('#lgPass').value;
   if(!un||!pw){err.textContent='Enter your username and password.';return}
   {const shOn=$('#lgShiftSel')&&$('#lgExtra')&&!$('#lgExtra').hidden;   /* every person signing in to Maha PMS chooses a shift from the list: nothing is chosen for them, and typing alone does not get in */
    if(shOn&&!lgShift){err.textContent='Choose your shift.';try{$('#lgShiftSel').focus()}catch(e){}return}
-   /* a shift chosen outside its period: ask once to check it is the right one. It is only a question - the person can go on, so a past shift can be opened again to fix something */
-   if(shOn&&lgShift&&!(!MahaAuth.on()&&DB.providers.some(p=>p.username===un))){const f0=findStaff(un),hh=f0&&f0.h;
-     if(!shiftFitsNow(hh,lgShift)){const p=shiftPeriod(hh,lgShift),t=tzp(Date.now(),dispZone());
-       if(!await dlgConfirm(`You chose the ${lgShift} shift (${p.from} - ${p.to}), but it is ${t.h}:${t.mi} now. Is this the shift you want to open?`))return}}
    }
   try{if($('#lgRemember')&&$('#lgRemember').checked){localStorage.setItem('maha.rememberUser',un);if($('#lgProp'))localStorage.setItem('maha.rememberProp',$('#lgProp').value.trim().toUpperCase())}else{localStorage.removeItem('maha.rememberUser');localStorage.removeItem('maha.rememberProp')}}catch(e){}
   const fail=()=>{fails++;if(fails>=5){lockUntil=Date.now()+60000;fails=0}err.textContent='Username or password is not correct.';$('#lgPass').value='';$('#lgPass').focus()};
@@ -9253,7 +9253,7 @@ async function doLogin(){
   }
   const f=findStaff(un);if(!f)return fail();const {h,u}=f;if(u.active===false||u.hash!==pwHash(u.salt,pw))return fail();
   offerSavePassword(un,pw);staffEnter(h,u);
-  function staffEnter(h,u){const hc=h.code;
+  async function staffEnter(h,u){const hc=h.code;
   const propEl=$('#lgProp');   /* phone app: the Property ID must match the hotel of this username */
   if(propEl){const want=propEl.value.trim().toUpperCase();
     if(!want){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Enter your Property ID.';return}
@@ -9285,6 +9285,8 @@ async function doLogin(){
      Everybody who signs in to Maha PMS chooses a shift: there are no more no-shift people at the sign-in */
   if(lgTargetSys&&lgTargetSys!=='hub'){s={name:'No shift'};DB.session=stampSession({hotel:hc,userId:u.id,noShift:true});log('Signed in');try{localStorage.setItem('maha.lastHotel.'+String(u.username||'').toLowerCase(),hc)}catch(e){}writeLiveSession(DB.session);saveDB();enterStaffSystem(h);return}
   if(!lgShift){err.textContent='Choose your shift.';return}
+  /* a shift chosen outside its period (and the person is not just continuing it): ask once to check it is the right one. It is only a question - Confirm goes on, so a past shift can be opened again to fix something */
+  if(!s&&!await shiftCheckOk(h,lgShift)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Choose your shift again.';return}
   if(!s&&lgShift==='Night'&&!nightOkFor(u,h)){err.textContent='The Night shift is only for Front Office and HOD.';return}
   if(!s){
     const closed=h.shifts.filter(x=>x.userId===u.id&&x.name===lgShift&&x.bd===h.set.bd&&x.status==='closed').sort((a,b)=>(b.closeAt||0)-(a.closeAt||0))[0];

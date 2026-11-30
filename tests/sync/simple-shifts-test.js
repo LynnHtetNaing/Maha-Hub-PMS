@@ -81,7 +81,7 @@ T('Simple shifts: anybody may choose any shift (the Night restriction is switche
 
 /* ---- the shift period check: a question, never a block ---- */
 {const code = cut('const SHIFT_DEFS=', 'const LG_CLOCK=') + cut('function shiftPeriod(', 'function suggestShift(');
- const at = (hh, mi, h) => new Function('tzp', 'dispZone', code + ';return {shiftFitsNow,shiftPeriod}')(() => ({ h: String(hh).padStart(2, '0'), mi: String(mi).padStart(2, '0') }), () => 'Asia/Bangkok');
+ const at = (hh, mi, day) => new Function('tzp', 'dispZone', 'dlgConfirm', code + ';return {shiftFitsNow,shiftPeriod}')(() => ({ y: '2026', m: '11', d: String(day || 28), h: String(hh).padStart(2, '0'), mi: String(mi).padStart(2, '0') }), () => 'Asia/Bangkok', async () => true);
  const F = (hh, mi, name, h) => at(hh, mi).shiftFitsNow(h || null, name);
  T('standard periods: Morning 06:00-14:00, Afternoon 14:00-22:00, Night 22:00-06:00', (() => { const p = at(0, 0).shiftPeriod; return p(null, 'Morning').from === '06:00' && p(null, 'Morning').to === '14:00' && p(null, 'Afternoon').from === '14:00' && p(null, 'Afternoon').to === '22:00' && p(null, 'Night').from === '22:00' && p(null, 'Night').to === '06:00'; })());
  T('Morning fits from 06:00 up to (not including) 14:00', !F(5, 59, 'Morning') && F(6, 0, 'Morning') && F(13, 59, 'Morning') && !F(14, 0, 'Morning'));
@@ -89,8 +89,19 @@ T('Simple shifts: anybody may choose any shift (the Night restriction is switche
  T('Night crosses midnight: fits from 22:00 and until 06:00', F(22, 0, 'Night') && F(23, 59, 'Night') && F(0, 0, 'Night') && F(5, 59, 'Night') && !F(6, 0, 'Night') && !F(12, 0, 'Night') && !F(21, 59, 'Night'));
  T('the hotel own shift list (the same list the Roster uses) decides the periods when it has one', (() => { const h = { shiftCodes: [{ code: 'M', name: 'Morning', from: '07:00', to: '15:00' }] }; return at(0, 0).shiftPeriod(h, 'Morning').from === '07:00' && !F(6, 30, 'Morning', h) && F(7, 0, 'Morning', h) && at(0, 0).shiftPeriod(h, 'Afternoon').from === '14:00'; })());
  T('a name that is not a shift never asks', F(3, 0, 'Provider'));}
-T('outside the period the person is asked to check (the words say which shift, its period and the time now)', src.includes('You chose the ${lgShift} shift (${p.from} - ${p.to}), but it is ${t.h}:${t.mi} now. Is this the shift you want to open?'));
-T('it is only a question: Confirm goes on, so a past shift can be opened again to fix something; nothing blocks by time', src.includes('if(!await dlgConfirm(`You chose the ${lgShift} shift') && src.includes('async function doLogin(){') && !/shiftFitsNow[^;]*err\.textContent/.test(src));
+T('outside the period the person is asked to check (the words say which shift, its period and the time now)', src.includes('You chose the ${name} shift (${p.from} - ${p.to}), but it is ${t.h}:${t.mi} now. Is this the shift you want to open?'));
+T('it is only a question: Confirm goes on, so a past shift can be opened again to fix something; it is asked after the password (the hotel is known), only when the person opens or joins a shift (not when continuing one), and nothing blocks by time', src.includes('if(!s&&!await shiftCheckOk(h,lgShift)){') && src.includes('async function staffEnter(h,u){') && src.includes('async function shiftCheckOk(h,name){if(shiftFitsNow(h,name))return true;'));
 T('the sign-in list shows the hotel\'s own period for each shift once the hotel is known', src.includes('shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)'));
+
+/* ---- real operation: the night person goes on as Morning after the Close Day ---- */
+{const code = cut('const SHIFT_DEFS=', 'const LG_CLOCK=') + cut('function shiftPeriod(', 'function suggestShift(');
+ const mk2 = (hh, mi, day) => new Function('tzp', 'dispZone', 'dlgConfirm', code + ';return shiftFitsNow')(() => ({ y: '2026', m: '11', d: String(day), h: String(hh).padStart(2, '0'), mi: String(mi).padStart(2, '0') }), () => 'Asia/Bangkok', async () => true);
+ const hb = bd => ({ set: { bd } });
+ T('Close Day done in the early hours (business date = today): Morning is expected before 06:00 (no question)', mk2(4, 30, 28)(hb('2026-11-28'), 'Morning') === true);
+ T('Close Day not done yet (business date is still yesterday): Morning before 06:00 is a wrong shift, so it asks', mk2(4, 30, 28)(hb('2026-11-27'), 'Morning') === false);
+ T('Close Day done before midnight (business date already past today): Morning is expected (no question)', mk2(23, 40, 27)(hb('2026-11-28'), 'Morning') === true);
+ T('the normal afternoon: Morning at 15:00 with the business date of today still asks (Morning staff go on as Afternoon)', mk2(15, 0, 28)(hb('2026-11-28'), 'Morning') === false);
+ T('this allowance is for Morning only: Afternoon at 04:30 after the Close Day still asks', mk2(4, 30, 28)(hb('2026-11-28'), 'Afternoon') === false);
+ T('Morning and Afternoon close around 13:00-14:00 and 21:00-22:00; what is left is done as the next shift (Afternoon from 14:00, Night from 22:00)', mk2(13, 30, 28)(hb('2026-11-28'), 'Morning') === true && mk2(14, 10, 28)(hb('2026-11-28'), 'Afternoon') === true && mk2(22, 10, 28)(hb('2026-11-28'), 'Night') === true);}
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
