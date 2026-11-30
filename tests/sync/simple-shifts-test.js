@@ -78,5 +78,19 @@ T('signing out and signing in to another shift needs no close (a sign-out leaves
 /* ---- no strict log in / log out ---- */
 ({ h, api } = mk({ nightShiftRestrictedRoles: true }));
 T('Simple shifts: anybody may choose any shift (the Night restriction is switched off), and signing out never asks a question', api.ruleOn(h, 'nightShiftRestrictedRoles') === false && src.includes('&&!simpleShifts(H)&&!await dlgConfirm(') && src.includes('nightShiftRestrictedRoles:false};'));
+
+/* ---- the shift period check: a question, never a block ---- */
+{const code = cut('const SHIFT_DEFS=', 'const LG_CLOCK=') + cut('function shiftPeriod(', 'function suggestShift(');
+ const at = (hh, mi, h) => new Function('tzp', 'dispZone', code + ';return {shiftFitsNow,shiftPeriod}')(() => ({ h: String(hh).padStart(2, '0'), mi: String(mi).padStart(2, '0') }), () => 'Asia/Bangkok');
+ const F = (hh, mi, name, h) => at(hh, mi).shiftFitsNow(h || null, name);
+ T('standard periods: Morning 06:00-14:00, Afternoon 14:00-22:00, Night 22:00-06:00', (() => { const p = at(0, 0).shiftPeriod; return p(null, 'Morning').from === '06:00' && p(null, 'Morning').to === '14:00' && p(null, 'Afternoon').from === '14:00' && p(null, 'Afternoon').to === '22:00' && p(null, 'Night').from === '22:00' && p(null, 'Night').to === '06:00'; })());
+ T('Morning fits from 06:00 up to (not including) 14:00', !F(5, 59, 'Morning') && F(6, 0, 'Morning') && F(13, 59, 'Morning') && !F(14, 0, 'Morning'));
+ T('Afternoon fits from 14:00 up to (not including) 22:00', !F(13, 59, 'Afternoon') && F(14, 0, 'Afternoon') && F(21, 59, 'Afternoon') && !F(22, 0, 'Afternoon'));
+ T('Night crosses midnight: fits from 22:00 and until 06:00', F(22, 0, 'Night') && F(23, 59, 'Night') && F(0, 0, 'Night') && F(5, 59, 'Night') && !F(6, 0, 'Night') && !F(12, 0, 'Night') && !F(21, 59, 'Night'));
+ T('the hotel own shift list (the same list the Roster uses) decides the periods when it has one', (() => { const h = { shiftCodes: [{ code: 'M', name: 'Morning', from: '07:00', to: '15:00' }] }; return at(0, 0).shiftPeriod(h, 'Morning').from === '07:00' && !F(6, 30, 'Morning', h) && F(7, 0, 'Morning', h) && at(0, 0).shiftPeriod(h, 'Afternoon').from === '14:00'; })());
+ T('a name that is not a shift never asks', F(3, 0, 'Provider'));}
+T('outside the period the person is asked to check (the words say which shift, its period and the time now)', src.includes('You chose the ${lgShift} shift (${p.from} - ${p.to}), but it is ${t.h}:${t.mi} now. Is this the shift you want to open?'));
+T('it is only a question: Confirm goes on, so a past shift can be opened again to fix something; nothing blocks by time', src.includes('if(!await dlgConfirm(`You chose the ${lgShift} shift') && src.includes('async function doLogin(){') && !/shiftFitsNow[^;]*err\.textContent/.test(src));
+T('the sign-in list shows the hotel\'s own period for each shift once the hotel is known', src.includes('shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)'));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

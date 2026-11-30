@@ -8975,7 +8975,10 @@ let APPW_DONE=false;
 /* Everywhere a shift is SHOWN (reports, logs, tables, headers) it is the letter only: M, A or N. Only the sign-in list shows the full name. */
 function sh1(n){const d=SHIFT_DEFS.find(x=>x[0]===n);return d?d[1]:(n==null?'':String(n))}
 const SHIFT_DEFS=[['Morning','M','06:00','14:00'],['Afternoon','A','14:00','22:00'],['Night','N','22:00','06:00']];
-const shiftLabel=d=>d[0]+' Shift ('+d[1]+') - '+d[2]+' - '+d[3];
+const shiftLabel=(d,p)=>d[0]+' Shift ('+d[1]+') - '+(p?p.from:d[2])+' - '+(p?p.to:d[3]);
+function shiftPeriod(h,name){const c=((h&&h.shiftCodes)||[]).find(x=>x.name===name&&x.from&&x.to),d=SHIFT_DEFS.find(x=>x[0]===name);return c?{from:c.from,to:c.to}:(d?{from:d[2],to:d[3]}:null)}
+/* Is it inside the period of this shift now? (the Night period crosses midnight) */
+function shiftFitsNow(h,name){const p=shiftPeriod(h,name);if(!p)return true;const t=tzp(Date.now(),dispZone()),now=+t.h*60+ +t.mi,mm=x=>{const a=String(x).split(':');return +a[0]*60+ +a[1]},f=mm(p.from),e=mm(p.to);return f<=e?(now>=f&&now<e):(now>=f||now<e)}
 const LG_CLOCK='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 function suggestShift(){const h=+tzp(Date.now(),dispZone()).h;return h>=6&&h<14?'Morning':h>=14&&h<22?'Afternoon':'Night'}
 function ecoSysLabel(kind){
@@ -9057,7 +9060,7 @@ function showLogin(msg){
   /* the Shift line: the person must choose one (the one that fits the time now is marked); nothing is chosen for them */
   const nowShift=suggestShift();
   const paintShiftOptions=()=>{const sel=$('#lgShiftSel');if(!sel)return;const f=findStaff($('#lgUser').value.trim().toLowerCase()),night=!!(f&&nightOkFor(f.u,f.h));
-    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(d[0]==='Night'&&f&&!night)});
+    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(d[0]==='Night'&&f&&!night)});
     if(lgShift&&[...sel.options].some(o=>o.value===lgShift&&!o.disabled))sel.value=lgShift;else{lgShift=null;sel.value=''}};
   const setShift=v=>{lgShift=v||null;const sel=$('#lgShiftSel');if(sel)sel.value=v||'';try{hint()}catch(e){}};
   const syncBookingLoginFields=()=>{
@@ -9219,13 +9222,17 @@ function showEcosystemPick(){openSystemsSwitcher()}
 /* the eye of the password box: a closed eye (crossed out) while the password is hidden, an open eye while it is shown */
 function lgEyeSvg(shown){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'+(shown?'':'<path d="M4 4l16 16"/>')+'</svg>'}
 function offerSavePassword(un,pw){try{const c=document.getElementById('lgRemember');if(!c||!c.checked||!un||!pw)return;if(!window.PasswordCredential||!navigator.credentials||!navigator.credentials.store)return;navigator.credentials.store(new PasswordCredential({id:un,password:pw,name:un})).catch(()=>{})}catch(e){}}
-function doLogin(){
+async function doLogin(){
   const err=$('#lgErr');if(!err)return;
   if(Date.now()<lockUntil){err.textContent=`Too many wrong attempts. Try again in ${Math.ceil((lockUntil-Date.now())/1000)} seconds.`;return}
   const un=$('#lgUser').value.trim().toLowerCase(),pw=$('#lgPass').value;
   if(!un||!pw){err.textContent='Enter your username and password.';return}
   {const shOn=$('#lgShiftSel')&&$('#lgExtra')&&!$('#lgExtra').hidden;   /* every person signing in to Maha PMS chooses a shift from the list: nothing is chosen for them, and typing alone does not get in */
    if(shOn&&!lgShift){err.textContent='Choose your shift.';try{$('#lgShiftSel').focus()}catch(e){}return}
+   /* a shift chosen outside its period: ask once to check it is the right one. It is only a question - the person can go on, so a past shift can be opened again to fix something */
+   if(shOn&&lgShift&&!(!MahaAuth.on()&&DB.providers.some(p=>p.username===un))){const f0=findStaff(un),hh=f0&&f0.h;
+     if(!shiftFitsNow(hh,lgShift)){const p=shiftPeriod(hh,lgShift),t=tzp(Date.now(),dispZone());
+       if(!await dlgConfirm(`You chose the ${lgShift} shift (${p.from} - ${p.to}), but it is ${t.h}:${t.mi} now. Is this the shift you want to open?`))return}}
    }
   try{if($('#lgRemember')&&$('#lgRemember').checked){localStorage.setItem('maha.rememberUser',un);if($('#lgProp'))localStorage.setItem('maha.rememberProp',$('#lgProp').value.trim().toUpperCase())}else{localStorage.removeItem('maha.rememberUser');localStorage.removeItem('maha.rememberProp')}}catch(e){}
   const fail=()=>{fails++;if(fails>=5){lockUntil=Date.now()+60000;fails=0}err.textContent='Username or password is not correct.';$('#lgPass').value='';$('#lgPass').focus()};
