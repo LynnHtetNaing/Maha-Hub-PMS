@@ -13,6 +13,8 @@ Shared file: `brand/maha/maha-ui.js` (load it in the page with `<script src="/br
 - A new system's sign-in form calls `MahaUI.enhanceSignIn(form, {user:'#id', pass:'#id', remember:{label:'Remember me', checked:true, before:'#errorLine'}})`.
 - The Maha PMS and Console sign-in box (`ecosystem/index.html`) draws the same icons itself and follows the same rules (one box for every hotel system and the Console).
 
+- A username or password filled in by the browser keeps the box colour of the page (no pale blue / white box). A dark system sets `--mu-field-bg` and `--mu-field-ink` for its fields; `maha-ui.js` does the rest.
+
 ## Close button (pop-ups, alerts, warning pages)
 - 30px round, a thin 16px cross (36px on a phone so a finger can hit it). Colours follow the page.
 - A new system gives its close buttons the class `maha-x` and the cross from `MahaUI.closeIcon()`.

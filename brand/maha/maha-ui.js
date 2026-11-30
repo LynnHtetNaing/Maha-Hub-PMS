@@ -35,7 +35,9 @@
     + '.mu-field .mu-ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:grid;place-items:center;color:currentColor;opacity:.55;pointer-events:none}'
     + '.mu-eye{all:unset;box-sizing:border-box;position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:currentColor;opacity:.6}'
     + '.mu-eye:hover,.mu-eye:focus-visible{opacity:1;background:rgba(0,0,0,.06)}'
-    + '.mu-remember{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0 2px;cursor:pointer}.mu-remember input{width:auto!important;min-height:0!important;padding:0!important;margin:0}';
+    + '.mu-remember{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0 2px;cursor:pointer}.mu-remember input{width:auto!important;min-height:0!important;padding:0!important;margin:0}'
+    /* a filled-in username or password keeps the page's own box colour (the browser paints its own pale blue / white). A dark system sets --mu-field-bg and --mu-field-ink. */
+    + '.mu-field input:-webkit-autofill,.mu-field input:-webkit-autofill:hover,.mu-field input:-webkit-autofill:focus,.mu-field input:autofill,.au-box input:-webkit-autofill,.au-box input:-webkit-autofill:hover,.au-box input:-webkit-autofill:focus,.au-box input:autofill{-webkit-box-shadow:0 0 0 1000px var(--mu-field-bg,#fff) inset!important;box-shadow:0 0 0 1000px var(--mu-field-bg,#fff) inset!important;-webkit-text-fill-color:var(--mu-field-ink,#1a272f)!important;caret-color:var(--mu-field-ink,#1a272f);transition:background-color 99999s ease-out 0s!important}';
   function css() {
     if (document.getElementById('mahaUiCss')) return;
     var s = document.createElement('style'); s.id = 'mahaUiCss'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s);
