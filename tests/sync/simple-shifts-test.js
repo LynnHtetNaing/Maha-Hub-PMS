@@ -153,7 +153,7 @@ T('setShift repaints the label too', src.includes("if(sel)sel.value=v||'';shddSy
  m.setPreMode('dark'); m.setPreMode('banana'); T('anything else is Light', m.preMode() === 'light');
  T('nothing is stored anywhere (a refresh or a new tab starts Light), and a sign-out starts the next sign-in Light', !src.includes('maha.pre.mode') && src.includes("clearPending();PRE_MODE='light';"));
  T('the very first loading screen is Light unless a person is signed in (then it follows the system\'s own mode)', src.includes("d=!!r&&localStorage.getItem('maha.pref.mode')==='dark'"));
- T('the sign-in page, the chooser and the other pages show Dark only when the person switched it (the shell class follows the same choice as the button)', src.includes("${lgDark()?' eco-dk':''}") && src.includes("b.innerHTML=lgDark()?'☀ Light':'☾ Dark'") && src.includes("sh.classList.toggle('eco-dk',lgDark())"));}
+ T('the sign-in page, the chooser and the other pages show Dark only when the person switched it (the shell class follows the same choice as the button)', src.includes("${pmsOn?' pms-sign':lgDark()?' eco-dk':''}") && src.includes("b.innerHTML=lgDark()?'☀ Light':'☾ Dark'") && src.includes("sh.classList.toggle('eco-dk',lgDark())"));}
 
 /* ---- Morning first after the Close Day ---- */
 T('the rule is on for every hotel and the provider can switch it off for a hotel (for example one without a Morning shift)', /morningFirstAfterCloseDay:true,/.test(cut('const DEFAULT_RULES={', '};')) && src.includes("{k:'morningFirstAfterCloseDay',title:'Morning first after Close Day'"));
