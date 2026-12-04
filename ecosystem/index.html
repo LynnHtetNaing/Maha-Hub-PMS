@@ -2,7 +2,7 @@
 <html lang="en"><head><script>try{if(/solutions-pms/i.test(location.pathname)||/^pms\./i.test(location.hostname))window.MahaTabIcon=new Proxy({},{get:function(){return function(){}}})}catch(e){}</script><script src="/brand/maha/maha-tabicon.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
-<meta name="maha-build" content="34c5b0f3b7">
+<meta name="maha-build" content="5d1e548559">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3118,7 +3118,7 @@ html[data-skin="modern"] .rptop .tbhn{font-size:13px;font-weight:700}html[data-s
 html[data-mode=dark] #ohNotes .ohn{background:#3a3112;color:#ffeaa0;border-color:#8a7020}
 html[data-mode=dark] #ohNotes .nc svg{stroke:#ffeaa0}html[data-mode=dark] #ohNotes .nc{background:rgba(255,255,255,.1)}html[data-mode=dark] #ohNotes .nd{background:rgba(255,255,255,.1);border-color:#8a7020}
 .notif .nact{display:flex;gap:8px;margin-top:8px}
-body:has(.mwrap,.modal,.ppmodal) #ohNotes{display:none!important}
+#ohNotes{z-index:100000}
 </style>
 
 <style id="mtop-green">
@@ -10018,16 +10018,23 @@ function notifsFor(res,section){if(!res||!res.notifs)return [];const s=curShift(
 let noteGone={},noteLastK='';
 function noteGoReset(v,arg){const k=String(v)+'|'+(arg&&arg.id?arg.id:arg);if(k!==noteLastK||window.__noteFresh){noteLastK=k;noteGone={};const c=document.getElementById('ohNotes');if(c)c.innerHTML=''}window.__noteFresh=false}
 function noteBox(){let c=document.getElementById('ohNotes');if(!c){c=document.createElement('div');c.id='ohNotes';document.body.appendChild(c)}return c}
-function showNotifs(res,section){
+function showNotifs(res,section,opt){
   if(!res||!res.notifs)return;const c=noteBox();
   const list=res.notifs.filter(n=>!n.done&&(n.sections.includes('All')||n.sections.includes(section))&&!noteGone[res.no+'|'+section+'|'+n.id]);
   list.forEach(n=>{const key=res.no+'|'+section+'|'+n.id;if(c.querySelector('[data-k="'+key+'"]'))return;
     const d=document.createElement('div');d.className='ohn';d.dataset.k=key;
-    d.innerHTML='<span class="nb"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0"/></svg></span><div class="nt"><div class="nf">'+esc(n.from||n.by||'')+' &middot; '+esc(fdt(n.at))+'</div><div class="nx">'+esc(n.text)+'</div>'+(can('notif')?'<button type="button" class="nd">Done</button>':'')+'</div><button type="button" class="nc" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    d.innerHTML='<span class="nb"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0"/></svg></span><div class="nt"><div class="nf">'+(opt&&opt.room?'Room '+esc(opt.room)+' &middot; ':'')+esc(n.from||n.by||'')+' &middot; '+esc(fdt(n.at))+'</div><div class="nx">'+esc(n.text)+'</div>'+(can('notif')?'<button type="button" class="nd">Done</button>':'')+'</div><button type="button" class="nc" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     const out=()=>{d.classList.add('out');setTimeout(()=>d.remove(),220)};
     d.querySelector('.nc').onclick=()=>{noteGone[key]=true;out()};
     const nd=d.querySelector('.nd');if(nd)nd.onclick=()=>{if(!need('notif'))return;n.done={at:Date.now(),user:user().name,shift:curShift().name};log('Notification done on RSVN '+res.no);saveDB();out()};
     c.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')))})}
+/* Check-in / Check-out: the notice shows when the button is pressed, and the action goes on only after every notice is closed or marked Done */
+function noticeGate(res,section){
+  const pend=((res&&res.notifs)||[]).filter(n=>!n.done&&(n.sections.includes('All')||n.sections.includes(section))&&!noteGone[res.no+'|'+section+'|'+n.id]);
+  if(!pend.length)return false;
+  showNotifs(res,section);toast('Read the notice first: close it or press Done, then '+(section==='Check-in'?'check in':'check out')+' again.');return true}
+/* Housekeeping screens: notices ticked Housekeeping (or All) of the guests who are in house, with the room number */
+function showHkNotifs(){try{(H.reservations||[]).forEach(r=>{(r.bookings||[]).filter(b=>b.status==='inhouse'&&b.room).forEach(b=>showNotifs(r,'Housekeeping',{room:b.room}))})}catch(e){console.error(e)}}
 const NSECTIONS=['Reservation','Check-in','Front desk','Billing / Folio','Cashier','Housekeeping','Check-out','Guest inquiry','All'];
 function notifForm(res){if(!need('notif'))return;let edit=null;
   const row=n=>'<div class="notif '+(n.done?'done':'')+'"><div class="nfrom">From : '+esc(n.from)+' &middot; '+esc(n.sections.join(', '))+(n.done?' &middot; done by '+esc(n.done.user):'')+'</div><div class="ntext">'+esc(n.text)+'</div><div class="nact"><button class="btn sm ghost" data-ned="'+n.id+'">Edit</button><button class="btn sm ghost" data-ndl="'+n.id+'">Delete</button></div></div>';
@@ -10081,6 +10088,7 @@ async function cancelCheckIn(B){
 function checkIn(B,express){
   if(!need('checkin'))return false;const res=resOf(B);
   if(!['confirmed','tentative'].includes(B.status)){toast('Only expected arrivals can be checked in.');return false}
+  if(noticeGate(res,'Check-in'))return false;
   if(B.arr>H.set.bd&&ruleOn(H,'blockFutureArrivalCheckIn')){toast(`Arrival is ${fd(B.arr)}. Change the arrival date to check in early.`);return false}
   if(!B.room){const r=autoRoom(B);if(!r){const any=H.rooms.some(rm=>rm.type===B.type&&!rm.dummy&&roomFree(rm.no,B.arr,B.dep,B.id));
     toast(any?`No vacant clean (VC) ${RT(B.type).name} is free. Housekeeping must mark a room VC before check-in.`:`No ${RT(B.type).name} room is free. Assign a room in the reservation.`);return false}
@@ -10091,13 +10099,13 @@ function checkIn(B,express){
   B.status='inhouse';B.statusDate=H.set.bd;B.checkinDate=H.set.bd;B.checkinTime=Date.now();B.checkinUser=user().name;
   const rm=RM(B.room);if(rm)rm.hkOcc='occ';
   histB(B,'Checked in to room '+B.room);log(`Checked in RSVN ${res.no} room ${B.room}`,B.id);saveDB();
-  toast(`${gName(G(B.guestId))} checked in (I) to room ${B.room}`);showNotifs(res,'Check-in');return true}
+  toast(`${gName(G(B.guestId))} checked in (I) to room ${B.room}`);return true}
 /* the screens that check a guest in without a chosen room ask first, in the white box */
 async function checkInUI(B){if(!can('checkin')||B.room||!['confirmed','tentative'].includes(B.status))return checkIn(B,true);const r=autoRoom(B);if(r&&!(B.arr>H.set.bd&&ruleOn(H,'blockFutureArrivalCheckIn'))&&!await dlgConfirm(`Assign vacant clean room ${r.no} and check in?`,{title:'Check in',yes:'Check in',no:'Cancel',danger:false}))return false;return checkIn(B,true)}
 async function checkOut(B){
   if(!need('checkout'))return false;const res=resOf(B);
   if(B.status!=='inhouse'){toast('Only in-house guests can be checked out.');return false}
-  showNotifs(res,'Check-out');
+  if(noticeGate(res,'Check-out'))return false;
   const b=bal(B);if(ruleOn(H,'requireZeroBalanceCheckout')&&Math.abs(b)>0.004){toast(`Outstanding ${m2(b)} ${bCur(B)}. Settle the folio to 0.00 before check-out.`);return false}
   if(B.dep>H.set.bd){if(!await dlgConfirm(`Departure is ${fd(B.dep)}. Check out early today?`))return false;B.earlyOut=true;const nd=H.set.bd>B.arr?H.set.bd:addD(B.arr,1);dates(nd,B.dep).forEach(d=>delete B.nightly[d]);B.dep=nd}
   B.status='out';B.statusDate=H.set.bd;B.checkoutTime=Date.now();const rm=RM(B.room);if(rm){rm.hk='dirty';rm.hkOcc='vac';rm.hkNote='Vacant dirty after check-out'}
@@ -10243,6 +10251,7 @@ function closeBkp(now){const w=document.getElementById('bkp');if(!w)return;docum
 function hsResDetail(b){
   closeBkp(true);
   const d=bkpData(b),B=b,r=d.r,g=d.g,cur=bCur(B),today=H.set.bd;
+  try{showNotifs(r,'Reservation')}catch(e){}
   const canEdit=can('res.edit')&&!user().provider;
   const arriveToday=['confirmed','tentative'].includes(B.status)&&B.arr===today&&can('checkin');
   const leaveToday=B.status==='inhouse'&&B.dep===today&&can('checkout');
@@ -10685,8 +10694,7 @@ VIEWS['fo.arrivals2']=(el,id)=>{
   const B=AS.sel&&bookingById(AS.sel);const box=$('#arDetail',el);
   if(B){const dp=depAmt(B);box.innerHTML=`<div class="depbar arbar ${B.room?'ok':'due'}"><span class="dtx">Due in ${fd(B.arr)} · ${B.room?'Room '+esc(B.room):'assign a room before check-in'}${dp>0.004?' · deposit '+m2(dp)+' '+bCur(B):''}</span><span class="sp"></span><button class="btn sm gold" id="aCiGo">Check in</button></div><div id="aRes"></div>`;
     reservationScreen($('#aRes',box),resOf(B),B,{});
-    $('#aCiGo',box).onclick=async()=>{if(await checkInUI(B))re()};
-    showNotifs(resOf(B),'Check-in')}else box.innerHTML='<div class="panel empty">All of today\'s arrivals are checked in.<br><span class="sub">Checked-in guests are now in <b>In House</b> and <b>Reservations List</b>.</span></div>';
+    $('#aCiGo',box).onclick=async()=>{if(await checkInUI(B))re()}}else box.innerHTML='<div class="panel empty">All of today\'s arrivals are checked in.<br><span class="sub">Checked-in guests are now in <b>In House</b> and <b>Reservations List</b>.</span></div>';
 };
 
 /* ---------- Departures: same pattern ---------- */
@@ -10720,8 +10728,7 @@ VIEWS['fo.departures2']=(el,id)=>{
   const B=DS.sel&&bookingById(DS.sel);const box=$('#arDetail',el);
   if(B){const bb=bal(B);box.innerHTML=`<div class="depbar ${bb>0.004?'due':'ok'}"><span class="dtx">Balance <b>${m2(bb)} ${bCur(B)}</b>${bb>0.004?' · settle the folio before check-out':' · ready to check out'}</span><span class="sp"></span><button class="btn sm" id="dFol">Open folio</button><button class="btn sm gold" id="dCo">Check out</button></div><div id="dRes"></div>`;
     reservationScreen($('#dRes',box),resOf(B),B,{});
-    $('#dFol',box).onclick=()=>go('bill.open',B.id);$('#dCo',box).onclick=async()=>{if(ruleOn(H,'requireZeroBalanceCheckout')&&Math.abs(bal(B))>0.004){go('bill.open',B.id);toast('Settle the folio to 0.00, then check out.');return}if(await checkOut(B)){if(CDBACK){CDBACK=null;go('cd.close')}else re()}};
-    showNotifs(resOf(B),'Check-out')}else box.innerHTML='<div class="panel empty">No departure selected.</div>';
+    $('#dFol',box).onclick=()=>go('bill.open',B.id);$('#dCo',box).onclick=async()=>{if(ruleOn(H,'requireZeroBalanceCheckout')&&Math.abs(bal(B))>0.004){go('bill.open',B.id);toast('Settle the folio to 0.00, then check out.');return}if(await checkOut(B)){if(CDBACK){CDBACK=null;go('cd.close')}else re()}};}else box.innerHTML='<div class="panel empty">No departure selected.</div>';
 };
 
 /* ---------- in house ---------- */
@@ -11644,6 +11651,7 @@ function hkFolioModal(B,onClose){
     if(fix)$$('tr[data-hl]',m).forEach(tr=>tr.ondblclick=()=>{const l=B.lines.find(x=>x.id===tr.dataset.hl);if(l&&!done(l))transactionPopup(B,l,()=>{saveDB();paint()})})};
   m._wrap._onclose=onClose;paint();return m}
 function hkFolioView(el){
+  showHkNotifs();
   const rowsF=()=>allBookings().filter(b=>b.status==='inhouse'&&(!skipOcc(b)||houseAccount(b))).sort((a,b)=>(a.room||'').localeCompare(b.room||''));
   const re=()=>hkFolioView(el);
   el.innerHTML=pageHead('HK Folio','<div class="bsrch" id="bfSearch"></div>','act')+'<div class="bfpane" id="bfPane"></div>';
@@ -14082,6 +14090,7 @@ function autoPlan(floor){const rms=H.rooms.filter(r=>r.floor===floor).sort((a,b)
   return {W,H:Hh,rooms:pos,feat,auto:true}}
 function planFor(floor){return (H.floorPlans&&H.floorPlans[floor])||autoPlan(floor)}
 VIEWS['rm.hkstatus']=el=>{
+  showHkNotifs();
   const fl=floorsList();if(!HKF.floor||(HKF.floor!=='dash'&&!fl.includes(HKF.floor)))HKF.floor=fl[0];
   const shown=H.rooms.map(rm=>({rm,s:roomState(rm)})),sell=shown.filter(x=>!x.rm.dummy),count=k=>sell.filter(x=>x.s.key===k).length;
   const legend=[['smile','Clean room'],['frown','Dirty room'],['moon','Discrepancy - Sleep room'],['ban','Discrepancy - Skip room'],['dnd','Do not disturb'],['phoneoff','Do not disturb (Telephone)'],['wifi','Inspected'],['log','Set special cleaning time'],['key','Soft block'],['chat','Comment information'],['warn','Do not move'],['link2','Connecting room'],['access','Handicap room']];
