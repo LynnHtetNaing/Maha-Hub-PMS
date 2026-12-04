@@ -2,7 +2,7 @@
 <html lang="en"><head><script>try{if(/solutions-pms/i.test(location.pathname)||/^pms\./i.test(location.hostname))window.MahaTabIcon=new Proxy({},{get:function(){return function(){}}})}catch(e){}</script><script src="/brand/maha/maha-tabicon.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
-<meta name="maha-build" content="1580be14b1">
+<meta name="maha-build" content="44aadf877f">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -17502,6 +17502,22 @@ function demoDataRun(h,target,opt){
     }
     added+=JSON.stringify(r).length;out.added++;
   }
+  const allBookings2=()=>{const o=[];h.reservations.forEach(r=>(r.bookings||[]).forEach(b=>o.push(b)));return o};
+  /* the hotel's own older bookings that the new business date left behind: arrivals are checked in, past departures are checked out and paid, the rest are no-shows */
+  {const oldB=[];h.reservations.forEach(r=>{if(r.no>=out.firstNo)return;(r.bookings||[]).forEach(b=>{if((['confirmed','tentative'].includes(b.status)&&b.arr<bd)||(b.status==='inhouse'&&b.arr<bd))oldB.push(b)})});
+   oldB.forEach(B=>{try{
+     const wasIn=B.status==='inhouse';
+     if(!wasIn&&!B.room){B.status='noshow';B.statusDate=B.arr;B.hist=B.hist||[];B.hist.push({at:Date.parse(B.arr+'T23:00:00'),bd:B.arr,user:who,shift:'Morning',what:'No-show'});out.old=(out.old||0)+1;return}
+     const past=B.dep<bd;
+     if(!wasIn){B.checkinDate=B.arr;B.checkinTime=Date.parse(B.arr+'T14:00:00');B.checkinUser=who}
+     B.status=past?'out':'inhouse';B.statusDate=past?B.dep:(wasIn?B.statusDate:B.arr);
+     if(past)B.checkoutTime=Date.parse(B.dep+'T11:00:00');
+     const last=past?B.dep:bd,rate0=B.nightly&&B.nightly[B.arr]||2400;
+     for(let d=B.arr;d<last;d=addD(d,1)){if(B.lines.some(l=>l.kind==='room'&&l.night===d))continue;addLine(h,B,{bd:d,shift:sOf(d),user:'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:B.room,amt:(B.nightly&&B.nightly[d])||rate0,kind:'room',night:d,time:Date.parse(d+'T02:00:00')});days.add(d)}
+     if(!B.lines.some(l=>l.kind==='post')){const n=rint(1,3);for(let i=0;i<n;i++){const t=pick(TX),span=Math.max(1,diff(B.arr,last)),d=addD(B.arr,rint(0,Math.max(0,span-1)));if(d>bd)continue;addLine(h,B,{bd:d,shift:sOf(d),user:who,folio:1,code:t[0],desc:t[1],amt:Math.round(rint(t[2],t[3])/10)*10,kind:'post',time:Date.parse(d+'T19:00:00')})}}
+     if(past){settlePast(B,{dep:B.dep});const rm=h.rooms.find(x=>x.no===B.room);if(rm&&rm.hkOcc==='occ'&&!allBookings2().some(x=>x!==B&&x.status==='inhouse'&&x.room===B.room)){rm.hkOcc='vac';rm.hk=rm.hk||'dirty'}}
+     else{const rm=h.rooms.find(x=>x.no===B.room);if(rm)rm.hkOcc='occ'}
+     out.old=(out.old||0)+1;out.oldFixed=(out.oldFixed||0)+1}catch(e){out.folioErr=(out.folioErr||0)+1}})}
   /* cancelled and no-show reservations, as in a real hotel (they never hold a room night, so the occupancy stays as filled above) */
   {const done=stays.slice(0,out.added),hasNs=!!TCODES.find(t=>t.code==='160');
    const mkExtra=(s0,status)=>{const s={room:s0.room,type:s0.type,arr:s0.arr,dep:s0.dep},g=guestFor(s);
@@ -17556,7 +17572,7 @@ async function demoDataLoad(){
   }catch(e){
     const back=JSON.parse(snap);Object.keys(H).forEach(k=>{delete H[k]});Object.assign(H,back);saveDB();
     await dlgAlert('The demo data was not added and the hotel is exactly as before.\n\nReason: '+(e.message||e),'Demo data');return}
-  await dlgAlert('Demo data loaded.\n\nBusiness date: '+fd(target)+'\nStays added: '+res.added+' ('+res.hist+' checked out, '+(res.cur||0)+' in house, '+res.fut+' coming), plus '+(res.canc||0)+' cancelled and '+(res.ns||0)+' no-show. Payments: '+(res.reb||0)+' rebates, '+(res.voidp||0)+' voided and corrected, '+(res.ref||0)+' refunds\nDays with history: '+res.days+(res.from?' ('+fd(res.from)+' to '+fd(addD(target,-1))+')':'')+'\n\nA backup of the hotel before this is in your downloads.','Demo data');
+  await dlgAlert('Demo data loaded.\n\nBusiness date: '+fd(target)+'\nStays added: '+res.added+' ('+res.hist+' checked out, '+(res.cur||0)+' in house, '+res.fut+' coming), plus '+(res.canc||0)+' cancelled and '+(res.ns||0)+' no-show, '+(res.old||0)+' older bookings brought up to date. Payments: '+(res.reb||0)+' rebates, '+(res.voidp||0)+' voided and corrected, '+(res.ref||0)+' refunds\nDays with history: '+res.days+(res.from?' ('+fd(res.from)+' to '+fd(addD(target,-1))+')':'')+'\n\nA backup of the hotel before this is in your downloads.','Demo data');
   try{go('prov.backup')}catch(e){}
 }
 
