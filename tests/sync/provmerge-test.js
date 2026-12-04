@@ -173,10 +173,10 @@ T('amenities are grouped into named subtitles the way a real booking engine (1Ho
   ['coffee_shop','executive_floor','nightclub','safety_deposit_boxes','salon','shops','valet_parking','babysitting','bicycle_rental','casino','smoking_room','golf_course','jacuzzi','squash_courts','steamroom','tennis_courts','water_sports_motorized','water_sports_non_motorized','outdoor_pool','indoor_pool','pool_kids'].every(a=>src.includes("'"+a+"'")));
 
 T('The pages before a system (sign-in, notices, Select System / Property) are Light on every load, refresh and sign-out; a Dark choice lives only in the page view (memory, nothing stored). The sign-in follows that choice, so the button always matches what is shown. Its Light/Dark button is there for the hotel systems and hidden only for the Provider console',
-  src.includes("${lgDark()?' eco-dk':''}") && !src.includes("${(!lgOpen&&lgDark())?' eco-dk':''}") &&
+  src.includes("${pmsOn?' pms-sign':lgDark()?' eco-dk':''}") && !src.includes("${(!lgOpen&&lgDark())?' eco-dk':''}") &&
   src.includes("var PRE_MODE='light';") && src.includes("function preMode(){return PRE_MODE}") && !src.includes("maha.pre.mode") &&
   src.includes("clearPending();PRE_MODE='light';") &&
-  src.includes("id=\"lgMode2\" aria-label=\"Switch Light and Dark\"${(hostRole()==='console'||lgProvider)?' hidden':''}>"));
+  src.includes("id=\"lgMode2\" aria-label=\"Switch Light and Dark\"${(hostRole()==='console'||lgProvider||pmsOn)?' hidden':''}>"));
 
 T('Hotels (prov.home) is the provider\'s main landing page, so it never shows a Back button, whatever the nav stack happens to hold',
   src.includes("el.innerHTML=pageHead('Hotels','',undefined,true)+`"));
