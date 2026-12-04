@@ -3037,6 +3037,31 @@ html:not(.is-app) .eco-shell .eco-login .eco-login-inner{
 }
 </style>
 
+<style id="folio-boxes">
+/* folios: two boxes by default; Add Folio opens Folio 3 under Folio 1 and Folio 4 under Folio 2 */
+.folios{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:18px!important;align-items:stretch}
+.folios[data-n="2"],.folios[data-n="3"],.folios[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.folios[data-n="1"]>.folio:nth-child(n+2),.folios[data-n="2"]>.folio:nth-child(n+3),.folios[data-n="3"]>.folio:nth-child(4){display:none!important}
+.folios>.folio{height:max(340px,calc(100vh - 330px))!important;display:flex!important;flex-direction:column;min-width:0}
+.folios[data-n="3"]>.folio,.folios[data-n="4"]>.folio{height:max(300px,calc((100vh - 360px)/2))!important}
+.folios>.folio .fbody{flex:1;min-height:0;overflow:auto}
+.folios>.folio .fh{position:relative;padding:12px 18px!important;gap:12px;white-space:nowrap;font-size:12px}
+.folios>.folio .fh:has(.fcan){padding-right:56px!important}
+.folios>.folio .fh .fob{margin-left:6px}
+.folios[data-n="2"] table.fl,.folios[data-n="3"] table.fl,.folios[data-n="4"] table.fl{table-layout:fixed;width:100%}
+.folios table.fl th,.folios table.fl td{padding:10px 12px!important;line-height:1.45;font-size:12px;vertical-align:top;overflow-wrap:anywhere}
+.folios table.fl th{white-space:nowrap}
+.folios table.fl th:nth-child(1){width:118px}.folios table.fl th:nth-child(2){width:66px}.folios table.fl th:nth-child(4){width:112px}.folios table.fl th:nth-child(5){width:112px}
+.folios table.fl td:nth-child(1),.folios table.fl td:nth-child(2){white-space:nowrap}
+.folios table.fl td.n,.folios table.fl th.n{text-align:right;white-space:nowrap}
+.fcan{all:unset;box-sizing:border-box;position:absolute;right:14px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#7a8f82;border:1.5px solid #d5e3d9;background:#fff;margin:0;padding:0}
+.fcan:hover{color:#b3261e;border-color:#e3b4b0;background:#fdecea}.fcan svg{display:block}
+.fmi:disabled{opacity:.4;cursor:not-allowed}
+.ohrm textarea{width:100%;box-sizing:border-box;min-height:150px;padding:10px 12px;font:inherit;border:1px solid var(--m-line,#cfe0d6);border-radius:10px;background:var(--m-card,#fff);color:inherit;resize:vertical}
+.rmk,.rmkb{cursor:pointer}
+@media (max-width:700px){.folios>.folio{height:calc(100dvh - 150px)!important;min-height:340px}}
+</style>
+
 <style id="msb-profile-right">
 /* the profile sits at the top right corner (as in OneHotel); the copy in the menu is hidden in every width */
 html[data-skin="modern"] .msb-me,html[data-skin="modern"] .mshell .msb-me,html[data-skin="modern"] .mshell.msbopen .msb-me{display:none!important}
@@ -5766,6 +5791,14 @@ function toast(m){if(isSavedMsg(m)){window._svClick=null;centerNote(savedTextOf(
 let MODALS=[];
 /* the close button of every pop-up, alert and warning page: one thin cross, drawn as an icon (the same everywhere) */
 function xIcon(){return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>'}
+/* Folios (as in the OneHotel build): the screen starts with two boxes; Add Folio opens the next one (up to four); an empty extra folio can be closed with its round X; a single folio is titled Bills & Payments */
+function folNG(){try{return H.folNG||(H.folNG={})}catch(e){return {}}}
+function folHi(B){let m=1;(B.lines||[]).forEach(l=>{if(l.kind==='payoff'||l.kind==='payrec')return;const f=+l.folio||1;if(f>m)m=f});return Math.min(4,m)}
+function folNum(B){return Math.max(folNG()[B.id]||2,folHi(B))}
+function folAdd(B){const n=folNum(B);if(n>=4)return false;folNG()[B.id]=n+1;return true}
+function folCan(B,f){const n=folNum(B);if(f<2||f>n)return '';if((B.lines||[]).some(l=>(+l.folio||1)===f))return '';if(B.locks&&B.locks[f])return '';return '<button type="button" class="fcan" data-fcan="'+f+'" title="Close this folio" aria-label="Close this folio"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>'}
+function folCancel(B,k){const n=folNum(B);if(k<2||k>n)return false;if((B.lines||[]).some(l=>(+l.folio||1)===k))return false;(B.lines||[]).forEach(l=>{if(l.kind==='payoff'||l.kind==='payrec')return;const f=+l.folio||1;if(f>k)l.folio=f-1});if(B.locks){for(let i=k;i<4;i++)B.locks[i]=B.locks[i+1];delete B.locks[4]}folNG()[B.id]=Math.max(1,n-1);return true}
+function folFT(B,f,on){return folNum(B)<2?'Bills &amp; Payments':'Folio '+f+(on?' ✱':'')}
 function modal(title,html,o={}){
   const wrap=document.createElement('div');wrap.className='mwrap';wrap.style.zIndex=60+MODALS.length*2;
   wrap.innerHTML=`<div class="modal ${o.cls||''}" role="dialog" aria-modal="true" style="${o.w?'width:min('+o.w+'px,97vw)':''}"><div class="mhead"><span>${title}</span><button class="mx" aria-label="Close">${xIcon()}</button></div><div class="mbody">${html}</div></div>`;
@@ -11343,12 +11376,12 @@ function folioPane(el,id,onRe){
    /* a checked-out folio (Folio Inquiry, or a checked-out guest opened from Billing / Folio) has nothing left to post, pay, transfer, split, offset or lock -
       show only what still works, all on the outside as plain buttons, with no "More" to dig through */
    const simple=B.status==='out';
-   const IC2={fPost:'plus',fPay:'cash',fAdv:'wallet',fMove:'arrows-exchange',fInv:'printer',fDet:'file-text',fView:'layout-grid',fRate:'adjustments',fSplit:'arrows-split',fOff:'circle-minus',fReg:'id',fNot:'bell',fLog:'history',fBack:'arrow-left',fCCI:'arrow-back-up',fOut:'logout'};
-   const LB={fPost:'Post',fPay:'Payment',fAdv:'Advance',fMove:'Transfer',fInv:'Print',fDet:'Detail',fView:'Folio view',fRate:'Rate setup',fSplit:'Split selected line',fOff:'Offset selected line',fReg:'Registration card',fNot:'Notices',fLog:'User logs',fBack:'Check back in',fCCI:'Cancel check-in',fOut:'Check out'};
+   const IC2={fPost:'plus',fPay:'cash',fAdv:'wallet',fMove:'arrows-exchange',fInv:'printer',fDet:'file-text',fView:'plus',fRate:'adjustments',fSplit:'arrows-split',fOff:'circle-minus',fReg:'id',fNot:'bell',fLog:'history',fBack:'arrow-left',fCCI:'arrow-back-up',fOut:'logout'};
+   const LB={fPost:'Post',fPay:'Payment',fAdv:'Advance',fMove:'Transfer',fInv:'Print',fDet:'Detail',fView:'Add Folio',fRate:'Rate setup',fSplit:'Split selected line',fOff:'Offset selected line',fReg:'Registration card',fNot:'Notices',fLog:'User logs',fBack:'Check back in',fCCI:'Cancel check-in',fOut:'Check out'};
    const tbF=(id,icon,title,dis,blocked)=>{const lk=id==='fLock',ic3=lk?(icon==='unlock'?'lock-open':'lock'):(IC2[id]||'plus'),lb=lk?(icon==='unlock'?'Unlock folio':'Lock folio'):(LB[id]||title);
     const main=['fPost','fPay','fAdv','fMove','fInv','fDet','fOut','fBack'].includes(id)||(simple&&['fNot','fLog'].includes(id));
     FB[id]=`<button type="button" class="${main?'fbtn'+(id==='fOut'?' out':''):'fmi'}${blocked?' blocked':''}" id="${id}" title="${esc(title)}" aria-label="${esc(title)}" ${dis?'disabled':''}${blocked?' aria-disabled="true"':''}>${tbi(ic3,main?18:17)}<span>${esc(lb)}</span></button>`;return ''};
-   void `${tbF('fView','grid','Folio view')}${tbF('fPost','plus','Post new transaction. After check-out: Rebate or Adjust (+)',B.status==='inhouse'?(closed||!can('post')):B.status!=='out')}${tbF('fMove','move','Transfer selected line to another room',closed||!can('move')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}
+   void `${tbF('fView','grid','Add Folio',folNum(B)>=4)}${tbF('fPost','plus','Post new transaction. After check-out: Rebate or Adjust (+)',B.status==='inhouse'?(closed||!can('post')):B.status!=='out')}${tbF('fMove','move','Transfer selected line to another room',closed||!can('move')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}
     ${tbF('fDet','detail','Reservation detail')}${tbF('fRate','cal','Advance rate setup')}${tbF('fPay','pay','Payment – freezes this folio and posts one red receipt line. Also Refund',(B.status==='out'?false:(closed||!can('pay')))||['cancelled','noshow'].includes(B.status))}${tbF('fAdv','wallet','Advance payment – credit on this folio, grey (+) and red receipt (−) on Folio 4',closed||!can('pay')||['cancelled','noshow','out'].includes(B.status))}
     ${tbF('fSplit','split','Split selected transaction',closed||!can('post')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel))}${tbF('fOff','offset','Offset (freeze) selected transaction',closed||!can('corrpost')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}${tbF('fLock',folLocked(B,act)?'unlock':'lock',folLocked(B,act)?'Unlock Folio '+act:'Lock Folio '+act,closed||!can('post'))}${tbF('fInv','print','Print the red receipt, a one-line guest folio for the advance credit, or a guest folio of this folio',!can('print'))}
     ${tbF('fReg','card','Print registration card',!can('print'))}${tbF('fNot','bell','Notifications')}${tbF('fLog','log','User logs of this folio')}${back?tbF('fBack','left','Check back in (Auto)',!can('checkin')):''}${B.status==='inhouse'?(cancelCheckInBlock(B)?`${tbF('fCCI','undo','Cancel Check-In – blocked: '+CCI_BLOCK_MSG,false,true)}`:tbF('fCCI','undo','Cancel Check-In – back to Reservation, room becomes VD',!can('checkin'))):''}${tbF('fOut','out','Check out',!can('checkout')||B.status!=='inhouse')}`;
@@ -11361,9 +11394,9 @@ function folioPane(el,id,onRe){
       RM# <span class="rmb">${esc(B.room||'—')}</span> ${fd(B.arr)} - ${fd(B.dep)} <span class="sub">Status</span> ${stBadge(B)}</div>
       ${sharersHtml(B)}<div class="fline2">${co?esc(coTag(co)):''}</div><div class="ftot">Total Amount: <b class="${total!==0?'red':''}">${m2(total)}</b>${bForeign(B)?` <span class="curtag" title="1 ${esc(bCur(B))} = ${B.curRate} ${esc(curMain())}">${esc(bCur(B))}</span>`:''}</div>
       ${closed?'<div class="lockbar sm">Closed by Close Day. This folio is read-only. A rebate, refund or void needs approval.</div>':B.status==='out'?'<div class="lockbar sm">Checked out (O). The room is vacant dirty (VD). Check in back returns the guest to the same room while it is still vacant, until Close Day.</div>':''}</div>
-    <div class="fhr"><div class="rmk">Remark <span>${ic('detail',12)}</span></div><div class="rmkb">${esc(rateLine(B))}<br>${esc(B.remark)}</div></div></div>
-   ${pendingBanner(B)}<div class="folios">${(one?[1]:[1,2,3,4]).map(f=>{const ls=one?B.lines.filter(l=>!(l.folio===4&&(l.kind==='payoff'||l.kind==='payrec'))).sort((a,b)=>(a.time||0)-(b.time||0)):B.lines.filter(l=>l.folio===f).sort(lineOrder),fb=one?r2(sum(ls,l=>l.amt)):folioBal(B,f),mx=folioMixed(B,ls);
-     return `<div class="folio ${f===act?'act':''}" data-fa="${f}"><div class="fh" title="Select Folio ${f}. To print it, use the print icon above."><span>Folio ${one?1:f}${f===act?' ✱':''}${folLocked(B,one?1:f)?' '+ic('lock',13)+' Locked':''}</span><span class="sp"></span>Outstanding amount <span class="fob ${fb!==0?'red':''}">${ls.length?m2(fb):''}</span></div>
+    <div class="fhr"><div class="rmk">Remark <span>${ic('detail',12)}</span></div><div class="rmkb">${B.ohRm!==undefined?esc(B.ohRm).split(String.fromCharCode(10)).join("<br>"):esc(rateLine(B))+"<br>"+esc(B.remark)}</div></div></div>
+   ${pendingBanner(B)}<div class="folios" data-n="${folNum(B)}">${(one?[1]:[1,2,3,4]).map(f=>{const ls=one?B.lines.filter(l=>!(l.folio===4&&(l.kind==='payoff'||l.kind==='payrec'))).sort((a,b)=>(a.time||0)-(b.time||0)):B.lines.filter(l=>l.folio===f).sort(lineOrder),fb=one?r2(sum(ls,l=>l.amt)):folioBal(B,f),mx=folioMixed(B,ls);
+     return `<div class="folio ${f===act?'act':''}" data-fa="${f}"><div class="fh" title="Select Folio ${f}. To print it, use the print icon above."><span>${one?'Folio 1'+(f===act?' ✱':''):folFT(B,f,f===act)}${folLocked(B,one?1:f)?' '+ic('lock',13)+' Locked':''}</span><span class="sp"></span>${one?'':folCan(B,f)}Outstanding amount <span class="fob ${fb!==0?'red':''}">${ls.length?m2(fb):''}</span></div>
       <div class="fbody"><table class="fl"><tr><th>Date</th><th>Code</th><th>Description</th><th>Reference#</th><th class="n">Amount</th></tr>
       ${ls.map(l=>`<tr class="${lineCls(l)} ${folSel===l.id?'sel':''}" data-l="${l.id}"><td>${fd(l.orgDate||l.bd)}</td><td>${l.code}</td><td>${esc(l.desc)}${frozen(l)?' <span class="offtag">OFFSET</span>':''}${pendingForLine(B,l)?' <span class="offtag reqtag" title="A request for this line is waiting for approval">REQUEST</span>':''}${!one&&folSel===l.id&&!l.fixed&&!frozen(l)&&!l.settled&&!payLocked(l)&&!folLocked(B,f)&&can('move')?`<div class="mvb">${[1,2,3,4].filter(x=>x!==f).map(x=>`<button data-mv="${x}" title="Move to folio ${x}">${x}</button>`).join('')}</div>`:''}</td><td>${esc(l.ref)}</td><td class="n">${mx?`<div class="amtc"><span>${esc(curSym(curLineCur(B,l)))}</span><span>${m2(curLineAmt(B,l))}</span></div>${curLineCur(B,l)!==bCur(B)?`<span class="fxtag">${esc(curSym(bCur(B)))}${m2(l.amt)}${curLineCur(B,l)!==curMain()?' @ '+l.fr:''}</span>`:''}`:m2(l.amt)}</td></tr>`).join('')}</table></div></div>`}).join('')}</div>`;
   const reopen=()=>{saveDB();onRe?onRe():folioPane(el,id)};
@@ -11372,7 +11405,7 @@ function folioPane(el,id,onRe){
   const moveLine=to=>{if(!need('move'))return;const l=curLine();if(!l)return;if(folLocked(B,to)){toast(`Folio ${to} is locked. Unlock it first.`);return}if(lineBlock(B,l)){toast(lineBlock(B,l));return}l.hist.push({at:Date.now(),user:user().name,shift:curShift().name,a:`Moved from folio ${l.folio} to folio ${to}`});l.folio=to;log(`Moved line ${l.sys} to folio ${to} RSVN ${r.no}`,B.id);folSel=null;reopen()};
   const paintSel=(moves=true)=>{
     const a=actNow();
-    $$('.folio',el).forEach(p=>{const f=+p.dataset.fa,on=f===a;p.classList.toggle('act',on);const span=p.querySelector('.fh > span');if(span)span.innerHTML=`Folio ${f}${on?' ✱':''}${folLocked(B,f)?' '+ic('lock',13)+' Locked':''}`});
+    $$('.folio',el).forEach(p=>{const f=+p.dataset.fa,on=f===a;p.classList.toggle('act',on);const span=p.querySelector('.fh > span');if(span)span.innerHTML=`${folFT(B,f,on)}${folLocked(B,f)?' '+ic('lock',13)+' Locked':''}`});
     $$('tr[data-l]',el).forEach(tr=>{
       const on=tr.dataset.l===folSel;tr.classList.toggle('sel',on);
       const old=tr.querySelector('.mvb');if(old)old.remove();if(!on||!moves)return;
@@ -11404,7 +11437,15 @@ function folioPane(el,id,onRe){
   $$('[data-mv]',el).forEach(b=>b.onclick=ev=>{ev.stopPropagation();moveLine(+b.dataset.mv)});
   $('#fProf',el).onclick=$('#fName',el).onclick=()=>guestProfile(g.id,reopen);
   $$('[data-sp]',el).forEach(b=>b.onclick=()=>guestProfile(b.dataset.sp,reopen));
-  $('#fView',el).onclick=()=>{folSel=null;reopen()};
+  $('#fView',el).onclick=()=>{if(folAdd(B)){folAct[B.id]=1;folSel=null;reopen()}};
+  {const rb=$('.rmk',el),rbb=$('.rmkb',el);const editRemark=()=>{if(closed){toast('This folio is closed, so the remark cannot be changed.');return}
+    const cur=B.ohRm!==undefined?String(B.ohRm):(rateLine(B)+(B.remark?'\n'+B.remark:''));
+    const m=modal('Remark',`<div class="ohrm"><textarea id="ohRmT" rows="7" placeholder="Type a remark">${esc(cur)}</textarea></div><div class="btns"><button class="btn gold" id="ohRmS">Save</button><button class="btn gold" id="ohRmC">Cancel</button></div>`,{w:640});
+    const t=$('#ohRmT',m);try{t.focus();t.setSelectionRange(t.value.length,t.value.length)}catch(e){}
+    $('#ohRmC',m).onclick=()=>closeModal(m);
+    $('#ohRmS',m).onclick=()=>{const v=t.value.replace(/\s+$/,'');if(v!==cur){B.ohRm=v;try{log('Remark edited RSVN '+resOf(B).no,B.id)}catch(e){}}closeModal(m);reopen();toast('Remark saved')}};
+   [rb,rbb].forEach(x=>{if(x){x.style.cursor='pointer';x.title='Edit remark';x.onclick=editRemark}})}
+  $$('[data-fcan]',el).forEach(b=>b.onclick=ev=>{ev.stopPropagation();if(folCancel(B,+b.dataset.fcan)){folAct[B.id]=1;folSel=null;reopen()}});
   $('#fPost',el).onclick=()=>postModal(B,reopen,actNow());$('#fPay',el).onclick=()=>payModal(B,reopen,actNow(),'pay');$('#fAdv',el).onclick=()=>payModal(B,reopen,actNow(),'adv');
   $('#fSplit',el).onclick=()=>splitLine(B,curLine(),reopen);$('#fOff',el).onclick=()=>offsetLine(B,curLine(),reopen);
   $('#fLock',el).onclick=async ()=>{if(!need('post'))return;const a=actNow();B.locks=B.locks||{};const on=!B.locks[a];if(on&&!await dlgConfirm(`Lock Folio ${a}? Nothing can be posted, paid, moved, split or changed in it until it is unlocked.`))return;B.locks[a]=on;histB(B,(on?'Locked':'Unlocked')+' folio '+a);log(`${on?'Locked':'Unlocked'} folio ${a} RSVN ${r.no}`,B.id);reopen();toast(on?`Folio ${a} locked`:`Folio ${a} unlocked`)};
@@ -11948,7 +11989,7 @@ function billParty(B,choice,other){const r=B&&resOf(B),g=B?G(B.guestId):{},co=r&
 
 /* ---------- Receipt / Tax invoice (Section 6) ---------- */
 function docLogo(){return (H.set&&H.set.logo)||ICON}
-function cardMaskLine(card){if(!card||!card.last4)return '';return '*** Credit Card XXXX XXXX XXXX '+card.last4+(card.exp?' Exp Date : '+card.exp:'')}
+function cardMaskLine(card){if(!card||!card.last4)return '';return '*** Credit Card '+(card.first4||'****')+' **** **** '+card.last4}
 function cardPretty(brand){const u=String(brand||'').toUpperCase();if(u.includes('MASTER'))return 'Master Card';if(u.includes('VISA'))return 'Visa';if(u.includes('AMEX')||u.includes('AMERICAN'))return 'American Express';if(u==='JCB')return 'JCB';if(u.includes('UNION'))return 'UnionPay';if(u.includes('DINERS'))return 'Diners';return ''}
 function payLabel(pay){if(pay&&pay.method)return pay.method;const pretty=pay&&pay.card&&cardPretty(pay.card.brand);return pretty||(pay&&pay.desc)||'Payment'}
 function rentalSpan(B){if(!B||!B.arr||!B.dep)return '';const [ay,am,ad]=B.arr.split('-'),[dy,dm,dd]=B.dep.split('-'),ys=ay.slice(2);if(ay===dy&&am===dm)return ad+'-'+dd+'/'+am+'/'+ys;if(ay===dy)return ad+'/'+am+'-'+dd+'/'+dm+'/'+ys;return ad+'/'+am+'/'+ys+' – '+dd+'/'+dm+'/'+dy.slice(2)}
