@@ -2,7 +2,7 @@
 <html lang="en"><head><script>try{if(/solutions-pms/i.test(location.pathname)||/^pms\./i.test(location.hostname))window.MahaTabIcon=new Proxy({},{get:function(){return function(){}}})}catch(e){}</script><script src="/brand/maha/maha-tabicon.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
-<meta name="maha-build" content="2d3e20befb">
+<meta name="maha-build" content="1580be14b1">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -17396,6 +17396,170 @@ function migApply(kind,h,plan){
   else if(kind==='companies'){plan.add.forEach(o=>h.companies.push({id:'c'+uid(),code:o.code,name:o.name,type:o.type,address:o.address||'',taxId:o.tax_id||'',branch:o.branch||'',comm:0}))}
 }
 /* ---- end Backup & migration ---- */
+/* ---------- Demo data for a TEST hotel (provider only) ----------
+   Moves the business date to a chosen day, adds a busy history before it (checked-out stays with bills and payments, closed days,
+   audits) and a busy future after it. Everything is added to the hotel that is open; nothing is removed. A backup is downloaded first,
+   the size is kept inside the browser storage, and if any check fails the hotel is put back exactly as it was. */
+function demoDataRun(h,target,opt){
+  opt=opt||{};const END=opt.end||'2027-01-30',START=opt.start||'2026-11-01',BUDGET=opt.budget||2400000;
+  const out={added:0,hist:0,fut:0,from:null,to:null,days:0,firstNo:h.set.nextRsv};
+  if(!h||!h.set||!Array.isArray(h.rooms))throw new Error('This hotel has no rooms set up.');
+  if(h.set.bd>target)throw new Error('The business date is already after '+target+'.');
+  const need=['100','900','916','211','221','230','300','310','320','401','431'];
+  const miss=need.filter(c=>!TCODES.find(t=>t.code===c));if(miss.length)throw new Error('These transaction codes are missing: '+miss.join(', '));
+  const rooms=h.rooms.filter(r=>!r.dummy).map(r=>({no:r.no,type:r.type})).sort((a,b)=>String(a.no).localeCompare(String(b.no),undefined,{numeric:true}));
+  if(!rooms.length)throw new Error('This hotel has no sellable rooms.');
+  const typeBase={};(h.roomTypes||[]).forEach(t=>typeBase[t.code]=t.base);
+  let seed=20261205;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)],rint=(a,b)=>a+Math.floor(rnd()*(b-a+1));
+  const who='demo',usr=(h.users&&h.users[0])||{id:'demo',name:'demo',role:'Manager'};
+  /* the day moves first */
+  const oldBd=h.set.bd;h.set.bd=target;
+  if(!h.set.lockedThrough||h.set.lockedThrough<addD(target,-1))h.set.lockedThrough=addD(target,-1);
+  const bd=target;
+  h.shifts=h.shifts||[];h.audits=h.audits||[];
+  const mkShift=d=>{let s=h.shifts.find(x=>x.bd===d&&x.userId===usr.id&&x.status!=='open');if(s)return s;
+    s={id:'s'+uid(),userId:usr.id,userName:usr.name||'demo',role:usr.role||'Manager',name:'Morning',bd:d,openAt:Date.parse(d+'T07:00:00'),openCash:0,status:'closed',closeAt:Date.parse(d+'T23:30:00'),expected:0,counted:0,variance:0,notCounted:true,cashAsked:true,note:'Demo data'};h.shifts.push(s);return s};
+  const openShift=()=>{let s=h.shifts.find(x=>x.bd===bd&&x.status==='open');if(!s){s={id:'s'+uid(),userId:usr.id,userName:usr.name||'demo',role:usr.role||'Manager',name:'Morning',bd,openAt:Date.now(),openCash:0,status:'open',cashAsked:true};h.shifts.push(s)}return s};
+  /* any shift still open from the old day is closed (its day is past) */
+  h.shifts.forEach(s=>{if(s.status==='open'&&s.bd<bd){Object.assign(s,{status:'closed',closeAt:Date.parse(s.bd+'T23:30:00'),expected:s.expected||0,counted:s.expected||0,variance:0,notCounted:true,note:'Closed when the demo data moved the business date'})}});
+  const todayShift=openShift();
+  /* channels (a company for each main OTA when the hotel has none) */
+  h.companies=h.companies||[];
+  const OTA=[['AGD','Agoda',30],['BKG','Booking.com',28],['EXP','Expedia',16],['TRP','Trip.com',12],['TVL','Traveloka',8],['ABB','Airbnb',6]].map(o=>{let c=h.companies.find(x=>x.chan===o[0]||x.code===o[0]);
+    if(!c){c={id:'ch_'+o[0].toLowerCase(),code:o[0],name:o[1],type:'T',address:'',taxId:'',branch:'Head Office',comm:0,rateBasis:'gross',creditLimit:0,chan:o[0]};h.companies.push(c)}return {code:o[0],id:c.id,w:o[2]}});
+  const corp=h.companies.filter(c=>c.type==='C'||c.type==='c').map(c=>c.id).slice(0,3);
+  /* guests */
+  const FN=['Liam', 'Olivia', 'Noah', 'Emma', 'Hiroshi', 'Sakura', 'Wei', 'Mei', 'Min-jun', 'Seo-yeon', 'Arjun', 'Priya', 'Lucas', 'Sofia', 'Hans', 'Greta', 'Pierre', 'Camille', 'Marco', 'Giulia', 'Ivan', 'Anya', 'Omar', 'Layla', 'Ethan', 'Chloe', 'Jack', 'Grace', 'Daniel', 'Sarah', 'Thanawat', 'Pimchanok', 'Nattapong', 'Suda', 'Somsak', 'Malee', 'Kenji', 'Yui', 'Tariq', 'Fatima', 'Mateo', 'Isabella', 'Erik', 'Ingrid', 'Nina', 'Oscar', 'Zoe', 'Felix', 'Hana', 'Raj'],LN=['Miller', 'Davis', 'Wilson', 'Brown', 'Tanaka', 'Suzuki', 'Chen', 'Wang', 'Kim', 'Park', 'Sharma', 'Patel', 'Silva', 'Garcia', 'Schmidt', 'Weber', 'Dubois', 'Laurent', 'Rossi', 'Bianchi', 'Petrov', 'Ivanova', 'Haddad', 'Nasser', 'Taylor', 'Clark', 'Evans', 'Walker', 'Hall', 'Young', 'Srisai', 'Wongchai', 'Boonmee', 'Saetang', 'Chaiyo', 'Phetcharat', 'Yamamoto', 'Kobayashi', 'Khan', 'Ahmed', 'Lopez', 'Torres', 'Larsen', 'Nilsson', 'Novak', 'Kowalski', 'Meyer', 'Fischer', 'Ito', 'Singh'],NAT=['American', 'British', 'Japanese', 'Chinese', 'Korean', 'Indian', 'German', 'French', 'Italian', 'Russian', 'Australian', 'Thai', 'Swedish', 'Spanish', 'Singaporean', 'Dutch'];
+  const dd=()=>({type:'',no:'',place:'',ptype:'',issued:'',expiry:'',visaType:'',visaNo:'',visaPlace:'',visaIssue:'',visaExpiry:'',stayExpiry:''});
+  h.guests=h.guests||[];
+  const names=new Set(h.guests.map(g=>(g.first+'|'+g.last).toLowerCase())),made=[],stayOf=new Map();   /* made: guests created here; stayOf: guest id -> its stays (so a returning guest never overlaps himself) */
+  const newGuest=()=>{let f,l,k,n=0;do{f=pick(FN);l=pick(LN);k=(f+'|'+l).toLowerCase();n++}while(names.has(k)&&n<60);if(names.has(k)){f=f+' '+String.fromCharCode(65+rint(0,25))+'.';k=(f+'|'+l).toLowerCase()}names.add(k);
+    const g={id:'g'+uid(),profileId:h.set.nextProfile++,title:pick(['Mr','MS.']),last:l,first:f,middle:'',other:'',jobTitle:'',company:'',nationality:pick(NAT),country:'',gender:'',birthday:'',vip:'',occupation:'',socialId:'',email:'',phone:'',address:'',pdpa:false,photo:'',remark:'',doc:dd(),card:null};h.guests.push(g);made.push(g);return g};
+  const guestFor=s=>{let g=null;
+    if(made.length>12&&rnd()<0.2){for(let t=0;t<25&&!g;t++){const c=made[Math.floor(rnd()*made.length)],st=stayOf.get(c.id)||[];if(st.length<4&&!st.some(x=>s.arr<x[1]&&s.dep>x[0]))g=c}}
+    if(!g)g=newGuest();(stayOf.get(g.id)||stayOf.set(g.id,[]).get(g.id)).push([s.arr,s.dep]);return g};
+  /* the nights already taken by the hotel's own bookings stay untouched */
+  const occ={};const hold=(no,a,d)=>{for(let x=a;x<d;x=addD(x,1))(occ[no]=occ[no]||new Set()).add(x)};const busy=(no,a,d)=>{for(let x=a;x<d;x=addD(x,1))if(occ[no]&&occ[no].has(x))return true;return false};
+  h.reservations=h.reservations||[];
+  h.reservations.forEach(r=>(r.bookings||[]).forEach(b=>{if(['confirmed','tentative','inhouse','out'].includes(b.status)&&b.room)hold(b.room,b.arr,b.dep)}));
+  /* stays: every room, every night from START to END, about 10% empty */
+  const stays=[];const lenPick=()=>{const x=rnd();return x<0.72?1:x<0.95?2:3};
+  rooms.forEach(rm=>{let t=START;while(t<=END){if(rnd()<0.10){t=addD(t,1);continue}const L=lenPick(),d=addD(t,L);
+    if(!busy(rm.no,t,d)){stays.push({room:rm.no,type:rm.type,arr:t,dep:d});hold(rm.no,t,d)}t=d}});
+  const NR=rooms.length,MIN=Math.ceil(NR*0.84);
+  for(let n=addD(bd,-1);n<=END;n=addD(n,1)){let c=rooms.filter(r=>occ[r.no]&&occ[r.no].has(n)).length;for(const r of rooms){if(c>=MIN)break;if(!(occ[r.no]&&occ[r.no].has(n))){const d=addD(n,1);stays.push({room:r.no,type:r.type,arr:n,dep:d});hold(r.no,n,d);c++}}}
+  /* the order: closest to the business date first, so a size limit only cuts the far ends */
+  const dist=s=>s.arr>=addD(bd,-1)?(Date.parse(s.arr)-Date.parse(bd))/864e5:1000+(Date.parse(bd)-Date.parse(s.arr))/864e5;stays.sort((a,b)=>dist(a)-dist(b));
+  const TX=[['211','Restaurant - Food',380,1400],['221','Bar - Beverage',180,750],['230','Room Service',250,950],['300','Minibar',90,420],['310','Laundry',150,700],['320','Car Parking',100,300],['401','Airport Transfer',700,1400],['431','Thai Massage',600,1800]];
+  const ota=()=>{if(rnd()>=0.56)return null;const tot=OTA.reduce((s,o)=>s+o.w,0);let y=rnd()*tot;for(const o of OTA){y-=o.w;if(y<=0)return o}return OTA[0]};
+  const sOf=d=>d===bd?todayShift:mkShift(d);
+  /* how guests really pay: many methods, some rebates, wrong payments voided and corrected, a few refunds (all dated on the stay) */
+  const PAYS=['900','900','916','916','917','918','919','911','915','910','912'].filter(c=>TCODES.find(t=>t.code===c));
+  const payCode=()=>PAYS.length?pick(PAYS):'900';
+  const settlePast=(B,s)=>{const ctx={bd:s.dep,shift:sOf(s.dep),user:who},t=Date.parse(s.dep+'T10:45:00');
+    try{
+      /* a rebate on one charge (a complaint settled at the desk), with its credit note */
+      if(rnd()<0.12){const cand=B.lines.filter(l=>l.kind==='post'&&l.amt>0&&!l.rebate&&l.code!=='160');
+        if(cand.length){const src=pick(cand),a=Math.max(10,Math.round(src.amt*(0.2+rnd()*0.5)/10)*10);
+          if(a<src.amt){const rl=psRebate(h,B,src,a,Object.assign({},ctx,{remark:pick(['Slow service','Item not as ordered','Goodwill to the guest','Billing mistake'])}));rl.time=t-3600000;src.rebated=true;psIssue(h,B,'rebate',rl,rl.remark,ctx);out.reb=(out.reb||0)+1}}}
+      const b0=bal(B);
+      if(b0>0.004){
+        const r=rnd(),code=payCode();
+        if(r<0.07){                                   /* wrong payment type taken first, then voided with a credit note and taken again */
+          const wrong=postPayment(h,B,'900',b0,Object.assign({},ctx,{time:t-1800000}));
+          cpApply(h,B,wrong.A,ctx,'Wrong payment type');out.voidp=(out.voidp||0)+1;
+          postPayment(h,B,code,b0,Object.assign({},ctx,{time:t}))}
+        else if(r<0.12&&TCODES.find(c=>c.code===(code==='900'?'904':code+'R'))){   /* guest overpaid, the extra goes back as a refund with a credit note */
+          const extra=Math.round(rint(2,10)*50);postPayment(h,B,code,b0+extra,Object.assign({},ctx,{time:t}));
+          const rc=code==='900'?'904':code+'R',rf=psRefund(h,B,Object.assign({},ctx,{code:rc,amt:extra,remark:'Overpaid at check-out'}));rf.time=t+600000;psIssue(h,B,'refund',rf,'Overpaid at check-out',ctx);out.ref=(out.ref||0)+1}
+        else if(r<0.3){                               /* two payments: half in cash, the rest on a card */
+          const half=Math.round(b0/2/10)*10;if(half>0&&half<b0){postPayment(h,B,'900',half,Object.assign({},ctx,{time:t-600000}));postPayment(h,B,code==='900'?'916':code,r2(b0-half),Object.assign({},ctx,{time:t}))}else postPayment(h,B,code,b0,Object.assign({},ctx,{time:t}))}
+        else postPayment(h,B,code,b0,Object.assign({},ctx,{time:t}))}
+    }catch(e){out.folioErr=(out.folioErr||0)+1;const b1=bal(B);if(b1>0.004)postPayment(h,B,'900',b1,Object.assign({},ctx,{time:t}))}};
+  let added=0;const days=new Set();
+  for(const s of stays){
+    if(added>BUDGET)break;
+    const g=guestFor(s),o=ota(),co=o?o.id:(corp.length&&rnd()<0.12?pick(corp):'');
+    const r={id:'r'+uid(),no:h.set.nextRsv++,date:s.arr<bd?s.arr:bd,contact:g.last+', '+g.first,reference:'',phone:'',fax:'',email:'',confirmation:'0',companyId:co,bookings:[],notifs:[],createdShift:'Morning',createdUser:who};
+    stampHotelNumbers(h,r);
+    const B=newBooking(h,{guestId:g.id,type:s.type,room:s.room,arr:s.arr,dep:s.dep,rateCode:'RO',status:'confirmed',adults:rint(1,2),channel:o?o.code:'EML',source:o?'OTA':'DIRECT'});
+    const rate=Math.round((typeBase[s.type]||2400)*(0.9+rnd()*0.25)/50)*50;Object.keys(B.nightly).forEach(k=>B.nightly[k]=rate);
+    r.bookings.push(B);h.reservations.push(r);
+    const past=s.dep<bd,cur=s.arr<bd&&s.dep>=bd;
+    if(past||cur){
+      B.status=past?'out':'inhouse';B.statusDate=past?s.dep:s.arr;B.checkinDate=s.arr;B.checkinTime=Date.parse(s.arr+'T14:00:00');B.checkinUser=who;
+      if(past){B.checkoutTime=Date.parse(s.dep+'T11:00:00')}
+      const last=past?s.dep:bd;
+      for(let d=s.arr;d<last;d=addD(d,1)){addLine(h,B,{bd:d,shift:sOf(d),user:'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:s.room,amt:B.nightly[d],kind:'room',night:d,time:Date.parse(d+'T02:00:00')});days.add(d)}
+      const n=past?rint(2,5):rint(3,6);
+      for(let i=0;i<n;i++){const t=pick(TX),span=Math.max(1,diff(s.arr,last)),d=addD(s.arr,rint(0,Math.max(0,span-1)));if(d>bd)continue;
+        addLine(h,B,{bd:d,shift:sOf(d),user:who,folio:1,code:t[0],desc:t[1],amt:Math.round(rint(t[2],t[3])/10)*10,kind:'post',time:Date.parse(d+'T19:00:00')});days.add(d)}
+      if(past){settlePast(B,s);out.hist++}
+      else{if(rnd()<0.3)postPayment(h,B,payCode(),Math.round(rint(800,2500)/100)*100,{bd,shift:todayShift,user:who,time:Date.now()});const rm=h.rooms.find(x=>x.no===s.room);if(rm)rm.hkOcc='occ';out.cur=(out.cur||0)+1}
+    }else{
+      out.fut++;
+      if(s.arr>=bd&&s.arr<=addD(bd,2)&&rnd()<0.3)postPayment(h,B,'916',1000,{bd,shift:todayShift,user:who,time:Date.now(),deposit:true,adv:true});
+    }
+    added+=JSON.stringify(r).length;out.added++;
+  }
+  /* cancelled and no-show reservations, as in a real hotel (they never hold a room night, so the occupancy stays as filled above) */
+  {const done=stays.slice(0,out.added),hasNs=!!TCODES.find(t=>t.code==='160');
+   const mkExtra=(s0,status)=>{const s={room:s0.room,type:s0.type,arr:s0.arr,dep:s0.dep},g=guestFor(s);
+    const r={id:'r'+uid(),no:h.set.nextRsv++,date:s.arr,contact:g.last+', '+g.first,reference:'',phone:'',fax:'',email:'',confirmation:'0',companyId:'',bookings:[],notifs:[],createdShift:'Morning',createdUser:who};stampHotelNumbers(h,r);
+    const o=ota();if(o)r.companyId=o.id;
+    const B=newBooking(h,{guestId:g.id,type:s.type,room:s.room,arr:s.arr,dep:s.dep,rateCode:'RO',status:'confirmed',adults:rint(1,2),channel:o?o.code:'EML',source:o?'OTA':'DIRECT'});
+    const rate=Math.round((typeBase[s.type]||2400)*(0.9+rnd()*0.25)/50)*50;Object.keys(B.nightly).forEach(k=>B.nightly[k]=rate);
+    r.bookings.push(B);h.reservations.push(r);
+    if(status==='cancelled'){let d=s.arr>bd?addD(bd,-rint(0,9)):addD(s.arr,-rint(1,6));if(d>bd)d=bd;B.status='cancelled';B.statusDate=d;r.date=addD(d,-rint(1,20));B.hist.push({at:Date.parse(d+'T15:00:00'),bd:d,user:who,shift:'Morning',what:'Cancelled'})}
+    else{B.status='noshow';B.statusDate=s.arr;r.date=addD(s.arr,-rint(2,25));B.hist.push({at:Date.parse(s.arr+'T23:00:00'),bd:s.arr,user:who,shift:'Morning',what:'No-show'});
+      if(hasNs)addLine(h,B,{bd:s.arr,shift:sOf(s.arr),user:who,folio:1,code:'160',desc:'No-show Charge',ref:s.room,amt:B.nightly[s.arr],kind:'post',remark:'No-show '+s.arr,time:Date.parse(s.arr+'T23:00:00')})}
+    out[status==='cancelled'?'canc':'ns']=(out[status==='cancelled'?'canc':'ns']||0)+1};
+   const nearOrFuture=done.filter(x=>x.arr>=addD(bd,-10)),pastOnes=done.filter(x=>x.arr<bd);
+   const nc=Math.round(done.length*0.07),nn=pastOnes.length>20?Math.max(3,Math.round(pastOnes.length*0.04)):0;
+   for(let i=0;i<nc&&nearOrFuture.length;i++)mkExtra(pick(nearOrFuture),'cancelled');
+   for(let i=0;i<nn;i++)mkExtra(pick(pastOnes),'noshow')}
+  /* closed shifts get their expected cash; every past day gets its Close Day audit */
+  const ex=new Set(h.audits.map(a=>a.date));
+  h.shifts.forEach(s=>{if(s.status==='closed'&&s.note==='Demo data'){try{const t=shiftTotals(s);s.expected=t.expected;s.counted=t.expected}catch(e){}}});
+  const dl=[...days].filter(d=>d<bd).sort();
+  dl.forEach(d=>{if(ex.has(d))return;const ls=allLinesH(h).filter(l=>l.night===d&&l.kind==='room');
+    h.audits.push({date:d,at:Date.parse(d+'T23:45:00'),user:usr.name||'demo',rooms:ls.length,rev:r2(ls.reduce((s,l)=>s+l.amt,0)),ns:0,shifts:1,variance:0,inhouse:ls.length,discClosed:0})});
+  h.audits.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  out.days=dl.length;out.from=dl[0]||null;out.to=bd;out.oldBd=oldBd;
+  return out;
+}
+/* the safety net: the new data is checked, and the hotel is put back as it was if anything is wrong */
+function demoDataCheck(h,firstNo){
+  const bad=[],byRoom={},nos=new Set();
+  h.reservations.forEach(r=>{if(firstNo!=null&&r.no>=firstNo&&nos.has(r.no))bad.push('Two reservations share number '+r.no);nos.add(r.no);
+    (r.bookings||[]).forEach(b=>{if(!h.guests.find(g=>g.id===b.guestId))bad.push('A booking has no guest');if(b.dep<=b.arr)bad.push('A booking leaves before it arrives');
+      if(b.room&&['confirmed','tentative','inhouse','out'].includes(b.status))(byRoom[b.room]=byRoom[b.room]||[]).push([b.arr,b.dep,r.no])})});
+  Object.keys(byRoom).forEach(no=>{const a=byRoom[no].sort((x,y)=>x[0].localeCompare(y[0]));for(let i=1;i<a.length;i++)if(a[i][0]<a[i-1][1])bad.push('Room '+no+' is double booked ('+a[i-1][2]+' and '+a[i][2]+')')});
+  return bad.slice(0,6);
+}
+async function demoDataLoad(){
+  if(!provOnly()||!H)return;
+  const target=iso(new Date()),code=H.code;
+  if(!await dlgConfirm('Load demo data into '+code+' (test hotels only)?\n\nThe business date moves to '+fd(target)+'. A busy history before it and a busy future after it are added. Nothing is removed. A backup file downloads first.\n\nDo not do this on a hotel that is really working.',{title:'Demo data',yes:'Load demo data',no:'Cancel',danger:true}))return;
+  try{downloadText('mahahub-'+code+'-before-demo-'+iso(new Date())+'.json',JSON.stringify(hotelBackupObject(H)),'application/json')}catch(e){toast('The backup could not be made, so nothing was changed.');return}
+  const snap=JSON.stringify(H),room=1e6;
+  let used=0;try{used=JSON.stringify(DB).length}catch(e){}
+  const budget=Math.max(0,Math.min(2400000,4300000-used-room));
+  if(budget<150000){toast('The browser storage is nearly full, so nothing was changed. Remove large photos or old data first.');return}
+  let res=null;
+  try{
+    res=demoDataRun(H,target,{budget});
+    const bad=demoDataCheck(H,res.firstNo);if(bad.length)throw new Error(bad.join('; '));
+    const size=JSON.stringify(DB).length;if(size>4600000)throw new Error('The data is too big for this browser ('+Math.round(size/1000)+' KB).');
+    try{hotelStats()}catch(e){throw new Error('The hotel status page could not be built: '+(e.message||e))}
+    saveDB();provLog('Loaded demo data into '+code+' ('+res.added+' stays)');
+  }catch(e){
+    const back=JSON.parse(snap);Object.keys(H).forEach(k=>{delete H[k]});Object.assign(H,back);saveDB();
+    await dlgAlert('The demo data was not added and the hotel is exactly as before.\n\nReason: '+(e.message||e),'Demo data');return}
+  await dlgAlert('Demo data loaded.\n\nBusiness date: '+fd(target)+'\nStays added: '+res.added+' ('+res.hist+' checked out, '+(res.cur||0)+' in house, '+res.fut+' coming), plus '+(res.canc||0)+' cancelled and '+(res.ns||0)+' no-show. Payments: '+(res.reb||0)+' rebates, '+(res.voidp||0)+' voided and corrected, '+(res.ref||0)+' refunds\nDays with history: '+res.days+(res.from?' ('+fd(res.from)+' to '+fd(addD(target,-1))+')':'')+'\n\nA backup of the hotel before this is in your downloads.','Demo data');
+  try{go('prov.backup')}catch(e){}
+}
+
 VIEWS['prov.backup']=el=>{
   if(!(user().provider||user().isProv)){el.innerHTML='<div class="empty">Backup and migration is for the provider.</div>';return}
   const exps=Object.keys(MIG_EXPORTS),imps=Object.keys(MIG_IMPORTS);
@@ -17411,9 +17575,11 @@ VIEWS['prov.backup']=el=>{
     <label class="sub">What to import <select id="mbKind">${imps.map(k=>`<option value="${k}">${esc(MIG_IMPORTS[k].label)}</option>`).join('')}</select></label>
     <div class="btns"><button class="btn" id="mbTpl">Download template</button><label class="btn ghost">Choose file to import<input id="mbFile" type="file" accept=".csv,text/csv" hidden></label></div>
     <div id="mbPrev" class="mt"></div></div></div>
+   <div class="panel pad"><h3>Demo data (test hotels only)</h3><p class="sub">Moves this hotel to today's business date and fills it with busy history, in-house guests and bookings up to 30 Jan 2027 (80%+ every day), with returning guests. A backup downloads first, and the hotel is put back as it was if any check fails. Never use it on a hotel that is really working.</p><div class="btns"><button class="btn" id="mbDemo">Load demo data</button></div></div>
    <p class="sub mt">Reservations and folios from another system are not imported yet. Send arrivals and in-house guests through the Guests and Companies files, and enter open reservations in the system.</p>`;
   bindPicker(el);
   const stamp=()=>iso(new Date());
+  if($('#mbDemo',el))$('#mbDemo',el).onclick=()=>demoDataLoad();
   $('#mbJson',el).onclick=async ()=>{if(!provOnly()||!H)return;if(!await dlgConfirm('Download the full backup of '+H.code+'? It contains guest personal data. Keep the file safe.'))return;
     downloadText('mahahub-'+H.code+'-backup-'+stamp()+'.json',JSON.stringify(hotelBackupObject(H)),'application/json');provLog('Downloaded full backup of '+H.code);saveDB();toast('Backup downloaded')};
   $$('[data-ex]',el).forEach(b=>b.onclick=()=>{if(!provOnly()||!H)return;const k=b.dataset.ex;
