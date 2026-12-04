@@ -3019,6 +3019,24 @@ html:not(.is-app) .eco-shell .eco-login .eco-login-inner{
 </style>
 
 
+<style id="msb-powered">
+/* "Powered by" at the foot of the menu; it follows the menu colours, so it works in Light, Dark and every theme */
+.msb-pow{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--m-side-line,rgba(128,128,128,.25));color:var(--m-side-ink,inherit);flex:none}
+.msb-pow img{height:28px;width:auto;flex:none}
+.msb-pow span{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;opacity:.75;line-height:1.3}
+.mshell.slim .msb-pow{justify-content:center;padding:12px 6px}.mshell.slim .msb-pow span{display:none}
+@media (max-width:980px){.msb-pow{justify-content:center;padding:12px 6px}.msb-pow span{display:none}.mshell.msbopen .msb-pow{justify-content:flex-start;padding:12px 16px}.mshell.msbopen .msb-pow span{display:block}}
+</style>
+
+<style id="msb-closeable">
+/* The menu can be shown or closed completely with the three-line button (desktop and tablet). On a phone the same button opens the menu over the page, as before. */
+@media (min-width:701px){
+  html[data-skin="modern"] .mopen{display:grid}
+  html[data-skin="modern"] .mshell.msbclosed{grid-template-columns:0 minmax(0,1fr)}
+  html[data-skin="modern"] .mshell.msbclosed .msb{display:none}
+}
+</style>
+
 <style id="pms-sub">
 /* hotel subscription notice: the same big glass box as the PMS sign-in, always Light, no top bar */
 .selpg.pms-sub .sp-top{display:none!important}
@@ -8672,16 +8690,17 @@ function setUserTheme(id){if(!MODERN_THEMES.some(x=>x[0]===id))return;const r=ra
 function themeMenuHtml(){if(!skinIsModern())return '';const cur=userTheme();
   const um=userMode();return (lightOnly()?'':'<div class="thm"><h4>Mode</h4><div class="modeseg"><button type="button" data-mode-pick="light" class="'+(um==='light'?'on':'')+'">'+mIc('sun')+'Light</button><button type="button" data-mode-pick="dark" class="'+(um==='dark'?'on':'')+'">'+mIc('moon')+'Dark</button></div></div>')+'<div class="thm"><h4>Colour theme</h4><div class="sw">'+MODERN_THEMES.map(p=>'<button type="button" data-theme="'+p[0]+'" class="'+(cur===p[0]?'on':'')+'" title="'+p[1]+'"><i style="background:linear-gradient(135deg,'+p[2]+' 58%,'+p[3]+' 58%)"></i>'+p[1]+'</button>').join('')+'</div></div>'}
 function msbSlim(){try{return localStorage.getItem('maha.msb')==='slim'}catch(e){return false}}
+function msbClosed(){try{return localStorage.getItem('maha.msbShow')==='closed'}catch(e){return false}}
 let MSB_OPEN={};
 const PROV_HOTEL_GROUP={t:'Provider',items:[['Back to provider console','prov.exit'],['Stripe payments (this hotel)','prov.stripe']]};
 const PROV_HOTEL_BE_GROUP={t:'Booking Engine',items:[['Amenities','prov.be.amenities'],['Policies & Notices','prov.be.policies'],['Photos','prov.be.photos'],['Booking Engine Bookings','prov.be.pending'],['Channel Rates','prov.be.channels'],['Promotions & Discount Codes','prov.be.promotions'],['Central Allotment','prov.be.allotment'],['Guest Country Set Up','prov.be.guestCountry'],['Reports','prov.be.reports'],['Email Alerts','prov.be.emailAlerts'],['Booking Theme','prov.be.theme'],['Booking Button Code','prov.be.bookButton']]};
 const PROV_HOTEL_RECORDS_GROUP={t:'Records',items:[['Amendment Records','prov.amend'],['Amendment Log','prov.log']]};
 function modernShellHTML(){
   const n=notifBadgeCount();
-  return `<div class="mshell${msbSlim()?' slim':''}" id="mshell">
+  return `<div class="mshell${msbSlim()?' slim':''}${msbClosed()?' msbclosed':''}" id="mshell">
   <aside class="msb" id="msb"><div class="msb-top"><img class="msb-gate" src="/brand/maha/gate-gold.png" alt=""><span class="msb-brand">${isBookStandalone()?'Maha Booking':'Maha PMS'}</span><button type="button" class="msb-tog" id="msbTog" title="Collapse or expand the menu" aria-label="Collapse or expand the menu">${mIc(msbSlim()?'right':'left')}</button></div>
   <div class="msb-prop"><small>${H?'Current property':'Provider console'}</small><b>${H?esc(H.set.name):'Maha Hub'}</b>${H?'<button type="button" class="msb-chain" id="msbChain" hidden>Your Chain Hotels</button>':''}</div><nav class="msbnav" id="msbnav" aria-label="Main"></nav>
-  <button type="button" class="msb-me" id="tbProf" title="${user().provider?'Account':'My profile'}" aria-label="Account menu"><span class="tbav">${avatarInner(20)}</span><span class="msb-mt"><b>${esc(user().name)}</b><small>${curShift()?esc(curShift().name)+' · ':''}<span id="rtClock"></span></small></span></button></aside>
+  <button type="button" class="msb-me" id="tbProf" title="${user().provider?'Account':'My profile'}" aria-label="Account menu"><span class="tbav">${avatarInner(20)}</span><span class="msb-mt"><b>${esc(user().name)}</b><small>${curShift()?esc(curShift().name)+' · ':''}<span id="rtClock"></span></small></span></button><div class="msb-pow"><img src="/brand/maha/gate-gold.png" alt=""><span>Powered by Maha Hub</span></div></aside>
   <div class="msb-back" id="msbBack"></div>
   <header class="topbar mtop"><button type="button" class="tbico mopen" id="msbOpen" aria-label="Menu">${mIc('menu')}</button><div class="mcrumb" id="mcrumb"></div>${areaSwitchHtml()}
   <button type="button" class="msearch" id="msearch">${mIc('search')}<span>Search anything...</span></button>
@@ -8713,7 +8732,7 @@ function modernNavInit(){
     if(it){const sh=$('#mshell');if(sh)sh.classList.remove('msbopen');go(it.dataset.go)}};
   const sh=$('#mshell');
   $('#msbTog').onclick=()=>{const s=sh.classList.toggle('slim');try{localStorage.setItem('maha.msb',s?'slim':'wide')}catch(e){}$('#msbTog').innerHTML=mIc(s?'right':'left')};
-  $('#msbOpen').onclick=()=>sh.classList.toggle('msbopen');
+  $('#msbOpen').onclick=()=>{if(innerWidth>700){const c=sh.classList.toggle('msbclosed');try{localStorage.setItem('maha.msbShow',c?'closed':'open')}catch(e){}try{window.dispatchEvent(new Event('resize'))}catch(e){}}else sh.classList.toggle('msbopen')};
   $('#msbBack').onclick=()=>sh.classList.remove('msbopen');
   $('#msearch').onclick=()=>{if(typeof globalSearch==='function')globalSearch()};
   if($('#modeTog')){paintModeBtn();$('#modeTog').onclick=()=>setUserMode(userMode()==='dark'?'light':'dark')}
