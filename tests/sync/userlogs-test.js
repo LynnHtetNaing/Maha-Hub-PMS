@@ -7,7 +7,7 @@ must('ulTitle found',i>0&&j>i);
 eval(src.slice(i,j)+';globalThis.T=ulTitle');
 const eq=(msg,want)=>{const got=T(msg);if(got!==want)fail('"'+msg+'" -> '+got+' (want '+want+')')};
 // every kind of message the system already writes lands in the right group
-eq('Signed in without a shift','Sign in / out');eq('Signed in, continued Morning shift','Sign in / out');eq('Signed out','Sign in / out');eq('Signed out (1 hour without activity)','Sign in / out');
+eq('Signed in without a shift','Sign in / out');eq('Signed in, Morning shift','Sign in / out');eq('Signed out','Sign in / out');eq('Signed out (1 hour without activity)','Sign in / out');
 eq('Opened Morning shift','Sign in / out');eq('Switched to another hotel (PAD02)','Sign in / out');
 eq('Opened screen Arrivals','Screen');eq('Opened screen Folio (RSVN 1042, room 203)','Screen');
 eq('Created RSVN 1042','Reservation');eq('Checked in RSVN 1042 room 203','Reservation');eq('Checked out RSVN 1042 room 203 (vacant dirty)','Reservation');eq('Cancelled RSVN 1042','Reservation');eq('No-show RSVN 1042','Reservation');eq('Recalled no-show RSVN 1042','Reservation');eq('Reinstated RSVN 1042','Reservation');eq('Rate change RSVN 1042','Reservation');eq('Assigned room 203 RSVN 1042','Reservation');eq('Copied RSVN 1042 to 1043','Reservation');eq('Amended RSVN 1042: dates','Reservation');eq('Group created: ABC','Reservation');
