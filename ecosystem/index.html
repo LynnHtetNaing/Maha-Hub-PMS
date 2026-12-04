@@ -2611,6 +2611,12 @@ html[data-skin="modern"] #cnote .cn svg{width:16px;height:16px}
 html[data-skin="modern"][data-mode=dark] .ufbar{background:transparent!important;border-color:transparent!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
 .rgr .rgt{align-self:stretch}.rgr .rgt .gc{align-self:stretch;border-radius:0;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .rgr .rgt .gc.rgsel{background:color-mix(in srgb,var(--m-acc,var(--accent,#176B50)) 28%,transparent)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--m-acc,var(--accent,#176B50)) 75%,transparent)}
+/* picked nights: one rounded bar from the middle of the first night to the middle of the last (works in Light, Dark and every colour theme: it follows the accent) */
+.rgr .rgt .gc.rgsel{background:transparent!important;box-shadow:none!important;position:relative;z-index:3;overflow:visible}
+.rgr .rgt .gc.rgsel::after{content:"";position:absolute;top:4px;bottom:4px;left:-1px;right:-1px;background:var(--m-acc,var(--accent,#176B50));opacity:.9;pointer-events:none}
+.rgr .rgt .gc.rgsel.rgs::after{left:50%;border-radius:8px 0 0 8px}
+.rgr .rgt .gc.rgsel.rge::after{right:-50%;border-radius:0 8px 8px 0}
+.rgr .rgt .gc.rgsel.rgs.rge::after{border-radius:8px}
 .gridscroll{clip-path:inset(0 round 18px);scrollbar-width:thin}.gridscroll::-webkit-scrollbar-track{background:transparent}.gridscroll::-webkit-scrollbar-corner{background:transparent}
 .grow.rgr>.rgt{margin:0;padding:0;font-size:inherit;font-weight:inherit;text-align:left;line-height:inherit}
 .rglegend{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px 28px;margin-top:12px;font-size:12.5px;align-items:center}.rglegend>span{display:flex;align-items:center;gap:10px;min-width:0}.rglegend>span>i{flex:none;margin:0!important}.rglegend .rgwarn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:12px;color:#c0392b;font-style:normal}html[data-mode=dark] .rglegend .rgwarn{color:#ff8a7c}
@@ -10489,7 +10495,7 @@ VIEWS['fo.grid']=el=>{
   $$('[data-bk]',el).forEach(b=>b.onclick=()=>{if(dragged){dragged=false;return}const B=bookingById(b.dataset.bk);if(B)hsResDetail(B)});
   $$('[data-cell]',el).forEach(c=>c.onclick=()=>{if(dragged)return;const[no,d]=c.dataset.cell.split('|');rgCellMenu(no,d,d)});
   /* press an empty day and drag sideways along the same room to choose several nights; letting go opens New Reservation with the arrival, the departure (last day + 1) and the room (one click on one day still means one night) */
-  {let sel=null;const hi=(no,a,b)=>{$$('.gc.rgsel',el).forEach(x=>x.classList.remove('rgsel'));if(!no)return;const lo=a<b?a:b,up=a<b?b:a;$$('[data-cell]',el).forEach(x=>{const p=x.dataset.cell.split('|');if(p[0]===no&&p[1]>=lo&&p[1]<=up)x.classList.add('rgsel')})};
+  {let sel=null;const hi=(no,a,b)=>{$$('.gc.rgsel',el).forEach(x=>x.classList.remove('rgsel','rgs','rge'));if(!no)return;const lo=a<b?a:b,up=a<b?b:a;$$('[data-cell]',el).forEach(x=>{const p=x.dataset.cell.split('|');if(p[0]===no&&p[1]>=lo&&p[1]<=up){x.classList.add('rgsel');if(p[1]===lo)x.classList.add('rgs');if(p[1]===up)x.classList.add('rge')}})};
    $$('[data-cell]',el).forEach(c=>c.addEventListener('pointerdown',e=>{if(e.button!==0)return;const p=c.dataset.cell.split('|');sel={no:p[0],from:p[1],to:p[1],moved:false};
     const move=ev=>{if(!sel)return;const t=document.elementFromPoint(ev.clientX,ev.clientY),cell=t&&t.closest?t.closest('[data-cell]'):null;if(!cell)return;const q=cell.dataset.cell.split('|');if(q[0]!==sel.no||q[1]===sel.to)return;sel.to=q[1];if(q[1]!==sel.from)sel.moved=true;hi(sel.no,sel.from,sel.to)};
     const end=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);hi(null);const s=sel;sel=null;if(!s||!s.moved)return;
@@ -10559,12 +10565,12 @@ function rgNewReservationPopup(no,from,last){
 function rgCellMenu(no,from,last){
   $$('.rgmenu').forEach(x=>x._close&&x._close());
   const cells=$$('[data-cell]').filter(c=>{const p=c.dataset.cell.split('|');return p[0]===no&&p[1]>=from&&p[1]<=last});
-  cells.forEach(c=>c.classList.add('rgsel'));
+  cells.forEach((c,i)=>{c.classList.add('rgsel');if(i===0)c.classList.add('rgs');if(i===cells.length-1)c.classList.add('rge')});
   const n=diff(from,last)+1,menu=document.createElement('div');menu.className='rgmenu';menu.setAttribute('role','menu');
   menu.innerHTML=`<div class="rgmh"><b>Room ${esc(no)}</b> &middot; ${fd(from)}${n>1?' – '+fd(last):''} &middot; ${n} night${n===1?'':'s'}</div><button type="button" role="menuitem" data-m="res">${ic('plus',16)}<span>Create Reservation</span></button><button type="button" role="menuitem" data-m="sb"><span>Soft Block</span></button><button type="button" role="menuitem" data-m="oo"><span>OO / OI</span></button>`;
   document.body.appendChild(menu);
   const out=e=>{if(!menu.contains(e.target))close()},esc2=e=>{if(e.key==='Escape')close()},sc=()=>close();
-  const close=()=>{menu.remove();cells.forEach(c=>c.classList.remove('rgsel'));document.removeEventListener('pointerdown',out,true);document.removeEventListener('keydown',esc2,true);window.removeEventListener('scroll',sc,true)};
+  const close=()=>{menu.remove();cells.forEach(c=>c.classList.remove('rgsel','rgs','rge'));document.removeEventListener('pointerdown',out,true);document.removeEventListener('keydown',esc2,true);window.removeEventListener('scroll',sc,true)};
   menu._close=close;
   const end=cells[cells.length-1]||cells[0],r=end?end.getBoundingClientRect():{left:20,right:20,top:100,bottom:120},w=menu.offsetWidth,h=menu.offsetHeight;
   let left=Math.min(Math.max(8,r.left),innerWidth-w-8),top=r.bottom+6;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
