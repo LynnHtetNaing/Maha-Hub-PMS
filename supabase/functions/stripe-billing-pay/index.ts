@@ -3,6 +3,9 @@
 // always Maha Hub's own ("billing" purpose) account in maha_stripe_keys. Nothing to set up per hotel: every
 // property uses the same one platform account, the secret key never leaves this server.
 //   POST { action, doc_id, session_id? }
+//     embed   -> { doc_id } same, but the payment form is shown INSIDE the PMS page (Stripe embedded Checkout). Returns
+//                { client_secret, publishable_key }. No payment-method list is sent, so Stripe offers every method switched on in
+//                the Stripe Dashboard that works for the buyer's country and currency (cards, wallets, QR and bank methods).
 //     create  -> { doc_id } for an open 'invoice' or 'subscription' row the caller's hotel can read; returns
 //                { sent:1, url } to send the browser to (a real Stripe Checkout Session, Maha Pay branded).
 //     confirm -> { doc_id, session_id } after the browser returns from Checkout; verifies the session with Stripe
@@ -50,7 +53,7 @@ const handle = async (req: Request): Promise<Response> => {
 
   let b: any; try { b = await req.json(); } catch { return json(req, { error: "bad_request" }, 400); }
   const action = clip(b.action, 10);
-  if (!["create", "confirm"].includes(action)) return json(req, { error: "bad_request" }, 400);
+  if (!["create", "confirm", "embed"].includes(action)) return json(req, { error: "bad_request" }, 400);
   const docId = clip(b.doc_id, 60);
   if (!docId) return json(req, { error: "bad_request" }, 400);
 
@@ -60,13 +63,40 @@ const handle = async (req: Request): Promise<Response> => {
   if (!["invoice", "subscription"].includes(doc.kind)) return json(req, { error: "bad_request" }, 400);
 
   const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: key } = await admin.from("maha_stripe_keys").select("secret_key").eq("purpose", "billing").is("property_id", null).maybeSingle();
+  const { data: key } = await admin.from("maha_stripe_keys").select("secret_key,publishable_key").eq("purpose", "billing").is("property_id", null).maybeSingle();
   const secret = (key && key.secret_key || "").trim();
   if (!secret) return json(req, { error: "not_configured" }, 503);
 
   const { data: prop } = await admin.from("maha_properties").select("name").eq("id", doc.property_id).maybeSingle();
   const hotelName = clip(prop && prop.name, 120) || "Your hotel";
   const base = (Deno.env.get("MAHA_PMS_BASE") || "https://pms.maha-hub.com/").replace(/\/+$/, "") + "/";
+
+  if (action === "embed") {
+    if (doc.status === "paid") return json(req, { error: "already_paid" }, 409);
+    const pk = (key && key.publishable_key || "").trim();
+    if (!pk) return json(req, { error: "not_configured" }, 503);
+    const cur = String(doc.currency || "USD").toLowerCase();
+    const body = new URLSearchParams();
+    const set = (k: string, v: unknown) => { if (v != null && v !== "") body.append(k, String(v)); };
+    set("mode", "payment");
+    set("ui_mode", "embedded");
+    set("redirect_on_completion", "if_required");
+    set("return_url", base + "#/sbill.invoices?maha_pay=1&doc=" + encodeURIComponent(doc.id) + "&session_id={CHECKOUT_SESSION_ID}");
+    set("client_reference_id", doc.id);
+    set("line_items[0][quantity]", "1");
+    set("line_items[0][price_data][currency]", cur);
+    set("line_items[0][price_data][unit_amount]", String(unitAmount(+doc.amount || 0, doc.currency)));
+    set("line_items[0][price_data][product_data][name]", "Maha Pay – " + (doc.kind === "subscription" ? "Subscription" : "Invoice") + " " + doc.no);
+    set("line_items[0][price_data][product_data][description]", hotelName);
+    set("metadata[doc_id]", doc.id);
+    set("metadata[property_id]", doc.property_id);
+    const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2024-06-20" }, body,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.client_secret) return json(req, { error: "send_failed" }, 502);
+    return json(req, { sent: 1, client_secret: data.client_secret, publishable_key: pk });
+  }
 
   if (action === "create") {
     if (doc.status === "paid") return json(req, { error: "already_paid" }, 409);
@@ -103,7 +133,7 @@ const handle = async (req: Request): Promise<Response> => {
   });
   const session = await res.json().catch(() => ({}));
   if (!res.ok) return json(req, { error: "send_failed" }, 502);
-  const paid = session.payment_status === "paid" || session.status === "complete";
+  const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
   if (paid && session.client_reference_id === doc.id && doc.status !== "paid") {
     await admin.from("maha_billing_docs").update({ status: "paid", paid_for: "Maha Pay" }).eq("id", doc.id);
   }

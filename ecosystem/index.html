@@ -3147,6 +3147,14 @@ html body .selpg.pms-sub .sp-body{padding:24px!important;margin:0!important;min-
 .selpg.pms-sub .sub-qt{font-size:13px;font-weight:700;color:#c62828}
 .selpg.pms-sub .sub-pay{all:unset;box-sizing:border-box;width:100%;text-align:center;padding:13px 16px;border-radius:12px;background:#0e8a82;color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-top:6px}
 .selpg.pms-sub .sub-pay:hover,.selpg.pms-sub .sub-pay:focus-visible{background:#0b756e}
+/* the payment form of Stripe inside the box */
+.selpg.pms-sub .sub-r{flex:1.25 1 0;min-width:420px;justify-content:flex-start;max-height:calc(100vh - 90px);overflow:auto}
+.selpg.pms-sub .sub-amt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12.5px;color:#52705F}.selpg.pms-sub .sub-amt b{font-size:20px;color:#143d19}
+.selpg.pms-sub .sub-load{display:flex;align-items:center;justify-content:center;gap:10px;padding:40px 0;color:#52705F;font-size:13.5px}
+.selpg.pms-sub .sub-spin{width:16px;height:16px;border-radius:50%;border:2px solid #cfe3d6;border-top-color:#0e8a82;animation:subspin .8s linear infinite}@keyframes subspin{to{transform:rotate(360deg)}}
+.selpg.pms-sub .sub-embed{min-height:0;color:#143d19}
+.selpg.pms-sub .sub-done{padding:18px 14px;border-radius:12px;background:#fff7e0;color:#6b4a00;font-size:14px;line-height:1.5;text-align:center}.selpg.pms-sub .sub-done.ok{background:#e6f5ec;color:#0c5a35;font-weight:600}
+.selpg.pms-sub .sub-fb{text-align:center}.selpg.pms-sub .sub-fb[hidden],.selpg.pms-sub .sub-done[hidden],.selpg.pms-sub .sub-amt[hidden],.selpg.pms-sub .sub-load[hidden]{display:none}
 @media (max-width:760px){.selpg.pms-sub .sub-box{flex-direction:column}.selpg.pms-sub .sub-r{margin:0 14px 14px;min-width:0}}
 </style>
 
@@ -8422,11 +8430,12 @@ async function billSignedUrl(token,path){const r=await fetch(MahaAuth.base()+'/s
 async function billOpenFile(path){const w=window.open('','_blank');try{const t=await MahaAuth.fresh();if(!t)throw new Error('Sign in again.');const u=await billSignedUrl(t.access_token,path);if(w){w.opener=null;w.location=u}else window.open(u,'_blank')}catch(e){try{if(w)w.close()}catch(x){}toast('Could not open the file: '+e.message)}}
 const BILL_FILES={};
 const billFiles=r=>(BILL_FILES[r.id]||[]).map(f=>`<button type="button" class="btn sm ghost" data-bf="${esc(f.path)}" title="${esc(f.file_name)}">${tbi('file-text',15)}</button>`).join(' ');
-async function billLoad(){
+async function billLoad(hh){
+  const HX=hh||H;
   if(!MahaAuth.on())return {rows:[],err:'Billing needs the cloud sign-in, which is off on this copy.'};
   try{const t=await MahaAuth.fresh();if(!t)return {rows:[],err:'Sign in again to see Billing.'};
     const call=async path=>{const r=await fetch(MahaAuth.base()+'/rest/v1/'+path,{headers:{'apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token,'Accept':'application/json'}});let d=null;try{d=await r.json()}catch(e){}if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});return d};
-    let pid=BILL_PID[H.code];if(!pid){const p=await call('maha_properties?select=id&property_code=eq.'+encodeURIComponent(H.code));pid=p&&p[0]&&p[0].id;if(!pid)return {rows:[],err:'This hotel was not found in the cloud.'};BILL_PID[H.code]=pid}
+    let pid=BILL_PID[HX.code];if(!pid){const p=await call('maha_properties?select=id&property_code=eq.'+encodeURIComponent(HX.code));pid=p&&p[0]&&p[0].id;if(!pid)return {rows:[],err:'This hotel was not found in the cloud.'};BILL_PID[HX.code]=pid}
     const rows=await call('maha_billing_docs?select=*&property_id=eq.'+pid+'&order=doc_date.desc,created_at.desc');let files=[];try{files=await call('maha_billing_files?select=doc_id,path,file_name&property_id=eq.'+pid+'&order=created_at')}catch(e){}
     Object.keys(BILL_FILES).forEach(k=>delete BILL_FILES[k]);files.forEach(f=>{(BILL_FILES[f.doc_id]=BILL_FILES[f.doc_id]||[]).push(f)});return {rows,err:''}
   }catch(e){return {rows:[],err:e.status===404?'Billing is not switched on yet. Please contact Maha Hub support.':'Billing records could not be loaded. Try again in a moment.'}}}
@@ -8534,18 +8543,60 @@ function pmsSubHtml(c,h,noClose){
   return `<div class="sub-box" role="dialog" aria-modal="true" aria-label="${esc(c.title)}">${noClose?'':`<button type="button" class="sub-x" id="spExpX" aria-label="Close">${xIcon()}</button>`}
     <div class="sub-l">${LOGO_TILE()}<div class="sub-warn"><div class="sub-badge ${esc(c.cls)}">${ic('warn',16)} ${esc(c.title)}</div><h2>${esc(c.headline)}</h2>${c.left?`<div class="sub-days">${esc(c.left)}</div>`:''}${c.stops?`<p class="sub-stop">${esc(c.stops)}</p>`:''}<p class="sub-msg">${esc(msg)}</p><span class="sub-pc">${esc(nm)}</span></div></div>
     <div class="sub-r"><div class="sub-sum"><b>Maha PMS &middot; 12 months</b><span>Property code ${esc(c.code)}</span></div>
-      <div class="sub-tabs"><button type="button" class="on" data-t="card">Credit / Debit card</button><button type="button" data-t="qr">QR payment</button></div>
-      <div class="sub-pane" data-p="card"><div class="sub-cardi">${ic('card',34)}</div><p class="sub-pt">Pay securely with your credit or debit card.</p><p class="sub-ps">The payment is made on the secure Stripe page, with the 3D Secure check from your bank.</p><button type="button" class="sub-pay" id="spExpGo">Pay by card &#8599;</button></div>
-      <div class="sub-pane" data-p="qr" hidden><div class="sub-qr" id="spQr"></div><div class="sub-qs">Scan with your phone to open the secure payment page</div><div class="sub-qt" id="spQt">Expires in 15:00</div><button type="button" class="sub-pay" data-pay="go">Open payment page &#8599;</button></div>
+      <div class="sub-amt" id="spAmt" hidden></div>
+      <div class="sub-load" id="spLoad"><span class="sub-spin"></span>Preparing the secure payment...</div>
+      <div class="sub-embed" id="spEmbed"></div>
+      <div class="sub-done" id="spDone" hidden></div>
+      <div class="sub-fb" id="spFb" hidden><p class="sub-ps"></p><button type="button" class="sub-pay" id="spExpGo">Pay on the billing page &#8599;</button></div>
       </div></div>`}
-/* the pay side of the notice: Card / QR tabs, a QR of the same secure payment link, a 15-minute countdown that starts again when it ends */
-function pmsSubWire(c,on){if(!on)return;const root=document.querySelector('.selpg');if(!root)return;const url=BILLING_URL+'?hotel='+encodeURIComponent(c.code||'');
-  root.querySelectorAll('.sub-tabs button').forEach(b=>b.onclick=()=>{root.querySelectorAll('.sub-tabs button').forEach(x=>x.classList.toggle('on',x===b));root.querySelectorAll('.sub-pane').forEach(p=>p.hidden=p.dataset.p!==b.dataset.t)});
-  const q=root.querySelector('#spQr');try{if(q)q.innerHTML=qrSvg(url,180)}catch(e){}
-  root.querySelectorAll('[data-pay=go]').forEach(b=>b.onclick=()=>{try{window.open(url,'_blank','noopener')}catch(e){}});
-  const qt=root.querySelector('#spQt');let end=Date.now()+15*60000;
-  const tick=()=>{if(!qt||!document.body.contains(qt)){clearInterval(iv);return}let t=Math.round((end-Date.now())/1000);if(t<=0){end=Date.now()+15*60000;t=900}qt.textContent='Expires in '+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
-  const iv=setInterval(tick,1000);tick()}
+/* the pay side of the notice: Stripe's payment form is shown right inside this box (every method Stripe offers for the hotel's country).
+   It needs the hotel's open renewal invoice; when that cannot be found, or Stripe is not set up, the box offers the billing page instead. */
+const subSleep=ms=>new Promise(r=>setTimeout(r,ms));
+function subApplyPaid(h){
+  if(!h||!h.set)return;
+  const months=(RECURRING_PERIODS[h.set.recurringPeriod]||RECURRING_PERIODS.m12)[1],today=iso(new Date());
+  const base=P(h.set.subUntil&&h.set.subUntil>today?h.set.subUntil:today);base.setMonth(base.getMonth()+months);
+  h.set.subUntil=iso(base);delete h.set.subRevokedAt;delete h.set.recurringInvoicedFor;
+  try{log('Subscription paid online - valid until '+fd(h.set.subUntil))}catch(e){}
+  try{saveDB()}catch(e){}
+}
+async function subPaid(root,h,docId,sid){
+  const emb=root.querySelector('#spEmbed'),dn=root.querySelector('#spDone'),ld=root.querySelector('#spLoad');
+  if(emb)emb.hidden=true;if(ld){ld.hidden=false;ld.lastChild.textContent='Confirming your payment...'}
+  let ok=false;for(let i=0;i<5&&!ok;i++){ok=await mahaPayConfirm(docId,sid);if(!ok)await subSleep(2000)}
+  if(ld)ld.hidden=true;if(!dn)return;dn.hidden=false;
+  if(ok){subApplyPaid(h);dn.className='sub-done ok';dn.textContent='Payment received - thank you. Your subscription is renewed.';setTimeout(()=>{try{location.reload()}catch(e){}},2500)}
+  else{dn.className='sub-done';dn.textContent='We could not confirm the payment yet. If you were charged, it will be marked paid shortly. Please try again in a moment or contact Maha Hub support.'}
+}
+async function subEmbedStart(root,code){
+  const q=s=>root.querySelector(s),ld=q('#spLoad'),emb=q('#spEmbed'),fb=q('#spFb');
+  const fail=m=>{if(ld)ld.hidden=true;if(fb){fb.hidden=false;const p=fb.querySelector('p');if(p)p.textContent=m||'The online payment is not available now. You can pay on the billing page.'}};
+  try{
+    const h=(DB&&DB.hotels&&DB.hotels[code])||H;
+    if(!h)return fail();
+    if(!MahaAuth.on())return fail('Online payment needs the cloud sign-in. You can pay on the billing page.');
+    const {rows,err}=await billLoad(h);if(!document.body.contains(root))return;
+    if(err)return fail('The payment could not be prepared. You can pay on the billing page.');
+    const doc=rows.find(d=>d.kind==='invoice'&&d.status==='open');
+    if(!doc)return fail('No open invoice was found for this hotel yet. Please contact Maha Hub support, or use the billing page.');
+    const am=q('#spAmt');if(am){am.hidden=false;am.innerHTML='<b>'+billMoney(doc.amount,doc.currency)+'</b><span>Invoice '+esc(doc.no)+'</span>'}
+    const t=await MahaAuth.fresh();if(!t)return fail('Sign in again, then try once more.');
+    const res=await fetch(MahaAuth.base()+'/functions/v1/stripe-billing-pay',{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify({action:'embed',doc_id:doc.id})});
+    let d=null;try{d=await res.json()}catch(e){}
+    if(!res.ok||!d||!d.client_secret||!d.publishable_key)return fail((d&&d.error==='already_paid')?'This invoice is already paid.':'Online payment is not set up yet. You can pay on the billing page.');
+    await loadStripeJs();if(!document.body.contains(root))return;
+    const sid=String(d.client_secret).split('_secret_')[0],stripe=Stripe(d.publishable_key);
+    const co=await stripe.initEmbeddedCheckout({fetchClientSecret:async()=>d.client_secret,onComplete:()=>{subPaid(root,h,doc.id,sid)}});
+    if(ld)ld.hidden=true;co.mount(emb);
+  }catch(e){fail()}
+}
+function pmsSubWire(c,on){if(!on)return;const root=document.querySelector('.selpg');if(!root)return;
+  const h=(DB&&DB.hotels&&DB.hotels[c.code])||H;
+  const hi=(location.hash||'').indexOf('?'),hq=new URLSearchParams(hi<0?'':location.hash.slice(hi+1));
+  if(hq.get('maha_pay')==='1'&&hq.get('doc')&&hq.get('session_id')){      /* back from a bank / wallet page: confirm with the server, never trust the address alone */
+    const doc=hq.get('doc'),sid=hq.get('session_id');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    subPaid(root,h,doc,sid);return}
+  subEmbedStart(root,c.code||'')}
 function subScreen(n,h){return new Promise(res=>{const c=subCardInfo(n,h);const merged=n.k==='hotel';
   selShell(merged?pmsSubHtml(c,h):`<div class="sp-exp ${c.cls}" role="dialog" aria-modal="true" aria-label="${esc(c.title)}"><div class="sp-exph"><span>${ic('warn',20)} ${esc(c.title)}</span><button type="button" class="sp-expx" id="spExpX" aria-label="Close">${xIcon()}</button></div>
     <div class="sp-expb"><h2>${esc(c.headline)}</h2>${c.left?`<div class="sp-expd">${esc(c.left)}</div>`:''}<p>${esc(c.sub)}</p><p class="sp-expstop">${esc(c.stops)}</p><div class="sp-expps"><span class="sp-expp">Property Code: <b>${esc(c.code)}</b></span>${c.user?`<span class="sp-expp">User: <b>${esc(c.user)}</b></span>`:''}</div>

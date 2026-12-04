@@ -24,7 +24,7 @@ T('stripe-billing-pay creates a real Stripe Checkout session server-side, using 
   payFn.includes('.eq("purpose", "billing").is("property_id", null)') && payFn.includes('https://api.stripe.com/v1/checkout/sessions') && payFn.includes('Authorization: "Bearer " + secret') && !payFn.includes('out.secret') && !payFn.includes('return json(req, { secret'));
 T('the Checkout page itself is Maha Pay branded, not "Stripe", in the product name shown to the hotel', payFn.includes('"Maha Pay – " + (doc.kind'));
 T('confirm never trusts the query string alone - it re-fetches the session from Stripe and checks both paid and the right invoice before marking anything paid',
-  payFn.includes('const paid = session.payment_status === "paid" || session.status === "complete";') && payFn.includes('if (paid && session.client_reference_id === doc.id && doc.status !== "paid")'));
+  payFn.includes('const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";') && payFn.includes('if (paid && session.client_reference_id === doc.id && doc.status !== "paid")'));
 T('only an open invoice or subscription can be paid, and an already-paid one is refused up front', payFn.includes('if (!["invoice", "subscription"].includes(doc.kind)) return json(req, { error: "bad_request" }, 400);') && payFn.includes('if (doc.status === "paid") return json(req, { error: "already_paid" }, 409);'));
 
 T('the provider sets Maha Pay billing keys once, on its own whole-system page (no hotel to pick, purpose "billing", no property_code) - nothing to configure per hotel',
@@ -85,4 +85,11 @@ T('Recurring charge now has a billing period (Monthly / 3 months / 6 months / An
   pms.includes("const prev=await ctx0.call('maha_billing_docs?select=status&property_id=eq.'+ctx0.pid+'&kind=eq.invoice&no=eq.'+encodeURIComponent(prevNo));") &&
   pms.includes("if(prev&&prev[0]&&prev[0].status==='paid'){") &&
   pms.includes("const months=(RECURRING_PERIODS[h.set.recurringPeriod]||RECURRING_PERIODS.m12)[1];"));
+
+T('the PMS subscription notice pays inside the page: the server makes an embedded Checkout session with no payment-method list (so Stripe offers every method for the buyer country), returns only the client secret and the PUBLISHABLE key, never the secret key',
+  payFn.includes('if (action === "embed") {') && payFn.includes('set("ui_mode", "embedded");') && payFn.includes('set("redirect_on_completion", "if_required");') && !/payment_method_types[0]", "card"[sS]*action === "embed"/.test(payFn.slice(payFn.indexOf('if (action === "embed")'), payFn.indexOf('if (action === "create")'))) && payFn.includes('{ sent: 1, client_secret: data.client_secret, publishable_key: pk }') && !payFn.includes('secret_key: secret'));
+T('a delayed payment method that is only "complete" but not yet paid is never marked paid', !payFn.includes('session.status === "complete"'));
+T('the notice shows the form right in the box (no tabs, no second page), finds the open invoice of the hotel, confirms with the server before renewing, and falls back to the billing page only when online payment is not possible',
+  pms.includes('async function subEmbedStart(root,code){') && pms.includes("body:JSON.stringify({action:'embed',doc_id:doc.id})") && pms.includes('stripe.initEmbeddedCheckout({fetchClientSecret:async()=>d.client_secret,onComplete:()=>{subPaid(root,h,doc.id,sid)}})') && pms.includes('ok=await mahaPayConfirm(docId,sid)') && pms.includes('if(ok){subApplyPaid(h);') && pms.includes('id="spExpGo">Pay on the billing page') && !pms.includes('class="sub-tabs"'));
+T('the browser may load the Stripe script and frames, and nothing else changes in the security headers', (() => { const h = rd('_headers'); return h.includes('https://js.stripe.com;') && h.includes('frame-src https://crm.maha-hub.com https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com;') && h.includes("frame-ancestors 'none'"); })());
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
