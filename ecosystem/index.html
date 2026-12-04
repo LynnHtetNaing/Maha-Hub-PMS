@@ -2,7 +2,7 @@
 <html lang="en"><head><script>try{if(/solutions-pms/i.test(location.pathname)||/^pms\./i.test(location.hostname))window.MahaTabIcon=new Proxy({},{get:function(){return function(){}}})}catch(e){}</script><script src="/brand/maha/maha-tabicon.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
-<meta name="maha-build" content="0cd10ae30e">
+<meta name="maha-build" content="495ab6f88f">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3083,6 +3083,11 @@ html[data-skin="modern"] .tbun small{font-size:11.5px;color:var(--m-mut)}
 .folios[data-n="1"],.folios[data-n="2"]{grid-template-rows:auto!important;height:auto!important}
 .folios[data-n="1"]>.folio,.folios[data-n="2"]>.folio{height:max(300px,calc(100vh - 380px))!important}
 .folios[data-n="3"]>.folio,.folios[data-n="4"]>.folio{height:max(290px,calc((100vh - 392px)/2))!important}
+</style>
+
+<style id="rg-scroll">
+/* the calendar scrolls sideways inside its box; no scroll bar is shown */
+.gridscroll{scrollbar-width:none!important;-ms-overflow-style:none;overscroll-behavior-x:contain}.gridscroll::-webkit-scrollbar{display:none!important;width:0;height:0}
 </style>
 
 <style id="notes-onehotel">
@@ -10782,7 +10787,7 @@ const OTA_DEFAULT_LOGO={"AGD":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F
 const OTA_NAME_CODE=[[/agoda/i,'AGD'],[/booking\.com|^booking/i,'BKG'],[/expedia/i,'EXP'],[/trip\.com|ctrip/i,'TRP'],[/airbnb/i,'ABB'],[/traveloka/i,'TVL']];
 function otaDefaultLogo(c,nm){if(c&&c.chan&&OTA_DEFAULT_LOGO[c.chan])return OTA_DEFAULT_LOGO[c.chan];const hit=OTA_NAME_CODE.find(x=>x[0].test(nm||'')||x[0].test((c&&c.name)||''));return hit?OTA_DEFAULT_LOGO[hit[1]]:''}
 const chanIsDirect=n=>/^\s*(\([A-Z]\)\s*)?(direct|walk[\s-]*in)/i.test(String(n||''));
-function chanOfBooking(b){const c=CO(resOf(b).companyId);if(!c)return null;const nm=String((c.chan&&(CHANNEL_CATALOG.find(x=>x[0]===c.chan)||[])[1])||c.name||'').replace(/^\([A-Z]\)\s*/,'').trim();return {ini:(nm[0]||'?').toUpperCase(),name:String(c.name||nm).replace(/^\([A-Z]\)\s*/,'').trim(),logo:c.logo||otaDefaultLogo(c,nm)||chanLogoOf(nm)}}
+function chanOfBooking(b){const c=CO(resOf(b).companyId);if(!c)return null;const nm=String((c.chan&&(CHANNEL_CATALOG.find(x=>x[0]===c.chan)||[])[1])||c.name||'').replace(/^\([A-Z]\)\s*/,'').trim();return {ini:(nm[0]||'?').toUpperCase(),name:String(c.name||nm).replace(/^\([A-Z]\)\s*/,'').trim(),logo:otaDefaultLogo(c,nm)||c.logo||chanLogoOf(nm)}}
 let GF={type:'',floor:''};
 let gridFrom=null,gridTo=null;
 /* Where the bookings with no room sit on the grid: the system puts each one in the first free room of its type (a picture only: nothing is saved until a room is really assigned).
@@ -10802,7 +10807,7 @@ function gridPlan(){
   return {put,lines}}
 const gridMovable=b=>can('res.edit')&&!user().provider&&['confirmed','tentative'].includes(b.status)&&!b.roomBlock;
 /* ---- Room Grid top band: arrows, one date box with a period calendar, room type, floor, colour notes; the view is 14 days by default and never more than 35 ---- */
-const RG_MAX=35;
+const RG_MAX=35,RG_MORE=16;
 let gridCustom=false;
 function rgTypeName(code){const t=(H.roomTypes||[]).find(x=>x.code===code);return t&&t.name?t.name:code}
 function rgBlocks(rm,from,to){
@@ -10835,7 +10840,7 @@ function rgDayPicker(btn,startIso,done){
 VIEWS['fo.grid']=el=>{
   if(!gridFrom||!gridTo){gridFrom=addD(H.set.bd,-1);gridTo=addD(gridFrom,MOB_Q.matches?6:13)}
   if(!gridCustom){const len=diff(gridFrom,gridTo)+1;if(MOB_Q.matches&&len>7)gridTo=addD(gridFrom,6);else if(!MOB_Q.matches&&len<14)gridTo=addD(gridFrom,13)}
-  const N=Math.max(1,diff(gridFrom,gridTo)+1),days=[...Array(N)].map((_,i)=>addD(gridFrom,i)),end=addD(gridTo,1);
+  const BASE=Math.max(1,diff(gridFrom,gridTo)+1),N=BASE+(MOB_Q.matches||gridCustom?0:RG_MORE),days=[...Array(N)].map((_,i)=>addD(gridFrom,i)),end=addD(gridTo,1);
   const RMS=H.rooms.filter(rm=>!rm.dummy&&(!GF.type||rm.type===GF.type)&&(!GF.floor||String(rm.floor)===String(GF.floor))),RNO=new Set(RMS.map(x=>x.no));
   const plan=gridPlan();
   const today=d=>d===H.set.bd?'today':'';
@@ -10851,17 +10856,17 @@ VIEWS['fo.grid']=el=>{
     return `<div class="gd ${today(d)}">${P(d).toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase()} ${P(d).getDate()} ${P(d).toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}<b>${(sell?o/sell*100:0).toFixed(2)}%</b></div>`}).join('')}</div></div>`;
   RMS.forEach(rm=>{
     const own=allBookings().filter(b=>b.room===rm.no&&live(b)&&overlaps(gridFrom,end,b.arr,b.dep)),sys=allBookings().filter(b=>!b.room&&plan.put[b.id]===rm.no&&overlaps(gridFrom,end,b.arr,b.dep));
-    h+=`<div class="grow rgr" data-room="${rm.no}" data-type="${esc(rm.type)}"><div class="gl"><b>${rm.no}${rgBlocks(rm,gridFrom,gridTo).length?`<button type="button" class="rgi" data-rginfo="${rm.no}" title="Why this room is blocked" aria-label="Why this room is blocked">i</button>`:''}</b><span title="${esc(rgTypeName(rm.type))}">${esc(rgTypeName(rm.type))}</span></div><div class="rgt">${cells(rm)}${outDays(rm)}${own.map(b=>bar(b,'own')).join('')}${sys.map(b=>bar(b,'auto')).join('')}</div></div>`});
+    h+=`<div class="grow rgr" data-room="${rm.no}" data-type="${esc(rm.type)}"><div class="gl"><b>${rm.no}${rgBlocks(rm,gridFrom,addD(gridFrom,N-1)).length?`<button type="button" class="rgi" data-rginfo="${rm.no}" title="Why this room is blocked" aria-label="Why this room is blocked">i</button>`:''}</b><span title="${esc(rgTypeName(rm.type))}">${esc(rgTypeName(rm.type))}</span></div><div class="rgt">${cells(rm)}${outDays(rm)}${own.map(b=>bar(b,'own')).join('')}${sys.map(b=>bar(b,'auto')).join('')}</div></div>`});
   const waiting=plan.lines.map(L=>L.filter(b=>overlaps(gridFrom,end,b.arr,b.dep)&&(!GF.type||b.type===GF.type))).filter(L=>L.length),nWait=waiting.reduce((n,L)=>n+L.length,0);
   if(waiting.length)h+=`<div class="grow rgr rgu" title="Bookings with no room and no free room of their type"><div class="gl"><b>Unassign</b> <span>${nWait}</span></div><div class="rgt" style="min-height:${waiting.length>1?waiting.length*24+8:36}px">${days.map(d=>`<span class="gc ${today(d)}"></span>`).join('')}${waiting.map((L,i)=>L.map(b=>bar(b,'wait',i,waiting.length)).join('')).join('')}</div></div>`;
   h+='</div>';
   const fl=[...new Map(H.rooms.filter(x=>!x.dummy).map(x=>[String(x.floor),((H.floors||[]).find(f=>String(f.id)===String(x.floor))||{}).name||('Floor '+x.floor)])).entries()];
   const dtx=gridCustom?fd(gridFrom):fd(addD(gridFrom,1)),perTx=gridPerFirst?fd(gridPerFirst)+' → last date':(gridCustom?fd(gridFrom)+' – '+fd(gridTo):'Period search'),arw=(t,l,x)=>`<button type="button" class="rgnb" id="${t}" title="${l}" aria-label="${l}">${x}</button>`;
-  el.innerHTML=pageHead('Room Grid',`<div class="rgbandw"><div class="rgband"><div class="rgl1"><span class="rgnav">${arw('gB30','Back 30 days','&laquo;')}${arw('gB14','Back '+N+' days','&lsaquo;')}<span class="rgdbox rgdshow" id="gDate"><b>${esc(dtx)}</b></span>${arw('gF14','Forward '+N+' days','&rsaquo;')}${arw('gF30','Forward 30 days','&raquo;')}</span><button type="button" class="rgdbox rgper" id="gPer" title="Period search: choose the first day, then the last day"><b>${esc(perTx)}</b>${ic('grid',16)}</button><select id="gType" aria-label="Room type"><option value="">All room types</option>${H.roomTypes.filter(t=>!t.dummy).map(t=>`<option value="${esc(t.code)}" ${GF.type===t.code?'selected':''}>${esc(t.code)} – ${esc(t.name)}</option>`).join('')}</select><select id="gFloor" aria-label="Floor"><option value="">All floors</option>${fl.map(([id,nm])=>`<option value="${esc(id)}" ${String(GF.floor)===id?'selected':''}>${esc(nm)}</option>`).join('')}</select></div><div class="rglegend rglg"><span><i class="rb-confirmed"></i>Reserved (room assigned)</span><span><i class="rb-tentative"></i>Tentative</span><span><i class="rb-inhouse"></i>In house</span><span><i class="rb-out"></i>Checked out</span><span><i class="rb-auto"></i>No room yet (placed by the system)</span><span><i class="rgx-OO"></i>OO · Out of order</span><span><i class="rgx-OI"></i>OI · Out of inventory</span><span><i class="rgx-SB"></i>SB · Soft block</span><span><i class="rgwarn">${ic('warn',14)}</i>Do not move</span></div></div></div><p class="rgmax" id="gWarn" hidden>The most you can view is ${RG_MAX} days. Choose a shorter period.</p>`,'under')+
+  el.innerHTML=pageHead('Room Grid',`<div class="rgbandw"><div class="rgband"><div class="rgl1"><span class="rgnav">${arw('gB30','Back 30 days','&laquo;')}${arw('gB14','Back '+BASE+' days','&lsaquo;')}<span class="rgdbox rgdshow" id="gDate"><b>${esc(dtx)}</b></span>${arw('gF14','Forward '+BASE+' days','&rsaquo;')}${arw('gF30','Forward 30 days','&raquo;')}</span><button type="button" class="rgdbox rgper" id="gPer" title="Period search: choose the first day, then the last day"><b>${esc(perTx)}</b>${ic('grid',16)}</button><select id="gType" aria-label="Room type"><option value="">All room types</option>${H.roomTypes.filter(t=>!t.dummy).map(t=>`<option value="${esc(t.code)}" ${GF.type===t.code?'selected':''}>${esc(t.code)} – ${esc(t.name)}</option>`).join('')}</select><select id="gFloor" aria-label="Floor"><option value="">All floors</option>${fl.map(([id,nm])=>`<option value="${esc(id)}" ${String(GF.floor)===id?'selected':''}>${esc(nm)}</option>`).join('')}</select></div><div class="rglegend rglg"><span><i class="rb-confirmed"></i>Reserved (room assigned)</span><span><i class="rb-tentative"></i>Tentative</span><span><i class="rb-inhouse"></i>In house</span><span><i class="rb-out"></i>Checked out</span><span><i class="rb-auto"></i>No room yet (placed by the system)</span><span><i class="rgx-OO"></i>OO · Out of order</span><span><i class="rgx-OI"></i>OI · Out of inventory</span><span><i class="rgx-SB"></i>SB · Soft block</span><span><i class="rgwarn">${ic('warn',14)}</i>Do not move</span></div></div></div><p class="rgmax" id="gWarn" hidden>The most you can view is ${RG_MAX} days. Choose a shorter period.</p>`,'under')+
    `<div class="panel scroll gridscroll">${h}</div>`;
   $('#gType',el).onchange=()=>{GF.type=$('#gType',el).value;render()};$('#gFloor',el).onchange=()=>{GF.floor=$('#gFloor',el).value;render()};
-  const rgGo=from=>{gridFrom=from;gridTo=addD(from,N-1);render()};
-  $('#gB14',el).onclick=()=>rgGo(addD(gridFrom,-N));$('#gF14',el).onclick=()=>rgGo(addD(gridFrom,N));$('#gB30',el).onclick=()=>rgGo(addD(gridFrom,-30));$('#gF30',el).onclick=()=>rgGo(addD(gridFrom,30));
+  const rgGo=from=>{gridFrom=from;gridTo=addD(from,BASE-1);render()};
+  $('#gB14',el).onclick=()=>rgGo(addD(gridFrom,-BASE));$('#gF14',el).onclick=()=>rgGo(addD(gridFrom,BASE));$('#gB30',el).onclick=()=>rgGo(addD(gridFrom,-30));$('#gF30',el).onclick=()=>rgGo(addD(gridFrom,30));
   $('#gPer',el).onclick=e=>{e.stopPropagation();
     rgDayPicker($('#gPer',el),gridPerFirst||gridFrom,day=>{
       if(!gridPerFirst){gridPerFirst=day;$('#gPer b',el).textContent=fd(day)+' → last date';$('#gWarn',el).hidden=true;return}
@@ -10873,6 +10878,7 @@ VIEWS['fo.grid']=el=>{
   {const gs=$('.gridscroll',el),fit=()=>{if(!gs.isConnected){window.removeEventListener('resize',fit);return}const t=gs.getBoundingClientRect().top;gs.style.maxHeight=gs.style.height='';const need=gs.scrollHeight,room=Math.max(260,innerHeight-t-14);gs.style.maxHeight=room+'px';gs.style.height=Math.min(need,room)+'px';
     const de=document.documentElement,tall=()=>Math.max(de.scrollHeight,document.body.scrollHeight),over=tall()-innerHeight;if(over>0){const h0=gs.getBoundingClientRect().height,before=tall();gs.style.maxHeight=gs.style.height=Math.max(200,h0-over)+'px';if(tall()>=before)gs.style.maxHeight=gs.style.height=h0+'px'}};   /* shrink only when it really removes the page scroll */   /* whatever is still under the table (page padding) is taken off too, so the page itself has nothing to scroll */
    if(window._rgFit)window.removeEventListener('resize',window._rgFit);window._rgFit=fit;window.addEventListener('resize',fit);fit();requestAnimationFrame(fit)}
+  {const gs0=$('.gridscroll',el);if(gs0)gs0.addEventListener('wheel',e=>{if(e.ctrlKey)return;const ax=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:(e.shiftKey||gs0.scrollHeight<=gs0.clientHeight+1?e.deltaY:0);if(!ax)return;const before=gs0.scrollLeft;gs0.scrollLeft+=ax;if(gs0.scrollLeft!==before)e.preventDefault()},{passive:false})}
   let dragged=false;
   $$('[data-bk]',el).forEach(b=>b.onclick=()=>{if(dragged){dragged=false;return}const B=bookingById(b.dataset.bk);if(B)hsResDetail(B)});
   $$('[data-cell]',el).forEach(c=>c.onclick=()=>{if(dragged)return;const[no,d]=c.dataset.cell.split('|');rgCellMenu(no,d,d)});
