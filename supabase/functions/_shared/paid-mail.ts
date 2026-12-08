@@ -25,10 +25,10 @@ export async function markPaidAndMail(admin: any, docId: string, payerEmail: str
     const paidOn = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
     const row = (k: string, v: string) => `<tr><td style="padding:9px 0;border-bottom:1px solid #e3e8e6;color:#5b6a73;width:42%">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid #e3e8e6;color:#1f2d36;font-weight:600">${esc(v)}</td></tr>`;
     const html = `<!doctype html><html><body style="margin:0;background:#f1f5f3;font-family:Arial,Helvetica,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#fff;border-radius:10px;overflow:hidden">
-<tr><td style="background:#0A3020;padding:22px 28px;color:#fff;font-size:20px;font-weight:700">Maha Hub</td></tr>
-<tr><td style="padding:28px"><h2 style="margin:0 0 6px;color:#0A3020">Payment received - thank you</h2>
-<p style="margin:0 0 18px;color:#5b6a73;font-size:14px">${esc(what)} <b>${esc(clip(doc.no, 40))}</b> for ${esc(hotel)} is now <b style="color:#1b7a46">PAID</b>.</p>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#fff;border-radius:14px;overflow:hidden">
+<tr><td style="background:#0A3020;padding:18px 28px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:12px"><img src="https://maha-hub.com/brand/maha/gate-gold.png" alt="" width="40" height="40" style="display:block;border:0"></td><td style="color:#ffffff;font-weight:bold;font-size:18px;letter-spacing:2px">MAHA HUB</td></tr></table></td></tr><tr><td style="height:3px;line-height:3px;font-size:0;background:#D49A38">&nbsp;</td></tr>
+<tr><td style="padding:28px"><div style="font-size:24px;line-height:1.25;font-weight:bold;color:#0A3020;margin:0 0 6px">Payment received - thank you</div>
+<p style="margin:0 0 18px;color:#5b6a73;font-size:14px">${esc(what)} <b>${esc(clip(doc.no, 40))}</b> for ${esc(hotel)} is now <b style="color:#0A3020;background:#dcebe4;padding:2px 10px;border-radius:999px">PAID</b>.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${row(what + " number", clip(doc.no, 40))}${row("Hotel", hotel + (code ? " (" + code + ")" : ""))}${row("Invoice date", clip(doc.doc_date, 12))}${row("Amount paid", amt)}${row("Paid on", paidOn)}${row("Paid with", method || "Maha Pay")}${row("Status", "Paid")}</table>
 <p style="margin:20px 0 0;color:#5b6a73;font-size:13px">You can see this invoice any time in Maha PMS under Billing. Your bank or card provider may also send its own receipt.</p></td></tr>
 <tr><td style="padding:14px 28px;background:#f1f5f3;color:#5b6a73;font-size:12px">This is an automatic message from Maha Hub. Please do not reply.</td></tr></table></td></tr></table></body></html>`;
