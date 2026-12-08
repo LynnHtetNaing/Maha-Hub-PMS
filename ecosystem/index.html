@@ -8672,7 +8672,10 @@ function billView(tab,title){return async el=>{
   else{const bal={};const ev=rows.filter(d=>(d.kind==='invoice'||d.kind==='payment')&&d.status!=='void').sort((a,b)=>a.doc_date<b.doc_date?-1:a.doc_date>b.doc_date?1:a.created_at<b.created_at?-1:1).map(d=>{bal[d.currency]=(bal[d.currency]||0)+(d.kind==='invoice'?+d.amount:-d.amount);return Object.assign({},d,{run:bal[d.currency]})}).reverse();
     body=billTable([['Date',r=>fd(r.doc_date)],['Type',r=>r.kind==='invoice'?'Invoice':'Payment'],['No.',r=>esc(r.no)],['Charged',r=>r.kind==='invoice'?billMoney(r.amount,r.currency):'',1],['Paid',r=>r.kind==='payment'?billMoney(r.amount,r.currency):'',1],['Balance',r=>billMoney(r.run,r.currency),1]],ev)}
   el.innerHTML=pageHead(esc(title))+`<div class="panel pad">${payNote}${err?`<div class="err">${esc(err)}</div>`:''}${body}</div>`;$$('[data-bf]',el).forEach(b=>b.onclick=()=>billOpenFile(b.dataset.bf));
-  $$('[data-mahapay]',el).forEach(b=>b.onclick=()=>mahaPayStart(b.dataset.mahapay,b))}}
+  $$('[data-mahapay]',el).forEach(b=>b.onclick=()=>mahaPayStart(b.dataset.mahapay,b));
+  /* an open invoice turns Paid by itself (QR payments finish elsewhere): look again every 6 seconds while this page is open */
+  if((tab==='invoices'||tab==='payments'||tab==='home')&&rows.some(r=>r.kind==='invoice'&&r.status==='open')){const was=rows.filter(r=>r.kind==='invoice'&&r.status==='open').map(r=>r.id).sort().join();
+    const iv=setInterval(async()=>{if(!el.isConnected){clearInterval(iv);return}const nx=await billLoad();if(!el.isConnected||nx.err)return;if(nx.rows.filter(r=>r.kind==='invoice'&&r.status==='open').map(r=>r.id).sort().join()!==was){clearInterval(iv);billView(tab,title)(el)}},6000)}}}
 if(typeof VIEWS!=='undefined')[['home','Overview'],['quotes','Quotes'],['subscriptions','Subscriptions'],['invoices','Invoices'],['payments','Payments Made'],['statements','Statements']].forEach(([k,t])=>{VIEWS['sbill.'+k]=billView(k,t)});
 /* Provider: the Billing records of one hotel. Only a platform admin can write them (the server enforces it). */
 async function billingAdmin(h){
@@ -8683,7 +8686,8 @@ async function billingAdmin(h){
   if(!pid){toast('This hotel was not found in the cloud.');return}
   const m=modal('Billing – '+esc(h.code),'<div id="bgList"></div>',{w:900});
   const KINDS={invoice:'Tax Invoice',payment:'Payment',quote:'Quote',subscription:'Subscription'};
-  const draw=async()=>{let rows=[];try{rows=await call('maha_billing_docs?select=*&property_id=eq.'+pid+'&order=doc_date.desc,created_at.desc')}catch(e){$('#bgList',m).innerHTML='<p class="sub">Billing is not switched on yet in the cloud ('+esc(e.message)+').</p>';return}
+  let bgSig='';const bgWatch=setInterval(async()=>{if(!document.body.contains(m)){clearInterval(bgWatch);return}try{const r=await call('maha_billing_docs?select=id,status&property_id=eq.'+pid);const sg=r.map(x=>x.id+x.status).sort().join();if(bgSig&&sg!==bgSig&&!document.activeElement.matches('input,select,textarea'))draw();bgSig=sg}catch(e){}},6000);
+  const draw=async()=>{let rows=[];try{rows=await call('maha_billing_docs?select=*&property_id=eq.'+pid+'&order=doc_date.desc,created_at.desc');bgSig=rows.map(x=>x.id+x.status).sort().join()}catch(e){$('#bgList',m).innerHTML='<p class="sub">Billing is not switched on yet in the cloud ('+esc(e.message)+').</p>';return}
     $('#bgList',m).innerHTML=`<div style="overflow-x:auto"><table class="grid"><tr><th>Type</th><th>No.</th><th>Date</th><th>Due / period</th><th>Status</th><th>Amount</th><th></th></tr>${rows.map(r=>`<tr><td>${KINDS[r.kind]}</td><td>${esc(r.no)}</td><td>${fd(r.doc_date)}</td><td>${r.kind==='subscription'?fd(r.period_from)+' – '+fd(r.period_to):fd(r.due_date)}</td><td>${esc(r.status)}</td><td>${esc(r.currency)} ${(+r.amount).toFixed(2)}</td><td class="nowrap">${r.kind==='invoice'&&r.status==='open'?`<button class="btn sm ghost" data-bpaid="${r.id}">Mark paid</button> `:''}${r.kind==='invoice'?(r.status==='void'?'':`<button class="btn sm red" data-bvoid="${r.id}">Void</button>`):`<button class="btn sm red" data-bdel="${r.id}">Delete</button>`}</td></tr>`).join('')||'<tr><td colspan="7">No records yet.</td></tr>'}</table></div>
     <h3 style="margin:16px 0 6px">Add a record</h3><div class="form2">${fld('Type',`<select id="bgK">${Object.keys(KINDS).map(k=>`<option value="${k}">${KINDS[k]}</option>`).join('')}</select>`)}${fld('Number',`<input id="bgN" maxlength="40" disabled placeholder="Given automatically (TIV-TH2026/11/001)">`)}${fld('Date',`<input type="date" id="bgD" value="${iso(new Date())}">`)}${fld('Due date (invoice, quote)',`<input type="date" id="bgU">`)}${fld('Period from (subscription)',`<input type="date" id="bgF">`)}${fld('Period until (subscription)',`<input type="date" id="bgT">`)}${fld('Amount',`<input type="number" id="bgA" min="0" step="0.01" value="0">`)}${fld('Currency',`<input id="bgC" maxlength="3" value="USD">`)}${fld('Paid for (payment: invoice number)',`<input id="bgP" maxlength="40">`)}${fld('Note',`<input id="bgO" maxlength="500">`)}</div><div class="btns end"><button type="button" class="btn gold" id="bgAdd">Add</button></div>`;
     $$('[data-bpaid]',m).forEach(b=>b.onclick=async()=>{try{await call('maha_billing_docs?id=eq.'+b.dataset.bpaid,{method:'PATCH',body:JSON.stringify({status:'paid'})});provLog('Billing: invoice marked paid for hotel '+h.code);draw()}catch(e){toast('Could not save: '+e.message)}});
@@ -8739,13 +8743,15 @@ function subApplyPaid(h){
   try{log('Subscription paid online - valid until '+fd(h.set.subUntil))}catch(e){}
   try{saveDB()}catch(e){}
 }
+var SUB_PAYING=false;
 async function subPaid(root,h,docId,sid){
+  if(SUB_PAYING)return;SUB_PAYING=true;
   const emb=root.querySelector('#spEmbed'),dn=root.querySelector('#spDone'),ld=root.querySelector('#spLoad');
   if(emb)emb.hidden=true;if(ld){ld.hidden=false;ld.lastChild.textContent='Confirming your payment...'}
   let ok=false;for(let i=0;i<5&&!ok;i++){ok=await mahaPayConfirm(docId,sid);if(!ok)await subSleep(2000)}
   if(ld)ld.hidden=true;if(!dn)return;dn.hidden=false;
-  if(ok){subApplyPaid(h);dn.className='sub-done ok';dn.textContent='Payment received - thank you. Your subscription is renewed.';setTimeout(()=>{try{location.reload()}catch(e){}},2500)}
-  else{dn.className='sub-done';dn.textContent='We could not confirm the payment yet. If you were charged, it will be marked paid shortly. Please try again in a moment or contact Maha Hub support.'}
+  if(ok){subApplyPaid(h);dn.className='sub-done ok';dn.textContent='Payment received - thank you. Your subscription is renewed.';try{localStorage.setItem('maha_pay_done',docId+':'+Date.now())}catch(e){}setTimeout(()=>{try{window.close()}catch(e){}try{location.reload()}catch(e){}},2000)}
+  else{SUB_PAYING=false;dn.className='sub-done';dn.textContent='We could not confirm the payment yet. If you were charged, it will be marked paid shortly. Please try again in a moment or contact Maha Hub support.'}
 }
 async function subEmbedStart(root,code){
   const q=s=>root.querySelector(s),ld=q('#spLoad'),emb=q('#spEmbed'),fb=q('#spFb');
@@ -8764,9 +8770,13 @@ async function subEmbedStart(root,code){
     let d=null;try{d=await res.json()}catch(e){}
     if(!res.ok||!d||!d.client_secret||!d.publishable_key)return fail((d&&d.error==='already_paid')?'This invoice is already paid.':'Online payment is not set up yet. You can pay on the billing page.');
     await loadStripeJs();if(!document.body.contains(root))return;
-    const sid=String(d.client_secret).split('_secret_')[0],stripe=Stripe(d.publishable_key);
+    const sid=d.session_id||String(d.client_secret).split('_secret_')[0],stripe=Stripe(d.publishable_key);
     const co=await stripe.initEmbeddedCheckout({fetchClientSecret:async()=>d.client_secret,onComplete:()=>{subPaid(root,h,doc.id,sid)}});
     if(ld)ld.hidden=true;co.mount(emb);
+    /* QR / bank payments finish on another tab or in the banking app: ask the server every 3 seconds until it is paid */
+    const poll=setInterval(async()=>{if(!document.body.contains(root)||SUB_PAYING){if(!document.body.contains(root))clearInterval(poll);return}
+      if(await mahaPayConfirm(doc.id,sid)){clearInterval(poll);subPaid(root,h,doc.id,sid)}},3000);
+    window.addEventListener('storage',e=>{if(e.key==='maha_pay_done'&&!SUB_PAYING){clearInterval(poll);subPaid(root,h,doc.id,sid)}});
   }catch(e){fail()}
 }
 function pmsSubWire(c,on){if(!on)return;const root=document.querySelector('.selpg');if(!root)return;
@@ -13762,7 +13772,7 @@ function ppRowHtml(u,edit){
   if(edit){
     acts='<button type="button" class="btn sm ghost" data-ppmenu="'+u.id+'" aria-label="Actions for '+esc(u.name)+'" aria-haspopup="menu">⋯</button>';
   }
-  return '<tr class="pprow'+(st==='cancelled'?' ucan':'')+'" data-ppopen="'+u.id+'" tabindex="0"><td>'+esc(u.name)+(edit&&MahaAuth.on()?'<span class="sub">Email: <b data-em="'+esc(u.username)+'">…</b></span>':'')+'</td><td><b>'+esc(u.username)+'</b></td><td>'+pos+'</td><td>'+dep+'</td><td>'+pre+'</td><td>'+chip+'<div class="sub uat">'+esc(accessText(u))+'</div></td>'+(edit?'<td class="uacts">'+acts+'</td>':'')+'</tr>';
+  return '<tr class="pprow'+(st==='cancelled'?' ucan':'')+'" data-ppopen="'+u.id+'" tabindex="0"><td>'+esc(u.name)+(edit&&MahaAuth.on()?'<span class="sub" style="display:block;margin-top:2px;font-weight:400">Email: <b data-em="'+esc(u.username)+'">…</b></span>':'')+'</td><td><b>'+esc(u.username)+'</b></td><td>'+pos+'</td><td>'+dep+'</td><td>'+pre+'</td><td>'+chip+'<div class="sub uat">'+esc(accessText(u))+'</div></td>'+(edit?'<td class="uacts">'+acts+'</td>':'')+'</tr>';
 }
 function ppListHtml(edit){
   const rows=H.users.filter(ppShown);
@@ -13881,7 +13891,7 @@ function usersPage(el,prov){
     $('#ppD',el).onchange=e=>{PP.dept=e.target.value;paintList()};
     $('#ppS',el).onchange=e=>{PP.status=e.target.value;paintList()};
     if(prov)hotelAccessPanel($('#chAcc',el));
-    if(prov&&MahaAuth.on()){const hc=H.code;SignInSec.load(ProvAdmin.call.bind(ProvAdmin),hc,true).then(()=>{$$('[data-em]',el).forEach(x=>{const r=SignInSec.find(hc,x.dataset.em);x.textContent=(r&&(r.email||r.masked_email))||'—';x.style.wordBreak='break-all'})}).catch(err=>{$$('[data-em]',el).forEach(x=>{x.textContent='could not load ('+String((err&&(err.message||err.error))||'error').slice(0,50)+')'})})}
+    if(prov&&MahaAuth.on()){const hc=H.code;SignInSec.load(ProvAdmin.call.bind(ProvAdmin),hc,true).then(()=>{$$('[data-em]',el).forEach(x=>{const r=SignInSec.find(hc,x.dataset.em);x.textContent=(r&&(r.email||r.masked_email))||'not added yet';x.style.wordBreak='break-all'})}).catch(err=>{$$('[data-em]',el).forEach(x=>{x.textContent='could not load ('+String((err&&(err.message||err.error))||'error').slice(0,50)+')'})})}
   }
   if(prov){
   $('#pvU',el).onclick=()=>{const m=modal('Add staff – '+H.code,`<div class="form2">${fld('Full name',`<input id="auN" autofocus>`)}${fld('Username',`<input id="auU" autocapitalize="none">`)}${fld('Position (type any title)',`<input id="auPos" list="posList" placeholder="e.g. Revenue Manager">`)}${fld('Permission preset',`<select id="auR">${Object.keys(PRESET).map(k=>opt(k)).join('')}</select>`)}${MahaAuth.on()?fld('Email (a set-password link is emailed)',`<input id="auP" type="email" autocapitalize="none">`):fld('Password',`<input id="auP">`)}</div><div class="err" id="auE"></div><div class="btns"><button class="btn gold" id="auS">Add staff</button></div>`,{w:560});

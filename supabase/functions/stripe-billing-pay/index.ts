@@ -15,6 +15,7 @@
 // Never log the secret key; it is read from maha_stripe_keys only inside this function, with the service role.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { markPaidAndMail } from "../_shared/paid-mail.ts";
 
 const ALLOWED_ORIGINS = [...new Set([
   "https://maha-hub.com", "https://www.maha-hub.com", "https://solutions.maha-hub.com", "https://pms.maha-hub.com", "https://console.maha-hub.com",
@@ -90,12 +91,15 @@ const handle = async (req: Request): Promise<Response> => {
     set("line_items[0][price_data][product_data][description]", hotelName);
     set("metadata[doc_id]", doc.id);
     set("metadata[property_id]", doc.property_id);
+    // the payer gets Stripe's own receipt mail (Dashboard > Settings > Customer emails > Successful payments must be on)
+    const payer = clip(u.user.email, 200);
+    if (payer) { set("customer_email", payer); set("payment_intent_data[receipt_email]", payer); }
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2024-06-20" }, body,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.client_secret) return json(req, { error: "send_failed" }, 502);
-    return json(req, { sent: 1, client_secret: data.client_secret, publishable_key: pk });
+    return json(req, { sent: 1, client_secret: data.client_secret, publishable_key: pk, session_id: data.id });
   }
 
   if (action === "create") {
@@ -110,6 +114,8 @@ const handle = async (req: Request): Promise<Response> => {
     set("cancel_url", cancelUrl);
     set("client_reference_id", doc.id);
     set("payment_method_types[0]", "card");
+    const payer2 = clip(u.user.email, 200);
+    if (payer2) { set("customer_email", payer2); set("payment_intent_data[receipt_email]", payer2); }
     set("line_items[0][quantity]", "1");
     set("line_items[0][price_data][currency]", cur);
     set("line_items[0][price_data][unit_amount]", String(unitAmount(+doc.amount || 0, doc.currency)));
@@ -134,8 +140,10 @@ const handle = async (req: Request): Promise<Response> => {
   const session = await res.json().catch(() => ({}));
   if (!res.ok) return json(req, { error: "send_failed" }, 502);
   const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
+  if (doc.status === "paid" && session.client_reference_id === doc.id) return json(req, { sent: 1, paid: true });
   if (paid && session.client_reference_id === doc.id && doc.status !== "paid") {
-    await admin.from("maha_billing_docs").update({ status: "paid", paid_for: "Maha Pay" }).eq("id", doc.id);
+    const payer = clip((session.customer_details && session.customer_details.email) || session.customer_email || u.user.email, 200);
+    await markPaidAndMail(admin, doc.id, payer, "Maha Pay");
   }
   return json(req, { sent: 1, paid: paid && session.client_reference_id === doc.id });
 };
