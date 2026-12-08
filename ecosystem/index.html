@@ -2,7 +2,7 @@
 <html lang="en"><head><script>try{if(/solutions-pms/i.test(location.pathname)||/^pms\./i.test(location.hostname))window.MahaTabIcon=new Proxy({},{get:function(){return function(){}}})}catch(e){}</script><script src="/brand/maha/maha-tabicon.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
-<meta name="maha-build" content="40fd91d139">
+<meta name="maha-build" content="4fc30e2704">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3271,7 +3271,7 @@ html[data-skin="modern"][data-mode=dark] .mshell>.topbar{background:#0f3d2e!impo
 @media print{.lchat{display:none}}
 .lchat .lc-btn{display:none!important}.lchat[hidden]{display:none!important}.lc-help{all:unset;cursor:pointer;font-size:11.5px;color:#fff;opacity:.9;text-decoration:underline;margin-right:6px}.lc-b.note.lc-close{align-self:center}.lc-old{opacity:.72}
 .msb-pow[hidden]{display:none}
-.scinbox .scl h3,.scinbox .sch{height:46px;box-sizing:border-box;margin:0;display:flex;align-items:center}.scinbox .sch{justify-content:flex-start}.scinbox .sch .scx{margin-left:auto;all:unset;cursor:pointer;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff}.scinbox .sch .scx:hover{background:rgba(255,255,255,.2)}
+.scinbox .scl h3,.scinbox .sch{height:46px;box-sizing:border-box;margin:0;display:flex;align-items:center}.scinbox .sch{justify-content:flex-start}.scinbox .sch .scx{all:unset;margin-left:auto;cursor:pointer;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff}.scinbox .sch .scx:hover{background:rgba(255,255,255,.2)}
 .tbico .tbbadge.hbadge{background:#2bbd8a;color:#fff}
 </style>
 
@@ -10010,7 +10010,9 @@ function scToast(title,text,onClick){
   setInterval(tick,20000);setTimeout(tick,4000)})();
 /* Maha admin: the support inbox (all hotels that wrote) with the conversation beside it */
 VIEWS['prov.support']=async el=>{
-  el.innerHTML=pageHead('Support inbox')+'<div class="panel scinbox"><div class="scl" id="scL"><h3>Support inbox</h3><div id="scLi"><div class="empty">Loading...</div></div></div><div class="scc" id="scC"><div class="empty scpick">Choose a hotel on the left.</div></div></div>';
+  const scBlank='<div class="sch"><span class="sch-sp"></span><button type="button" class="scx" id="scClose" aria-label="Close">&#10005;</button></div><div class="empty scpick">Choose a hotel on the left.</div>';
+  el.innerHTML='<div class="panel scinbox"><div class="scl" id="scL"><h3>Support inbox</h3><div id="scLi"><div class="empty">Loading...</div></div></div><div class="scc" id="scC">'+scBlank+'</div></div>';
+  const scX=()=>{if(cur){cur=null;msgs=[];after=null;drawList();$('#scC',el).innerHTML=scBlank;$('#scClose',el).onclick=scX}else{clearInterval(window.__scAdminT);try{if(navBackInfo())goBack();else go('prov.home')}catch(e){go('prov.home')}}};
   let cur=null,msgs=[],after=null,timer=null,inbox=[];
   const alive=()=>el.isConnected&&VIEW==='prov.support';
   const drawList=()=>{$('#scLi',el).innerHTML=inbox.length?inbox.map(x=>'<div class="scit '+(cur&&cur.id===x.property_id?'on':'')+'" data-p="'+x.property_id+'"><b>'+esc(x.hotel_name)+(x.unread>0?'<i class="scu">'+x.unread+'</i>':'')+'</b><span>'+esc((x.last_side==='support'?'Support: ':(x.last_name||'')+': ')+x.last_body)+'</span><small>'+esc(scDay(x.last_at)+' '+scT(x.last_at))+'</small></div>').join(''):'<div class="empty">No conversations yet.</div>';
@@ -10019,12 +10021,13 @@ VIEWS['prov.support']=async el=>{
   const paint=()=>{const m=$('#scM',el);if(!m)return;const stick=m.scrollHeight-m.scrollTop-m.clientHeight<60;m.innerHTML=msgs.length?scHtml(msgs,true):'<div class="empty">No messages yet.</div>';if(stick)m.scrollTop=m.scrollHeight};
   const pull=async full=>{if(!cur)return;try{const r=await MahaAuth.rpc('maha_support_pull',{target_property:cur.id,p_after:full?null:after,p_limit:300});const n=scMerge(msgs,(r||[]).map(x=>({id:x.id,side:x.side,name:x.name,dept:x.dept,body:x.body,at:x.at})));if(msgs.length)after=msgs[msgs.length-1].at;if(n||full){paint();MahaAuth.rpc('maha_support_mark_read',{target_property:cur.id,p_side:'support'}).then(loadInbox).catch(()=>{})}}catch(e){}};
   const open=x=>{if(!x)return;cur={id:x.property_id,name:x.hotel_name};msgs=[];after=null;drawList();
-    $('#scC',el).innerHTML='<div class="sch"><b>'+esc(cur.name)+'</b><small>'+esc(x.property_code||'')+'</small><button type="button" class="scx" id="scClose" aria-label="Close chat">&#10005;</button></div><div class="scm" id="scM"></div><form class="scf" id="scF"><input id="scIn" placeholder="Reply to '+esc(cur.name)+'" autocomplete="off"><button type="submit" class="btn gold">Send</button></form><div class="scnote">Messages cannot be edited or deleted. The hotel sees your reply as "Maha Support".</div>';
-    $('#scClose',el).onclick=()=>{cur=null;msgs=[];after=null;drawList();$('#scC',el).innerHTML='<div class="empty scpick">Choose a hotel on the left.</div>'};
+    $('#scC',el).innerHTML='<div class="sch"><b>'+esc(cur.name)+'</b><small>'+esc(x.property_code||'')+'</small><button type="button" class="scx" id="scClose" aria-label="Close">&#10005;</button></div><div class="scm" id="scM"></div><form class="scf" id="scF"><input id="scIn" placeholder="Reply to '+esc(cur.name)+'" autocomplete="off"><button type="submit" class="btn gold">Send</button></form><div class="scnote">Messages cannot be edited or deleted. The hotel sees your reply as "Maha Support".</div>';
+    $('#scClose',el).onclick=scX;
     $('#scF',el).onsubmit=async e=>{e.preventDefault();const inp=$('#scIn',el),t=inp.value.trim();if(!t)return;inp.disabled=true;
       try{const r=await MahaAuth.rpc('maha_support_send',{target_property:cur.id,p_side:'support',p_body:t,p_name:user().name||'',p_dept:'Maha Support'});scMerge(msgs,[{id:r.id,side:r.side,name:r.name,dept:r.dept,body:r.body,at:r.at}]);after=msgs[msgs.length-1].at;inp.value='';paint();$('#scM',el).scrollTop=1e9;loadInbox()}catch(er){toast('The message was not sent. Try again.')}
       inp.disabled=false;try{inp.focus()}catch(_){}};
     pull(true).then(()=>{const m=$('#scM',el);if(m)m.scrollTop=m.scrollHeight})};
+  $('#scClose',el).onclick=scX;
   await loadInbox();
   clearInterval(window.__scAdminT);window.__scAdminT=setInterval(()=>{if(!alive()){clearInterval(window.__scAdminT);return}loadInbox();pull(false)},8000)};
 /* ---------- end support chat ---------- */
