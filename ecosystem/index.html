@@ -9116,7 +9116,7 @@ function modernNavInit(){
   $('#msbTog').onclick=()=>{const s=sh.classList.toggle('slim');try{localStorage.setItem('maha.msb',s?'slim':'wide')}catch(e){}$('#msbTog').innerHTML=mIc(s?'right':'left')};
   $('#msbOpen').onclick=()=>{if(innerWidth>700){const c=sh.classList.toggle('msbclosed');try{localStorage.setItem('maha.msbShow',c?'closed':'open')}catch(e){}try{window.dispatchEvent(new Event('resize'))}catch(e){}}else sh.classList.toggle('msbopen')};
   if($('#msbRail'))$('#msbRail').onclick=()=>$('#msbTog').click();
-  if($('#tbHelp'))$('#tbHelp').onclick=()=>{try{if(scHelpClick())return;if(VIEW==='help.home'){const f=window.__helpFrom;window.__helpFrom=null;if(f&&f.v&&f.v!=='help.home')go(f.v,f.a);else if(navBackInfo())goBack();else go('fo.status')}else{window.__helpFrom={v:VIEW,a:VARG};go('help.home')}}catch(e){console.error(e)}};
+  if($('#tbHelp'))$('#tbHelp').onclick=()=>{try{if(scHelpClick())return;helpPopup()}catch(e){console.error(e)}};
   scHotelWire();
   if($('#tbOut'))$('#tbOut').onclick=async()=>{try{if(typeof dlgConfirm==='function'&&!await dlgConfirm('Log out of the system?'))return}catch(e){}signOut()};
   $('#msbBack').onclick=()=>sh.classList.remove('msbopen');
@@ -9222,7 +9222,7 @@ async function switchSystemTo(kind,fn){
   await withLoading(msg,1600,async()=>{try{await fn()}catch(e){}},dest)}
 function openHelpMenu(btn){
   const p=tbPop(btn,`<button type="button" data-act="help">Help</button>`);
-  $$('[data-act]',p).forEach(b=>b.onclick=()=>{p.hidden=true;go('help.home')});
+  $$('[data-act]',p).forEach(b=>b.onclick=()=>{p.hidden=true;helpPopup()});
 }
 /* The person's own photo (My profile): shown in the round profile button at the top right and on the My profile page */
 function myPhoto(){const se=DB&&DB.session;if(!se||se.provider)return '';const u=H&&(H.users||[]).find(x=>x.id===se.userId);return (u&&u.profile&&u.profile.photo)||''}
@@ -10005,7 +10005,7 @@ function scHotelWire(){
   const tog=o=>{bx.hidden=!o;btn.classList.toggle('on',o);clearInterval(timer);clearInterval(tyTimer);scTypingPaint(tyBox,[]);
     if(o){inp.value=scDraftGet(dk());tyTimer=setInterval(async()=>{if(!btn.isConnected||bx.hidden){clearInterval(tyTimer);return}if(!cloud())return;try{scTypingPaint(tyBox,await MahaAuth.rpc('maha_support_typers',{target_property:pid()}))}catch(e){}},2500);dot(0);paint();pull(true).then(()=>{if(cloud())MahaAuth.rpc('maha_support_mark_read',{target_property:pid(),p_side:'hotel'}).catch(()=>{})});timer=setInterval(()=>{if(!btn.isConnected){clearInterval(timer);return}pull(false)},8000);setTimeout(()=>{try{inp.focus()}catch(e){}},30)}
     else timer=setInterval(()=>{if(!btn.isConnected){clearInterval(timer);return}unread()},60000)};
-  btn.onclick=()=>tog(bx.hidden);$('#lcX').onclick=()=>tog(false);$('#lcHelp').onclick=()=>{tog(false);go('help.home')};window.__scToggle=()=>tog(bx.hidden);window.__scOpen=()=>{if(bx.hidden)tog(true)};
+  btn.onclick=()=>tog(bx.hidden);$('#lcX').onclick=()=>tog(false);$('#lcHelp').onclick=()=>{helpPopup()};window.__scToggle=()=>tog(bx.hidden);window.__scOpen=()=>{if(bx.hidden)tog(true)};
   form.onsubmit=async e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;
     if(!cloud()){note='The chat needs the cloud connection. Please use the Help page for now.';paint();return}
     const u=user();inp.disabled=true;
@@ -17276,23 +17276,34 @@ const HELP=[
   my:{t:'လုံခြုံရေးစင်တာ',b:'ပံ့ပိုးသူသည် အလိုအလျောက်ပိတ်ခြင်း၊ VAT လျှော့ငွေ၊ VAT မဟုတ်သောလျှော့ငွေ၊ ပြန်အမ်းငွေနှင့် ပယ်ဖျက်မှု အတည်ပြုချက်၊ ပိတ်ပြီးအလှည့်ပြန်ဖွင့်ခွင့်ကို သတ်မှတ်သည်။ ဧည့်သည်အချက်အလက်သည် နေစဉ်နှင့် နောက်ဆုံးနေထိုင်ပြီး ၂ နှစ်ထိရှိသည်။ ထို့နောက် စစ်ဆေးပြီးဖယ်သည်။ ပိုင်ရှင်အကောင့်ကို ပိတ်၍မရပါ။ ဟိုတယ်ဝန်ထမ်းသည် လုပ်ငန်းကုဒ်ကို ကြည့်ရန်သာဖြစ်သည်။'}}
 ];
 let helpLang='en';
-VIEWS['help.home']=el=>{
+/* The Help pages: one painter used by the pop-up (Help icon, "Help pages" line in the chat) and by the old full-page address */
+function helpPaint(el,pop){
   const lang=helpLang;const arts=HELP.map(a=>({id:a.id,...a[lang]}));
-  el.innerHTML=pageHead('Help',`<div class="segs" style="grid-template-columns:repeat(3,auto)">${[['en','English'],['th','ไทย'],['my','မြန်မာ']].map(([k,l])=>`<button type="button" data-hl="${k}" aria-pressed="${lang===k}">${l}</button>`).join('')}</div>`)+
+  const langs=`<div class="segs" style="grid-template-columns:repeat(3,auto)">${[['en','English'],['th','ไทย'],['my','မြန်မာ']].map(([k,l])=>`<button type="button" data-hl="${k}" aria-pressed="${lang===k}">${l}</button>`).join('')}</div>`;
+  el.innerHTML=(pop?`<div style="margin-bottom:10px">${langs}</div>`:pageHead('Help',langs))+
     `<div class="helpgrid"><div class="panel pad helplist">${arts.map(a=>`<button type="button" data-ha="${a.id}">${esc(a.t)}</button>`).join('')}</div>
      <div class="panel pad"><div id="helpBody"><h2>${esc(arts[0].t)}</h2><p>${esc(arts[0].b)}</p></div>
       <h3 class="mt">Ask</h3><div class="row gap"><input id="helpQ" style="flex:1" placeholder="${lang==='th'?'พิมพ์คำถาม':lang==='my'?'မေးခွန်းရိုက်ပါ':'Ask in your own words'}"><button class="btn gold" id="helpGo">Answer</button></div>
       <div id="helpA" class="mt sub">Answers come from these pages on this device.</div></div></div>`;
   const show=id=>{const a=arts.find(x=>x.id===id)||arts[0];$('#helpBody',el).innerHTML=`<h2>${esc(a.t)}</h2><p>${esc(a.b)}</p>`;$$('[data-ha]',el).forEach(b=>b.classList.toggle('on',b.dataset.ha===a.id))};
   $$('[data-ha]',el).forEach(b=>b.onclick=()=>show(b.dataset.ha));show(arts[0].id);
-  $$('[data-hl]',el).forEach(b=>b.onclick=()=>{helpLang=b.dataset.hl;render()});
+  $$('[data-hl]',el).forEach(b=>b.onclick=()=>{helpLang=b.dataset.hl;if(pop)helpPaint(el,true);else render()});
   $('#helpGo',el).onclick=async()=>{const q=$('#helpQ',el).value.trim();if(!q)return;const words=q.toLowerCase().split(/\s+/).filter(w=>w.length>2);const ranked=HELP.map(a=>{const blob=(a.en.t+' '+a.en.b+' '+a.th.t+' '+a.th.b+' '+a.my.t+' '+a.my.b).toLowerCase();return {a,s:words.reduce((n,w)=>n+(blob.includes(w)?1:0),0)}}).filter(x=>x.s).sort((a,b)=>b.s-a.s);
     const local=ranked.slice(0,3).map(x=>x.a[lang]||x.a.en);
     let html=local.length?local.map(a=>`<p><b>${esc(a.t)}</b><br>${esc(a.b)}</p>`).join(''):'<p>Nothing on these pages matches those words. Try payment, check-out, shift, breakfast, tax or approval.</p>';
     $('#helpA',el).innerHTML=html;
     if(H.set.geminiKey){try{const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(H.set.geminiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'You help hotel staff use Maha Hub PMS. Answer briefly in the same language as the question. Use only this manual:\n'+HELP.map(a=>a[lang].t+': '+a[lang].b).join('\n')+'\n\nQuestion: '+q}]}]})});
       if(res.ok){const data=await res.json();const t=((data.candidates||[])[0]||{}).content;const ans=((t&&t.parts)||[]).map(p=>p.text).join('\n');if(ans)$('#helpA',el).innerHTML=html+'<p><b>Gemini</b><br>'+esc(ans).replace(/\n/g,'<br>')+'</p>'}}catch(e){}}};
-};
+}
+VIEWS['help.home']=el=>helpPaint(el,false);
+function helpPopup(){
+  const old=document.getElementById('helpPop');if(old)return;
+  const m=modal('Help pages','<div id="hpBody"></div>',{w:900,cls:'helppop'});
+  m._wrap.id='helpPop';m._wrap.style.zIndex=72;   /* above the chat box, which stays open underneath */
+  helpPaint(m.querySelector('#hpBody'),true);
+  m._wrap.addEventListener('mousedown',e=>{if(e.target===m._wrap)closeModal(m)});
+}
+window.helpPopup=helpPopup;
 function lastStayEnd(g){const stays=allBookings().filter(b=>b.guestId===g.id&&['inhouse','confirmed','tentative','out'].includes(b.status));if(stays.some(b=>['inhouse','confirmed','tentative'].includes(b.status)&&b.dep>=H.set.bd))return null;const outs=stays.filter(b=>b.status==='out');if(!outs.length)return null;return outs.map(b=>b.statusDate).sort().pop()}
 function purgeGuest(g){g.purged=true;g.last='Purged';g.first='';g.middle='';g.other='';g.email='';g.phone='';g.address='';g.photo='';g.socialId='';g.birthday='';g.remark='';if(g.doc)g.doc={type:'',no:'',place:'',ptype:'',issued:'',expiry:'',visaType:'',visaNo:'',visaPlace:'',visaIssue:'',visaExpiry:'',stayExpiry:''};g.card=null}
 /* Maha Pay - Billing: Maha Hub's own Stripe account, the one that collects every hotel's subscription payment. Always the
