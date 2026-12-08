@@ -84,6 +84,7 @@ const handle = async (req: Request): Promise<Response> => {
     set("redirect_on_completion", "if_required");
     set("return_url", base + "#/sbill.invoices?maha_pay=1&doc=" + encodeURIComponent(doc.id) + "&session_id={CHECKOUT_SESSION_ID}");
     set("client_reference_id", doc.id);
+    set("payment_method_options[card][request_three_d_secure]", "any");   // ask the bank for 3D Secure on every card payment
     set("line_items[0][quantity]", "1");
     set("line_items[0][price_data][currency]", cur);
     set("line_items[0][price_data][unit_amount]", String(unitAmount(+doc.amount || 0, doc.currency)));
@@ -113,6 +114,7 @@ const handle = async (req: Request): Promise<Response> => {
     set("success_url", successUrl);
     set("cancel_url", cancelUrl);
     set("client_reference_id", doc.id);
+    set("payment_method_options[card][request_three_d_secure]", "any");   // ask the bank for 3D Secure on every card payment
     set("payment_method_types[0]", "card");
     const payer2 = clip(u.user.email, 200);
     if (payer2) { set("customer_email", payer2); set("payment_intent_data[receipt_email]", payer2); }
