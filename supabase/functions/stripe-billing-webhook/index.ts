@@ -7,6 +7,7 @@
 // Then store its signing secret (whsec_...) as the Supabase secret STRIPE_BILLING_WEBHOOK_SECRET.
 // Deploy with --no-verify-jwt (Stripe has no Supabase token; the signature is the proof).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { markPaidAndMail } from "../_shared/paid-mail.ts";
 
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const same = (a: string, b: string) => { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
     const docId = String(s.client_reference_id || (s.metadata && s.metadata.doc_id) || "");
     if (docId && (s.payment_status === "paid" || s.payment_status === "no_payment_required")) {
       const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
-      await admin.from("maha_billing_docs").update({ status: "paid", paid_for: "Maha Pay" }).eq("id", docId).in("kind", ["invoice", "subscription"]).neq("status", "paid");
+      await markPaidAndMail(admin, docId, String((s.customer_details && s.customer_details.email) || s.customer_email || ""), "Maha Pay");
     }
   }
   return new Response("ok");

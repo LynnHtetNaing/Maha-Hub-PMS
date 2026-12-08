@@ -15,6 +15,7 @@
 // Never log the secret key; it is read from maha_stripe_keys only inside this function, with the service role.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { markPaidAndMail } from "../_shared/paid-mail.ts";
 
 const ALLOWED_ORIGINS = [...new Set([
   "https://maha-hub.com", "https://www.maha-hub.com", "https://solutions.maha-hub.com", "https://pms.maha-hub.com", "https://console.maha-hub.com",
@@ -141,7 +142,8 @@ const handle = async (req: Request): Promise<Response> => {
   const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
   if (doc.status === "paid" && session.client_reference_id === doc.id) return json(req, { sent: 1, paid: true });
   if (paid && session.client_reference_id === doc.id && doc.status !== "paid") {
-    await admin.from("maha_billing_docs").update({ status: "paid", paid_for: "Maha Pay" }).eq("id", doc.id);
+    const payer = clip((session.customer_details && session.customer_details.email) || session.customer_email || u.user.email, 200);
+    await markPaidAndMail(admin, doc.id, payer, "Maha Pay");
   }
   return json(req, { sent: 1, paid: paid && session.client_reference_id === doc.id });
 };
