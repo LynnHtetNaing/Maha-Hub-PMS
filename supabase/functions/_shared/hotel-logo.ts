@@ -10,7 +10,8 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16)
 // deno-lint-ignore no-explicit-any
 export async function hotelLogoUrl(admin: any, SB: string, propertyId: string): Promise<string> {
   try {
-    const { data: row } = await admin.from("maha_property_cloud").select("logo:payload->set->>logo").eq("property_id", propertyId).maybeSingle();
+    /* the hotel's settings are kept record by record: collection "$set", one record per setting, value in data.v (the logo is the record "logo") */
+    const { data: row } = await admin.from("maha_records").select("logo:data->>v").eq("property_id", propertyId).eq("collection", "$set").eq("rec_key", "logo").eq("deleted", false).maybeSingle();
     const logo = String((row && row.logo) || "");
     const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(logo);
     if (!m || logo.length > 700_000) return "";
