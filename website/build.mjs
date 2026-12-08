@@ -700,7 +700,8 @@ add('404.html', '', { title: 'Page not found | Maha Hub', desc: 'This page could
 </script>`);
 
 /* ===================================================== write everything ===================================================== */
-for (const [file, html] of Object.entries(pages)) fs.writeFileSync(path.join(ROOT, file), html, 'utf8');
+/* reset-password.html is its own standalone page (no site menu), edited by hand: the build leaves it alone */
+for (const [file, html] of Object.entries(pages)) { if (file === 'reset-password.html') continue; fs.writeFileSync(path.join(ROOT, file), html, 'utf8'); }
 /* one 404 for every Maha address: the explorer page (errors/unplugged.html) is also the website's 404.html */
 fs.copyFileSync(path.join(ROOT, 'errors', 'unplugged.html'), path.join(ROOT, '404.html'));
 
