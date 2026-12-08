@@ -2,7 +2,7 @@
 <html lang="en"><head><script>try{if(/solutions-pms/i.test(location.pathname)||/^pms\./i.test(location.hostname))window.MahaTabIcon=new Proxy({},{get:function(){return function(){}}})}catch(e){}</script><script src="/brand/maha/maha-tabicon.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
-<meta name="maha-build" content="0e117eb097">
+<meta name="maha-build" content="70e1ff17ab">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3116,7 +3116,7 @@ html[data-skin="modern"] .rptop .tbhn{font-size:13px;font-weight:700}html[data-s
 </style>
 
 <style id="sc-inbox">
-.scinbox{display:grid;grid-template-columns:290px 1fr;height:calc(100vh - 190px);min-height:420px;padding:0;overflow:hidden}
+.scinbox{display:grid;grid-template-columns:290px 1fr;height:calc(100vh - 120px);min-height:420px;padding:0;overflow:hidden}
 .scl{border-right:1px solid var(--m-line,#d3e6dc);overflow:auto}.scl h3{margin:0;padding:12px 14px;font-size:13px;background:var(--a1,#0b7a55);color:#fff!important;position:sticky;top:0}
 .scit{padding:10px 14px;border-bottom:1px solid var(--m-line,#e6f0ea);cursor:pointer}.scit:hover,.scit.on{background:color-mix(in srgb,var(--a1,#176B50) 12%,transparent)}
 .scit b{display:flex;justify-content:space-between;gap:8px}.scit span{display:block;color:var(--m-mut,#52705f);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scit small{color:var(--m-mut,#52705f);font-size:11px}
@@ -9953,9 +9953,9 @@ const scDay=ts=>{const d=new Date(ts),n=new Date(),k=x=>x.getFullYear()+'-'+x.ge
 /* admin=false: the hotel's view (own people on the right, Maha Support on the left); admin=true: the Maha admin's view (admins on the right, hotel people on the left) */
 const SC_QUIET=10*60*1000;
 function scHtml(msgs,admin){let day='',h='',prevT=null;
-  const lastGap=msgs.length&&Date.now()-Date.parse(msgs[msgs.length-1].at)>SC_QUIET;
+  const lastGap=!admin&&msgs.length&&Date.now()-Date.parse(msgs[msgs.length-1].at)>SC_QUIET;
   const lastStart=(()=>{let i=msgs.length-1;while(i>0&&Date.parse(msgs[i].at)-Date.parse(msgs[i-1].at)<=SC_QUIET)i--;return i})();
-  msgs.forEach((m,mi)=>{const t=Date.parse(m.at);if(prevT!==null&&t-prevT>SC_QUIET)h+='<div class="lc-b note lc-close">Chat closed (quiet for 10 minutes)</div>';prevT=t;const old=mi<lastStart||(lastGap&&false);const dl=scDay(m.at);if(dl!==day){day=dl;h+='<span class="lc-day">'+esc(dl)+'</span>'}
+  msgs.forEach((m,mi)=>{const t=Date.parse(m.at);if(!admin&&prevT!==null&&t-prevT>SC_QUIET)h+='<div class="lc-b note lc-close">Chat closed (quiet for 10 minutes)</div>';prevT=t;const old=!admin&&mi<lastStart;const dl=scDay(m.at);if(dl!==day){day=dl;h+='<span class="lc-day">'+esc(dl)+'</span>'}
     const right=admin?m.side==='support':m.side==='hotel';
     const who=admin?(m.side==='support'?esc(m.name||'Admin')+' (Maha Support)':esc(m.name||'')+(m.dept?' <span class="lc-tag">'+esc(m.dept)+'</span>':'')):(m.side==='support'?'Maha Support':esc(m.name||'')+(m.dept?' ('+esc(m.dept)+')':''));
     h+='<div class="lc-row '+(right?'me':'them')+(admin&&right?' adm':'')+(old?' lc-old':'')+'"><span class="lc-who">'+who+'</span><div class="lc-b '+(right?'me':'them')+'">'+esc(m.body)+'</div><span class="lc-t">'+scT(m.at)+'</span></div>'});
@@ -10029,6 +10029,7 @@ VIEWS['prov.support']=async el=>{
     pull(true).then(()=>{const m=$('#scM',el);if(m)m.scrollTop=m.scrollHeight})};
   $('#scClose',el).onclick=scX;
   await loadInbox();
+  if(!cur&&inbox.length&&window.innerWidth>760)open(inbox[0]);
   clearInterval(window.__scAdminT);window.__scAdminT=setInterval(()=>{if(!alive()){clearInterval(window.__scAdminT);return}loadInbox();pull(false)},8000)};
 /* ---------- end support chat ---------- */
 /* ---------- reports open in their own tab (4.6) ---------- */
