@@ -18,6 +18,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cleanConfirmation, confirmationMail, confirmationSubject, esc } from "../_shared/confirmation-mail.ts";
+import { hotelLogoUrl, hotelHeaderCell } from "../_shared/hotel-logo.ts";
 
 const ALLOWED_ORIGINS = [...new Set([
   "https://maha-hub.com", "https://www.maha-hub.com", "https://solutions.maha-hub.com", "https://pms.maha-hub.com", "https://console.maha-hub.com",
@@ -59,7 +60,7 @@ const mailHeadingOf = (docTitle: string): string => docTitle.replace(/\s*·\s*fo
 
 /* the short branded mail for a document link: Maha Hub header and logo, a greeting and thank-you on the hotel's behalf, the reservation's own
    details (not an internal folio number) when given, and a rounded (not pill-shaped) View button */
-function docMailHtml(hotelName: string, docTitle: string, link: string, guestName: string, stay: Stay | null): string {
+function docMailHtml(hotelName: string, docTitle: string, link: string, guestName: string, stay: Stay | null, logoUrl = ""): string {
   const FOREST = "#0A3020", GOLD = "#D49A38", INK = "#1f2d36", MUTED = "#5b6a73";
   const LOGO = "https://maha-hub.com/brand/maha/gate-gold.png";
   const heading = mailHeadingOf(docTitle);
@@ -75,7 +76,7 @@ function docMailHtml(hotelName: string, docTitle: string, link: string, guestNam
   return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#eef2f0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:${INK}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f0"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:${FOREST};padding:16px 28px"><img src="${LOGO}" width="26" height="26" alt="" style="vertical-align:middle;margin-right:10px;border-radius:6px"><span style="vertical-align:middle;color:#fff;font-weight:bold;font-size:18px;letter-spacing:2px">MAHA HUB</span></td></tr>
+${hotelHeaderCell(hotelName, logoUrl, FOREST)}
 <tr><td style="padding:26px 28px">
 <p style="margin:0 0 4px">${greet}</p>
 <p style="margin:0 0 18px;color:${INK}">Thank you for staying with <b>${esc(hotelName)}</b>. Please find your ${esc(heading).toLowerCase()} below.</p>
@@ -151,7 +152,8 @@ const handle = async (req: Request): Promise<Response> => {
       stay.room ? `Room: ${stay.room}` : "",
       (stay.arr || stay.dep) ? `Stay: ${[stay.arr, stay.dep].filter(Boolean).join(" - ")}` : "",
     ].filter(Boolean).join("\n") + "\n\n" : "";
-    const ok = await send(subject, docMailHtml(hotelName, docTitle, link, guest, stay),
+    const logoUrl = await hotelLogoUrl(admin, SB, prop.id);
+    const ok = await send(subject, docMailHtml(hotelName, docTitle, link, guest, stay, logoUrl),
       `${greetLine}\n\nThank you for staying with ${hotelName}. Please find your ${heading.toLowerCase()} using the link below. You can view, print or save it.\n\n${stayLines}${heading}: ${link}\n\nWe hope to welcome you back again soon.\n${hotelName}\n\nThis is an automatic message from Maha Hub on behalf of ${hotelName}. Please do not reply to it.`, docTitle);
     if (!ok) return json(req, { error: "send_failed" }, 502);
     return json(req, { sent: 1, link });
@@ -162,7 +164,7 @@ const handle = async (req: Request): Promise<Response> => {
   const c = cleanConfirmation(b.data);
   if (!c.hotel.name || !c.booking.arrLabel) return json(req, { error: "bad_request" }, 400);
   const subject = clip(b.subject, 200).trim() || confirmationSubject(c);
-  const { html, text } = confirmationMail(c);
+  const { html, text } = confirmationMail(c, await hotelLogoUrl(admin, SB, prop.id));
   const ok = await send(subject, html, text, "confirmation");
   if (!ok) return json(req, { error: "send_failed" }, 502);
   return json(req, { sent: 1 });

@@ -1,7 +1,7 @@
 // The guest's booking confirmation mail (sent by pms-send-mail, a no-reply mail from the Maha Hub brand).
 // One pure function: the facts of the booking in, the finished mail (HTML for the screen, plain text for the rest) out.
 // Everything is clipped and escaped here, so the browser can never put markup or a script into the mail.
-// No dependencies, so the same code runs in the Edge function, in the tests and in the sample page.
+// No outside dependencies, so the same code runs in the Edge function, in the tests and in the sample page.
 
 export type ConfirmationBox = { title: string; text: string };
 export type Confirmation = {
@@ -52,7 +52,16 @@ function payRows(m: Confirmation["money"]): [string, string][] {
   }
 }
 
-export function confirmationMail(c: Confirmation): { html: string; text: string } {
+/* the dark header bar of a guest mail: the hotel's logo on a small white tile (so any logo reads on the dark bar) and the hotel's name.
+   Same bar colour, height and type as before; only the Maha Hub gate and name give way to the hotel's. */
+/* same as _shared/hotel-logo.ts (kept here so this file has no imports) */
+function hotelHeaderCell(hotelName: string, logoUrl: string, bar: string): string {
+  const tile = logoUrl
+    ? `<td style="padding-right:12px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="background:#ffffff;border-radius:10px;padding:4px"><img src="${esc(logoUrl)}" alt="" height="40" style="display:block;border:0;max-width:120px;height:40px;width:auto"></td></tr></table></td>` : "";
+  return `<tr><td style="background:${bar};padding:16px 28px"><table role="presentation" cellspacing="0" cellpadding="0"><tr>${tile}<td style="color:#ffffff;font-weight:bold;font-size:18px;letter-spacing:1px">${esc(hotelName || "Your hotel")}</td></tr></table></td></tr>`;
+}
+
+export function confirmationMail(c: Confirmation, logoUrl = ""): { html: string; text: string } {
   const H = c.hotel, B = c.booking, M = c.money, cur = M.cur ? M.cur + " " : "";
   const name = c.guest.name;
   const maps = H.address ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(H.name + ", " + H.address) : "";
@@ -68,7 +77,7 @@ export function confirmationMail(c: Confirmation): { html: string; text: string 
 <body style="margin:0;padding:0;background:#eef2f0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:${INK}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f0"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:${FOREST};padding:18px 28px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:12px"><img src="${LOGO}" alt="" width="40" height="40" style="display:block;border:0"></td><td style="color:#ffffff;font-weight:bold;font-size:18px;letter-spacing:2px">MAHA HUB</td></tr></table></td></tr>
+${hotelHeaderCell(H.name, logoUrl, FOREST)}
 <tr><td style="padding:26px 28px 6px"><div style="font-size:24px;line-height:1.25;font-weight:bold;color:${FOREST}">Thanks${name ? ", " + esc(name) : ""}! Your booking is confirmed.</div>
 <div style="margin-top:8px;color:${MUTED}">${esc(H.name || "Your hotel")} is expecting you${B.arrLabel ? " on " + esc(B.arrLabel) : ""}.</div></td></tr>
 <tr><td style="padding:16px 28px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${BOX};border-radius:14px"><tr><td style="padding:18px 20px">

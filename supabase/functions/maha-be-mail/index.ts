@@ -13,6 +13,7 @@
 // Never log the guest's address, name or the mail body.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hotelLogoUrl, hotelHeaderCell } from "../_shared/hotel-logo.ts";
 
 const ALLOWED_ORIGINS = [...new Set([
   "https://maha-hub.com", "https://www.maha-hub.com", "https://solutions.maha-hub.com", "https://pms.maha-hub.com", "https://console.maha-hub.com",
@@ -33,7 +34,7 @@ const esc = (s: unknown) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =
 const clip = (s: unknown, n: number) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n);
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
-function mailHtml(hotelName: string, r: any, receiptUrl: string): string {
+function mailHtml(hotelName: string, r: any, receiptUrl: string, logoUrl = ""): string {
   const FOREST = "#0A3020", GOLD = "#D49A38", INK = "#1f2d36", MUTED = "#5b6a73";
   const paid = r.payment_status === "paid";
   const row = (label: string, value: string) =>
@@ -48,7 +49,7 @@ function mailHtml(hotelName: string, r: any, receiptUrl: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#eef2f0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:${INK}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f0"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:${FOREST};padding:16px 28px"><span style="color:#fff;font-weight:bold;font-size:18px;letter-spacing:2px">MAHA HUB</span></td></tr>
+${hotelHeaderCell(hotelName, logoUrl, FOREST)}
 <tr><td style="padding:26px 28px">
 <p style="margin:0 0 4px">Dear ${esc(r.guest_name)},</p>
 <p style="margin:0 0 18px">Thank you for booking with <b>${esc(hotelName)}</b>. Your reservation is confirmed${paid ? ", and your deposit payment was received" : ""}.</p>
@@ -86,7 +87,7 @@ const handle = async (req: Request): Promise<Response> => {
   const receiptUrl = bookBase + "?receipt=" + requestId;
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": BREVO, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: FROM, to: [{ email: r.guest_email }], subject, htmlContent: mailHtml(hotelName, r, receiptUrl), tags: ["booking-engine-confirmation"] }),
+    body: JSON.stringify({ sender: FROM, to: [{ email: r.guest_email }], subject, htmlContent: mailHtml(hotelName, r, receiptUrl, await hotelLogoUrl(admin, SB, prop.id)), tags: ["booking-engine-confirmation"] }),
   });
   const out = await res.json().catch(() => ({}));
   await admin.from("maha_pms_mail_log").insert({
