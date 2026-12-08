@@ -15,6 +15,7 @@
 // Never log a guest's email, name, or a secret key.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hotelLogoUrl, hotelHeaderCell } from "../_shared/hotel-logo.ts";
 
 const esc = (s: unknown) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
@@ -22,6 +23,7 @@ const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:0
 
 async function sendMail(admin: any, BREVO: string, propertyId: string, hotelName: string, to: string, subject: string, bodyHtml: string, doc: string) {
   if (!to) return false;
+  bodyHtml = bodyHtml.replace("{{HOTEL_HEAD}}", hotelHeaderCell(hotelName, await hotelLogoUrl(admin, Deno.env.get("SUPABASE_URL") || "", propertyId), "#0A3020"));
   const FROM = { name: Deno.env.get("PMS_MAIL_FROM_NAME") || "Maha Hub", email: Deno.env.get("PMS_MAIL_FROM") || "noreply@maha-hub.com" };
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": BREVO, "content-type": "application/json", accept: "application/json" },
@@ -34,7 +36,7 @@ const simpleMail = (hotelName: string, greet: string, body: string) =>
   `<!doctype html><html><body style="margin:0;padding:0;background:#eef2f0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2d36">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f0"><tr><td align="center" style="padding:20px 10px">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden">
-  <tr><td style="background:#0A3020;padding:16px 28px"><span style="color:#fff;font-weight:bold;font-size:18px;letter-spacing:2px">MAHA HUB</span></td></tr>
+  {{HOTEL_HEAD}}
   <tr><td style="padding:26px 28px"><p style="margin:0 0 12px">${esc(greet)}</p><p style="margin:0">${body}</p>
   <p style="margin:22px 0 0">${esc(hotelName)}</p></td></tr>
   <tr><td style="background:#faf5ec;padding:14px 28px;color:#7a7468;font-size:12px">This is an automatic message from Maha Hub on behalf of ${esc(hotelName)}. Please do not reply to it.</td></tr>
