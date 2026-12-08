@@ -3,7 +3,7 @@
 // The system is read from the address the person came from (redirect_to / site_url): pms. = hotel side, console. = provider side, crm. / sales. = company CRM.
 
 // One look for every system (the same card, colours and logo as the Maha PMS email); only the name that mentions the system changes.
-const LOOK = { tag: "Maha Hub Group of Companies Limited", logo: "https://maha-hub.com/brand/maha/pms-icon-96.png" };
+const LOOK = { tag: "Maha Hub Group of Companies Limited", logo: "https://maha-hub.com/brand/maha/gate-bright.png" };
 export const SYSTEMS = {
   pms: { ...LOOK, name: "Maha PMS", page: "Maha PMS sign-in page" },
   console: { ...LOOK, name: "Maha Provider", page: "Maha Provider sign-in page" },
@@ -28,13 +28,14 @@ const shell = (S, preheader, badge, body) => `<!doctype html><html lang="en"><he
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#eef3f0;font-size:1px;line-height:1px">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef3f0"><tr><td align="center" style="padding:32px 14px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#eceff0;border-radius:24px;overflow:hidden">
-<tr><td style="padding:28px 32px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td width="52" valign="middle"><img src="${S.logo}" width="52" height="52" alt="${esc(S.name)}" style="display:block;border:0;border-radius:14px"></td>
-<td valign="middle" style="padding-left:12px;${F}"><div style="font-size:17px;line-height:21px;font-weight:800;color:#0f5a44;letter-spacing:1px">${esc(S.name)}</div><div style="font-size:10px;line-height:14px;font-weight:600;color:#5d7a6c;letter-spacing:2px;margin-top:3px">GROUP OF COMPANIES</div></td></tr></table></td></tr>
-<tr><td style="padding:16px 32px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border:1px solid #cfe6da;background:#f3faf6;border-radius:999px;padding:5px 12px 5px 10px;${F}">
-<span style="font-size:11px;line-height:14px;font-weight:700;letter-spacing:.5px;color:#0f5a44;text-transform:uppercase">&#9679; ${esc(badge)}</span></td></tr></table></td></tr>
+<tr><td style="background:#0A3020;padding:18px 32px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="54" valign="middle"><img src="${S.logo}" width="54" height="52" alt="Maha Hub" style="display:block;border:0"></td>
+<td valign="middle" style="padding-left:12px;${F}"><div style="font-size:17px;line-height:21px;font-weight:800;color:#ffffff;letter-spacing:1px">MAHA HUB</div><div style="font-size:10px;line-height:14px;font-weight:600;color:#a9cbbb;letter-spacing:2px;margin-top:3px">GROUP OF COMPANIES</div></td></tr></table></td></tr>
+<tr><td style="height:3px;line-height:3px;font-size:0;background:#5d7a6c">&nbsp;</td></tr>
+<tr><td style="padding:22px 32px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border:1px solid #cfe6da;background:#f3faf6;border-radius:999px;padding:5px 12px 5px 10px;${F}">
+<span style="font-size:11px;line-height:14px;font-weight:700;letter-spacing:.5px;color:#0f5a44;text-transform:uppercase">&#9679; ${esc(S.name)} &middot; ${esc(badge)}</span></td></tr></table></td></tr>
 ${body}
-<tr><td style="padding:20px 32px 26px;${F};font-size:11.5px;line-height:18px;color:#9aa39d;text-align:center;border-top:1px solid #dfe5e2;margin-top:8px"><div style="padding-top:18px;font-weight:700;color:#41514a">&copy; 2026 Maha Hub Group of Companies Limited.<br>All rights reserved.</div><div style="margin-top:6px">Bangkok, Thailand (Head Office). This is an automatic security message, please do not reply.</div></td></tr>
+<tr><td style="padding:20px 32px 26px;${F};font-size:11.5px;line-height:18px;color:#9aa39d;text-align:center;border-top:1px solid #dfe5e2;margin-top:8px"><div style="padding-top:18px;font-weight:700;color:#41514a">&copy; 2026 Maha Hub Group of Companies Limited.<br>All rights reserved.</div><div style="margin-top:6px">Bangkok, Thailand (Head Office).<br>This is an automatic security message, please do not reply.</div><div style="margin-top:10px;color:#41514a">Need help? <a href="mailto:support@maha-hub.com" style="color:#0f5a44;font-weight:700;text-decoration:none">support@maha-hub.com</a></div></td></tr>
 </table></td></tr></table></body></html>`;
 
 const warn = `<tr><td style="padding:22px 32px 6px;${F}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#f3f6f4;border-left:4px solid #0A3020;border-radius:8px;padding:14px 16px;font-size:12.5px;line-height:20px;color:#6b776f"><b style="color:#132b22">Did not ask for this?</b><br>Do not share this email or its code or link with anyone. If it was not you, you can ignore it, or tell your manager or Maha Hub support.</td></tr></table></td></tr>`;
