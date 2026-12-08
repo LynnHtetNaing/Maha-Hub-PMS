@@ -8720,12 +8720,14 @@ function subCardInfo(n,h){const hot=n.k==='hotel';
     left:n.ended?'':(n.days===0?'Ends today':n.days+' day'+(n.days===1?'':'s')+' left'),
     btn:hot?'Renew Now':'Contact provider',code:h&&h.code||'',user:hot?'':n.user}}
 /* Subscription notice for a hotel: one big glass box. Left: the warning. Right: the two ways to pay (both open the secure Maha Hub billing page). Always Light. */
+/* the length shown in the payment box comes from the hotel's own billing period (the same one a payment renews by), never a fixed 12 months */
+function subPeriodText(h){const m=(RECURRING_PERIODS[h&&h.set&&h.set.recurringPeriod]||RECURRING_PERIODS.m12)[1];return m===1?'1 month':m+' months'}
 function pmsSubHtml(c,h,noClose){
   const ended=/expired/i.test(c.title),nm=(h&&h.set&&h.set.name)||c.code;
   const msg=ended?'Please make the payment to continue using Maha PMS.':'Avoid any disruption to your guests and operations, please make the payment before the due date.';
   return `<div class="sub-box" role="dialog" aria-modal="true" aria-label="${esc(c.title)}">${noClose?'':`<button type="button" class="sub-x" id="spExpX" aria-label="Close">${xIcon()}</button>`}
     <div class="sub-l">${LOGO_TILE()}<div class="sub-warn"><div class="sub-badge ${esc(c.cls)}">${ic('warn',16)} ${esc(c.title)}</div><h2>${esc(c.headline)}</h2>${c.left?`<div class="sub-days">${esc(c.left)}</div>`:''}${c.stops?`<p class="sub-stop">${esc(c.stops)}</p>`:''}<p class="sub-msg">${esc(msg)}</p><span class="sub-pc">${esc(nm)}</span></div></div>
-    <div class="sub-r"><div class="sub-sum"><b>Maha PMS &middot; 12 months</b><span>Property code ${esc(c.code)}</span></div>
+    <div class="sub-r"><div class="sub-sum"><b id="spSum">Maha PMS &middot; ${esc(subPeriodText(h))}</b><span>Property code ${esc(c.code)}</span></div>
       <div class="sub-amt" id="spAmt" hidden></div>
       <div class="sub-load" id="spLoad"><span class="sub-spin"></span>Preparing the secure payment...</div>
       <div class="sub-embed" id="spEmbed"></div>
@@ -8764,6 +8766,7 @@ async function subEmbedStart(root,code){
     if(err)return fail('The payment could not be prepared. You can pay on the billing page.');
     const doc=rows.find(d=>d.kind==='invoice'&&d.status==='open');
     if(!doc)return fail('No open invoice was found for this hotel yet. Please contact Maha Hub support, or use the billing page.');
+    const sm=q('#spSum');if(sm){sm.textContent='Maha PMS · '+((doc.period_from&&doc.period_to)?fd(doc.period_from)+' - '+fd(doc.period_to):subPeriodText(h))}
     const am=q('#spAmt');if(am){am.hidden=false;am.innerHTML='<b>'+billMoney(doc.amount,doc.currency)+'</b><span>Invoice '+esc(doc.no)+'</span>'}
     const t=await MahaAuth.fresh();if(!t)return fail('Sign in again, then try once more.');
     const res=await fetch(MahaAuth.base()+'/functions/v1/stripe-billing-pay',{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify({action:'embed',doc_id:doc.id})});
