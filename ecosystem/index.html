@@ -8681,7 +8681,7 @@ const PROV_WS_MENU=[
  {t:'Booking Engine',items:[['Booking Engine Profile','prov.be.profile'],['Room Types & Inventory','prov.be.inventory'],['Rate Plans','prov.be.rates'],['Amenities','prov.be.amenities'],['Policies & Notices','prov.be.policies'],['Photos','prov.be.photos'],['Booking Engine Bookings','prov.be.bookings'],['Channel Rates','prov.be.channels'],['Promotions & Discount Codes','prov.be.promotions'],['Central Allotment','prov.be.allotment'],['Guest Country Set Up','prov.be.guestCountry'],['Reports','prov.be.reports'],['Email Alerts','prov.be.emailAlerts'],['Booking Theme','prov.be.theme'],['Booking Button Code','prov.be.bookButton']]},
  {t:'Connections',items:[['Distribution (Google Hotels)','prov.distribution'],['Stripe payments (this hotel)','prov.stripe']]},
  {t:'Billing',items:[['Hotel Billing','prov.billing']]},
- {t:'Records',items:[['Approvals inbox','prov.approvals'],['Amendment Records','prov.amend'],['Amendment Log','prov.log'],['User Logs','prov.userlogs']]},
+ {t:'Records',items:[['Amendment Records','prov.amend'],['Amendment Log','prov.log'],['User Logs','prov.userlogs']]},
  {t:'Hotels',items:[['Open PMS','prov.enter'],['All hotels','prov.home']]}];
 function provWsOn(){const se=typeof DB!=='undefined'&&DB&&DB.session;return !!(se&&se.provider&&!se.inHotel&&typeof H!=='undefined'&&H&&PROV_WS_VIEWS.includes(VIEW))}
 function provHotels(){return provWsOn()&&H?[H]:Object.values(DB.hotels)}
@@ -9608,7 +9608,6 @@ function openNotifyCenter(){
     <p class="sub">Created date is when the message was written. Effective date is the guest stay, arrival through departure.</p>
     <div id="nfList"></div></div>`,{w:980,cls:'ncenter'});
   if(m._wrap)m._wrap.classList.add('mcenter');
-  {const ap=canApprove()?approvalsForMe().length:0;if(ap){const bar=document.createElement('div');bar.className='panel pad apnote';bar.innerHTML=`<b>${ap} approval${ap===1?'':'s'} waiting for you</b> <button class="btn sm gold" id="nfAp" type="button">Open Approvals</button>`;m.querySelector('.nfilt').before(bar);$('#nfAp',m).onclick=()=>{closeModal(m);go('set.approve')}}}
   const paint=()=>{
     const kind=$('#nfKind',m).value,from=$('#nfFrom',m).value,to=$('#nfTo',m).value;
     const rows=notifRows().filter(row=>notifInRange(row,kind,from,to));
@@ -17573,7 +17572,8 @@ function queueApproval(req){H.approvals=H.approvals||[];
   H.approvals.unshift(Object.assign({id:'ap'+uid(),status:'pending',at:Date.now(),bd:H.set.bd,by:user().name,byId:user().id},req));log('Approval requested: '+(req.title||req.action));saveDB();paintNotifBadge();toast('Sent for approval. A person with the Approve permission opens Approvals.');return true}
 /* A person without the permission may still fill in the function. It becomes a request: nothing is posted until a HOD, manager or owner approves it. */
 /* Provider switch per hotel: may people without the permission fill in the function and send it as a request? Off: they are blocked with the not-eligible message. */
-function reqFlowOn(){return !!(H&&H.set&&H.set.approvals&&H.set.approvals.requests)}
+/* Approvals are hidden for now: people without the permission are simply blocked ("You are not eligible to do this function") */
+function reqFlowOn(){return false}
 function askNotice(name){if(queueApproval.dup){const d=queueApproval.dup;queueApproval.dup=null;dlgAlert('The same request is already waiting for approval.\n\n'+(d.title||d.action)+'\nAsked by '+(d.by||'')+', '+fdt(d.at)+'.\n\nThere is no need to send it again. You will get a message in the bell when it is decided.','Already requested');return}dlgAlert('You are not allowed to post this ('+name+') yourself.\n\nYour request has been sent to your HOD or manager. Nothing is posted on the room or folio until it is approved.\n\nYou will get a message in the bell (Messages) when it is approved or rejected.','Request sent')}
 function approvalReply(a,status,reason){if(!a||!a.byId)return;const who=user().name;
   inboxPush(a.byId,status==='approved'?('Your request was approved by '+who+' and is posted: '+(a.title||'')):('Your request was rejected by '+who+': '+(a.title||'')+(reason?'. Reason: '+reason:'')),'approval')}
@@ -18318,7 +18318,7 @@ VIEWS['prov.security']=el=>{
     const closed=(H.shifts||[]).filter(s=>s.status==='closed').slice(-12).reverse();
     box.innerHTML=`${MahaAuth.on()?'<div class="panel" id="siBox"></div>':''}<div class="cols2${MahaAuth.on()?' mt':''}"><div class="panel pad"><h3>Auto-lock</h3><p class="sub">After this many quiet minutes the screen asks for the password. The shift stays open. 0 turns it off.</p>
       ${fld('Minutes',`<input id="secIdle" class="n" value="${H.set.idleMin==null?15:H.set.idleMin}">`)}<button class="btn" id="secIdleS">Save</button>
-      <h3 class="mt">Approvals for this hotel</h3><label class="chk"><input type="checkbox" data-ap="requests" ${reqFlowOn()?'checked':''}> <b>Staff without the permission may send a request</b> (Refund, Rebate, Adjust (+), Correct payment, Transfer) to a HOD, manager or owner</label><p class="sub">${(H.users||[]).some(u=>u.active!==false&&!u.cancelled&&(u.perms||[]).includes('approve'))?'Off: those people are blocked with the message "You are not eligible to do this function".':'<b style="color:#b3261e">Nobody in this hotel has the Approve permission yet.</b> Give it to a HOD, manager or owner before you switch this on.'}</p><p class="sub">People who do have the permission can also be made to ask for approval for these:</p><div class="featgrid">${[['vatRebate','VAT rebate'],['nonVatRebate','Non-VAT rebate'],['refund','Refund'],['voidPay','Void payment']].map(([k,l])=>`<label class="chk"><input type="checkbox" data-ap="${k}" ${needsApproval(k)?'checked':''}> ${l}</label>`).join('')}</div><div class="form2 mt">${fld('HOD can approve up to',`<input id="apHod" class="n" value="${(H.set.approvalLimits||{}).hod}">`)}${fld('Manager can approve up to',`<input id="apMgr" class="n" value="${(H.set.approvalLimits||{}).mgr}">`)}</div><p class="sub">Amounts in the hotel currency. 0 means no limit. The owner and the provider have no limit. A request cannot be approved by the person who made it. Larger amounts show in the provider’s Approvals inbox.</p><button class="btn mt" id="secAp">Save approvals</button></div>
+      </div>
       <div class="panel pad"><h3>Owner account</h3>${own.map(u=>`<p><b>${esc(u.username)}</b> · ${esc(u.position||u.role)} · protected</p>`).join('')||'<p class="sub">No owner is marked yet. The first manager is protected when the hotel file is opened.</p>'}
       <p class="sub">A manager cannot deactivate this account. It stays on the hotel.</p>
       <h3 class="mt">Closed shifts</h3><table class="grid"><tr><th>User</th><th>Shift</th><th>Date</th><th></th></tr>${closed.map(s=>`<tr><td>${esc(s.userName)}</td><td>${esc(s.name)}</td><td>${fd(s.bd)}</td><td>${s.reopenOk?'<span class="pill g">May open again</span>':`<button class="btn sm" data-re="${s.id}">Allow again</button>`}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No closed shift on this file yet.</td></tr>'}</table></div></div>
@@ -18327,7 +18327,6 @@ VIEWS['prov.security']=el=>{
       <div class="panel mt"><div class="ph">Waiting approvals</div>${approvalTable((H.approvals||[]).filter(a=>a.status==='pending'),true)}</div>`;
     if($('#siBox',box))signinPanel($('#siBox',box),H.code);
     $('#secIdleS',box).onclick=()=>{H.set.idleMin=Math.max(0,+$('#secIdle',box).value||0);provLog('Auto-lock '+H.set.idleMin+' min for '+H.code);saveDB();toast('Auto-lock saved')};
-    $('#secAp',box).onclick=()=>{H.set.approvals=H.set.approvals||{};$$('[data-ap]',box).forEach(c=>{H.set.approvals[c.dataset.ap]=c.checked});H.set.approvalLimits={hod:Math.max(0,+$('#apHod',box).value||0),mgr:Math.max(0,+$('#apMgr',box).value||0)};provLog('Approval switches and limits saved for '+H.code);saveDB();toast('Approvals saved')};
     $$('[data-re]',box).forEach(b=>b.onclick=()=>{const s=H.shifts.find(x=>x.id===b.dataset.re);if(!s)return;s.reopenOk=true;provLog('Allowed reopen of '+s.userName+' '+sh1(s.name)+' '+s.bd+' at '+H.code);saveDB();paint();toast('That shift may be opened again')});
     const purge=async g=>{if(!await dlgConfirm(`Purge personal data for ${gName(g)}? Folio amounts stay. This is not undone.`))return false;purgeGuest(g);provLog('Purged guest data '+g.profileId+' at '+H.code);return true};
     $$('[data-pg]',box).forEach(b=>b.onclick=async()=>{const g=H.guests.find(x=>x.id===b.dataset.pg);if(g&&await purge(g)){saveDB();paint()}});
