@@ -27,7 +27,7 @@ Every screen has its own address, written after `#/`. For example the folio scre
 | Reservation | Group Reservation | `#/res.group` | res.create |
 | Reservation | Advance Rate Setup | `#/res.rate` | rate |
 | Reservation | Room Grid | `#/fo.grid` | — |
-| Front Office | Manager Dashboard | `#/fo.dash` | reports |
+| Front Office | Dashboard | `#/fo.status` | — |
 | Front Office | Arrivals | `#/fo.arrivals` | — |
 | Front Office | Departures | `#/fo.departures` | — |
 | Front Office | In House | `#/fo.inhouse` | — |
@@ -42,7 +42,6 @@ Every screen has its own address, written after `#/`. For example the folio scre
 | Room Management | Housekeeping Status | `#/rm.hkstatus` | — |
 | Room Management | HK Folio | `#/rm.hkfolio` | — |
 | Room Management | Out of Order | `#/rm.ooo` | — |
-| Inquiry | Hotel Status | `#/fo.status` | — |
 | Inquiry | Guest | `#/inq.guest` | — |
 | Inquiry | Booking History | `#/inq.history` | — |
 | Inquiry | Forecast | `#/inq.forecast` | — |
