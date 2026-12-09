@@ -42,6 +42,8 @@ T('only the Mahaadmin account can edit the bank details on the page',src.include
 T('the bank details are a shared platform setting (nonvat)',src.includes("nonvat:{get:()=>DB.nonvat"));
 T('marking a slip paid moves the subscription date',src.includes('subApplyPaid(h,docs.filter('));
 
+T('the automatic Recurring-charge invoice carries the hotel tax mode and the next period dates',src.includes('tax_mode:hotelTaxMode(h),period_from:pf,period_to:pt'));
+
 /* the server */
 const fnSrc=rd('supabase/functions/stripe-billing-pay/index.ts');
 T('the payment function takes several invoices and quotes VAT',fnSrc.includes('doc_ids')&&fnSrc.includes('action === "quote"')&&fnSrc.includes('const vatRate'));

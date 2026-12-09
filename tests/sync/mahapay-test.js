@@ -55,7 +55,7 @@ T('when on, it auto-creates the next open invoice starting HOTEL_WARN_DAYS befor
   pms.includes("kind=eq.subscription&order=period_to.desc,doc_date.desc&limit=1") &&
   pms.includes("kind=eq.invoice&order=doc_date.desc,created_at.desc&limit=1") &&
   pms.includes("if(!basis||!(+basis.amount>0)){provLog('Recurring charge: no subscription or invoice amount on record for '+h.code+' - nothing auto-created yet. Add one first.');return}") &&
-  pms.includes("kind:'invoice',no,doc_date:iso(new Date()),due_date:h.set.subUntil") &&
+  pms.includes("kind:'invoice',tax_mode:hotelTaxMode(h),period_from:pf,period_to:pt,no,doc_date:iso(new Date()),due_date:h.set.subUntil") &&
   pms.includes("h.set.recurringInvoicedFor=h.set.subUntil;"));
 T('the auto-created invoice is what the hotel pays itself with Pay with Maha Pay, checked whenever admin opens that hotel\'s Billing page or the whole Hotels list - never a hidden automatic charge',
   pms.includes("provBillRecords($('#pbRec',el),h);recurringAutoInvoice(h)};") &&
