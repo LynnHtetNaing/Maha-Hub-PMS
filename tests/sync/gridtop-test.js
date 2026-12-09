@@ -25,14 +25,14 @@ T('legend is no longer under the grid',!grid.includes('<div class="legend rglege
 T('room column: number, (i) sign only for blocks in view, full room type name',grid.includes('data-rginfo')&&grid.includes('rgBlocks(rm,gridFrom,addD(gridFrom,N-1)).length')&&grid.includes('${esc(rgTypeName(rm.type))}'));
 T('(i) opens a box with kind, dates, reason and Close',src.includes("rgInfoBox(rm,list)")&&src.includes('data-rgx')&&src.includes('<span>Reason</span>'));
 T('one-night bar shows the first name',grid.includes('(r-l)*N<=1.01&&G(b.guestId).first?G(b.guestId).first:G(b.guestId).last'));
-T('a day is at least 86px wide (the grid scrolls sideways instead of squeezing names)',grid.includes('min-width:${MOB_Q.matches?0:170+N*86}px'));
+T('Room Grid has no sideways scrollbar: the days fit the width, the arrows move the period', grid.includes('min-width:0') && grid.includes('N=BASE,') && !grid.includes("addEventListener('wheel'"));
 T('room grid keeps working: type and floor change the grid at once',grid.includes("$('#gType',el).onchange=()=>{GF.type=")&&grid.includes("$('#gFloor',el).onchange=()=>{GF.floor="));
 const i=src.indexOf('function rgBlocks('),j=src.indexOf('function rgInfoBox(',i);
 const rgBlocks=new Function('return '+src.slice(i,j).replace(/^function rgBlocks/,'function'))();
 const rm={ooo:{kind:'OI',from:'2026-11-05',to:'2026-11-08',reason:'Repair'},softHold:{from:'2026-12-01',to:'2026-12-03',reason:'Group'}};
 T('blocks in view: OI shown, a later soft block not',(()=>{const x=rgBlocks(rm,'2026-11-01','2026-11-14');return x.length===1&&x[0].kind==='OI'&&x[0].why==='Repair'})());
 T('blocks in view: none when the dates are outside',rgBlocks(rm,'2026-11-20','2026-11-30').length===0);
-T('Room Grid: the whole page scrolls and only the date row stays under the top bar (the row moves with the page scroll)',grid.includes('hd.style.transform=')&&grid.includes('window._rgSt=st'));
+T('Room Grid: the whole page scrolls and only the date row sticks under the top bar', src.includes('.gridscroll .ghead{position:sticky;top:58px') && src.includes('overflow:clip!important'));
 T('date box has no calendar icon; there is no Period search or Today button any more',grid.includes('class="rgdbox rgdshow" id="gDate"')&&!grid.includes('id="gPer"')&&!grid.includes('id="gToday"'));
 T('filters stay on one line (shorter when the menu is open, longer when closed)',src.includes('.rgl1{display:flex;flex-wrap:nowrap'));
 T('phone: 7 days, smaller text, filters wrap, legend in 3 columns', src.includes('@media (max-width:700px){\n .rgband{padding:8px') && src.includes('.gridwrap.rg{min-width:0!important}') && src.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
