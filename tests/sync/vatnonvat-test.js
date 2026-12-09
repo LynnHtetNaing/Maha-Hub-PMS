@@ -54,4 +54,17 @@ const mg=rd('supabase/migrations/20261212100000_billing_vat_nonvat.sql');
 T('migration: Non-VAT own number series N-TIV, mode never changes',mg.includes("'N-TIV-'")&&mg.includes('new.tax_mode is distinct from old.tax_mode'));
 T('migration: slips table, private bucket and hotel-only paths',mg.includes('maha_billing_slips')&&mg.includes("'billing-slips'")&&mg.includes('maha_billing_file_readable'));
 T('migration: only the Mahaadmin account saves the bank details',mg.includes("p_key = 'nonvat' and lower(coalesce(who, '')) <> 'mahaadmin'"));
+
+/* payment claims: "I have paid", waiting, not received */
+const chk=rd('supabase/functions/nonvat-slip-check/index.ts'),mg2=rd('supabase/migrations/20261213100000_nonvat_claims.sql');
+T('the slip is optional; after Not received the next claim must carry a slip',src.includes('id="spPaid">I have paid</button>')&&src.includes('if(rej&&!fl){E.textContent=')&&src.includes('(optional)'));
+T('a claim hides the notice and an expired hotel keeps working while it waits (48 hours, or until the admin decides for an auto-checked slip)',src.includes('const SUB_WAIT_MS=48*3600000')&&src.includes('r.auto_ok?9e15')&&src.includes('if(subHeld(h.code,now))return false')&&src.includes("list=list.filter(n=>n.k!=='hotel')"));
+T('Not received brings the same window back with the admin reason and the hotel sees it',src.includes('We could not confirm your payment.')&&src.includes('reject_reason:reason')&&src.includes('Why was the payment not received?'));
+T('Confirm marks every invoice paid, closes duplicate claims and moves the subscription date',src.includes("status:'paid',paid_for:'Bank transfer'")&&src.includes('const same=r=>rows.filter(')&&src.includes('subApplyPaid(h,docs.filter('));
+T('the Console menu shows a red number for claims waiting',src.includes('async function provClaimsRefresh()')&&src.includes('provClaimsPaint();if(DB.session.provider)provClaimsRefresh();'));
+T('the slip check compares amount, date, receiver and not-used-before, and never marks anything paid or rejected',chk.includes('amountOk')&&chk.includes('dateOk')&&chk.includes('receiverOk')&&chk.includes('const unused')&&!chk.includes('status: "paid"')&&!chk.includes('status: "rejected"'));
+T('the slip check reads the receiver from the saved Non-VAT bank details',chk.includes('.eq("key", "nonvat")')&&chk.includes('nv.accName')&&chk.includes('nv.accNo'));
+T('the date must be the claim day or the day before (Bangkok time) and a Buddhist year is converted',chk.includes('addDay(claimDay, -1)')&&chk.includes('subtract 543'));
+T('without a reader key every claim just waits for the admin',chk.includes('reader_not_set_up'));
+T('migration: claims without a slip, reason, file hash, check result; a hotel cannot fake auto_ok',mg2.includes('alter column path drop not null')&&mg2.includes('reject_reason')&&mg2.includes('auto_ok = false and check_result is null'));
 process.exit(fails?1:0);

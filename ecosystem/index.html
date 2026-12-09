@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="37595363a1">
+<meta name="maha-build" content="5801f43d91">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3410,6 +3410,8 @@ html body .selpg.pms-sub .sp-body{padding:24px!important;margin:0!important;min-
 .selpg.pms-sub .sp2-drop{padding:10px;border:1.5px dashed #9fc2b1;border-radius:12px;background:#fbfdfc;font-size:12px}.selpg.pms-sub .sp2-err{color:#b42318;font-size:12px;min-height:0}
 .selpg.pms-sub .sp2-st{padding:8px 10px;border-radius:10px;background:#e9f1ff;color:#244b8a;font-size:12.5px;font-weight:600}
 @media (max-width:760px){.selpg.pms-sub .sp2-two{flex-direction:column}}
+.selpg.pms-sub .sp2-bad{padding:8px 10px;border-radius:10px;background:#fde3e1;color:#9d1c14;font-size:12.5px;line-height:1.45}.selpg.pms-sub .sp2-dl{font-size:11.5px;font-weight:600;color:#52705F;margin-bottom:4px}
+#msbnav .mit .mitn{margin-left:auto;font-style:normal;background:#d92d20;color:#fff;font-size:10px;font-weight:800;border-radius:9px;min-width:17px;height:17px;line-height:17px;padding:0 5px;text-align:center}
 .taxsw{display:inline-flex;border:1px solid #cfe0d6;border-radius:8px;overflow:hidden;vertical-align:middle}.taxsw button{all:unset;cursor:pointer;padding:4px 11px;font-size:11.5px;font-weight:700;color:inherit}.taxsw button.on{background:#16897b;color:#fff}.taxsw button.on.nv{background:#c98a14}
 </style>
 
@@ -8678,7 +8680,8 @@ const ACCESS_UNITS={seconds:1000,minutes:60000,hours:3600000,days:86400000,month
 const SUB_STOP_HOUR=6;
 const stopAtDate=(iso,zone)=>ulDayStart(addD(iso,1),zone===undefined?dispZone():zone)+SUB_STOP_HOUR*36e5;
 function accessCut(until,term,zone){if(!until||!term||term==='revoked'||/^\+?\d+ (seconds|minutes|hours)$/.test(term))return until;const z=zone===undefined?dispZone():zone,p=tzp(until,z);return stopAtDate(p.y+'-'+p.m+'-'+p.d,z)}
-function subStopped(h,now){try{const st=h&&h.set;if(!st)return false;now=now||Date.now();if(st.subRevokedAt&&now>=st.subRevokedAt)return true;return !!st.subUntil&&now>=stopAtDate(st.subUntil,st.tz||'')}catch(e){return false}}
+function subStopped(h,now){try{const st=h&&h.set;if(!st)return false;now=now||Date.now();if(subHeld(h.code,now))return false;   /* a Non-VAT payment claim is waiting for the admin */
+    if(st.subRevokedAt&&now>=st.subRevokedAt)return true;return !!st.subUntil&&now>=stopAtDate(st.subUntil,st.tz||'')}catch(e){return false}}
 function accessWhy(u,now){if(!u||u.provider||u.isProv)return '';if(u.cancelled)return 'cancelled';const a=u.access;if(!a)return '';now=now||Date.now();if(a.from&&now<a.from)return 'notyet';if(a.until&&now>=accessCut(a.until,a.term))return 'ended';return ''}
 function accessMsg(w){return w==='cancelled'?'This account has been cancelled. Please contact Maha Hub support.':w==='notyet'?'Your access has not started yet. Please contact Maha Hub support.':'Your access period has ended. Please contact Maha Hub support.'}
 function accessSpan(ms){ms=Math.max(0,Math.round(ms/1000));const d=Math.floor(ms/86400),h=Math.floor(ms%86400/3600),m=Math.floor(ms%3600/60),s=ms%60;
@@ -8871,7 +8874,8 @@ async function subPaid(root,h,docId,sid){
   if(ok){subApplyPaid(h,root._docs);pane.innerHTML='<div class="sub-done ok">Payment received - thank you. Your subscription is renewed.</div>';try{localStorage.setItem('maha_pay_done',docId+':'+Date.now())}catch(e){}setTimeout(()=>{try{window.close()}catch(e){}try{location.reload()}catch(e){}},2000)}
   else{SUB_PAYING=false;pane.innerHTML='<div class="sub-done">We could not confirm the payment yet. If you were charged, it will be marked paid shortly. Please try again in a moment or contact Maha Hub support.</div>'}
 }
-async function subFn(body){const t=await MahaAuth.fresh();if(!t)throw new Error('signin');const res=await fetch(MahaAuth.base()+'/functions/v1/stripe-billing-pay',{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify(body)});let d=null;try{d=await res.json()}catch(e){}return {ok:res.ok,d}}
+async function subFnAt(name,body){const t=await MahaAuth.fresh();if(!t)throw new Error('signin');const res=await fetch(MahaAuth.base()+'/functions/v1/'+name,{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify(body)});let d=null;try{d=await res.json()}catch(e){}return {ok:res.ok,d}}
+const subFn=body=>subFnAt('stripe-billing-pay',body);
 const subRows=(list,h,mode)=>{const cov=subCover(list,h);return `<table class="sp2-t"><tr><th>Invoice</th><th>Period</th><th class="n">${mode==='nvat'?'Amount':'Net'}</th></tr>${list.map((d,i)=>`<tr><td>${esc(d.no)}</td><td>${esc(subShort(cov.spans[i].f))} &ndash; ${esc(subShort(cov.spans[i].t))}</td><td class="n">${billMoney(d.amount,d.currency)}</td></tr>`).join('')}</table>`};
 const subHead=(list,h,mode)=>{const cov=subCover(list,h);return `<div class="sub-sum"><b>Maha PMS &middot; Unpaid invoice${list.length===1?'':'s'} (${list.length})</b><span>Property code ${esc(h.code||'')}</span></div>
   <div class="sp2-per">Covers <b>${esc(subShort(cov.from))} &ndash; ${esc(subShort(cov.to))}</b> &middot; ${esc(cov.text)}</div>
@@ -8917,30 +8921,66 @@ async function subEmbedStart(root,code){
     info();
   }catch(e){fail()}
 }
-/* Non-VAT hotel: bank details + the transfer slip. The provider confirms by hand (Console > Non-VAT Setting). */
+/* ---------- Non-VAT payment claims (hotel side) ----------
+   The hotel presses "I have paid" (the slip is optional). The claim waits for the admin (Console > Non-VAT Setting): meanwhile the notice does not
+   show again and an expired hotel keeps working (hold). With an auto-checked slip the hold lasts until the admin decides; without one, 48 hours.
+   "Not received" brings the same notice back with the admin's reason; the next claim then must carry a slip. */
+const SUB_WAIT_MS=48*3600000,SUB_HOLD_KEY='maha-sub-hold';
+function subHeld(code,now){try{if(!code)return false;now=now||Date.now();const m=JSON.parse(sessionStorage.getItem(SUB_HOLD_KEY)||'{}'),u=m[code];return typeof u==='number'&&u>now}catch(e){return false}}
+function subHoldSet(code,until){try{const m=JSON.parse(sessionStorage.getItem(SUB_HOLD_KEY)||'{}');if(until>Date.now())m[code]=Math.min(until,9e15);else delete m[code];sessionStorage.setItem(SUB_HOLD_KEY,JSON.stringify(m))}catch(e){}}
+const subClaimUntil=r=>(r&&r.status==='waiting')?(r.auto_ok?9e15:(Date.parse(r.created_at)||0)+SUB_WAIT_MS):0;
+/* the newest claim of a Non-VAT hotel (null for a VAT hotel, offline, or none) */
+async function subClaimRow(h){
+  if(!h||!MahaAuth.on()||hotelTaxMode(h)!=='nvat')return null;
+  try{const t=await MahaAuth.fresh();if(!t)return null;
+    const call=async p=>{const r=await fetch(MahaAuth.base()+'/rest/v1/'+p,{headers:{'apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token,'Accept':'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
+    let pid=BILL_PID[h.code];if(!pid){const x=await call('maha_properties?select=id&property_code=eq.'+encodeURIComponent(h.code));pid=x&&x[0]&&x[0].id;if(pid)BILL_PID[h.code]=pid}
+    if(!pid)return null;
+    const a=await call('maha_billing_slips?select=id,status,created_at,auto_ok,reject_reason,doc_ids,path&property_id=eq.'+pid+'&order=created_at.desc&limit=1');
+    return a&&a[0]||null}catch(e){return null}}
+async function subClaimLoad(h){const r=await subClaimRow(h);if(h&&h.code)subHoldSet(h.code,subClaimUntil(r));return r}
+function subClaimDone(root,h){
+  subHoldSet(h.code,9e15);const pane=root.querySelector('#spPane');
+  if(pane)pane.innerHTML='<div class="sub-done ok">Thank you. We received your payment notice. Maha Hub will confirm it shortly, you can keep working.</div>';
+  setTimeout(()=>{const x=root.querySelector('#spExpX');if(x)x.click();else{try{location.reload()}catch(e){}}},2200)}
+/* Non-VAT hotel: bank details + "I have paid" (the slip is optional, except after a "Not received"). The admin confirms in Console > Non-VAT Setting. */
 async function subNonVat(root,h,list,fail){
-  const pane=root.querySelector('#spPane'),B=(DB&&DB.nonvat)||{},cur=list[0].currency,total=list.reduce((t,d)=>t+(+d.amount||0),0),pid=BILL_PID[h.code];
+  const pane=root.querySelector('#spPane'),B=(DB&&DB.nonvat)||{},cur=list[0].currency,total=list.reduce((t,d)=>t+(+d.amount||0),0);
   const has=B.bank||B.accNo||B.promptpay||B.qr;
   const rowB=(k,v,cp)=>v?`<div class="sp2-brow"><span>${k}</span><b>${esc(v)}${cp?`<button type="button" class="sp2-cp" data-cp="${esc(v)}">Copy</button>`:''}</b></div>`:'';
-  let waiting=null;try{const t=await MahaAuth.fresh();const r=await fetch(MahaAuth.base()+'/rest/v1/maha_billing_slips?select=id,doc_ids,created_at&status=eq.waiting&property_id=eq.'+pid,{headers:{'apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token}});const a=r.ok?await r.json():[];waiting=a.find(s=>(s.doc_ids||[]).some(i=>list.some(d=>d.id===i)))||null}catch(e){}
+  let cl=await subClaimRow(h);                                                       /* the newest claim of this hotel, only if it is about these invoices */
+  if(cl&&!(cl.doc_ids||[]).some(i=>list.some(d=>d.id===i)))cl=null;
   if(!document.body.contains(root))return;
-  pane.innerHTML=`<div class="sp2-pane">${subHead(list,h,'nvat')}${subRows(list,h,'nvat')}
+  subHoldSet(h.code,subClaimUntil(cl));
+  const waiting=cl&&cl.status==='waiting',rej=cl&&cl.status==='rejected';
+  const note=waiting?`<div class="sp2-st">Payment notice sent. Still waiting for Maha Hub to confirm it. Thank you for your patience.</div>`
+    :rej?`<div class="sp2-bad"><b>We could not confirm your payment.</b>${cl.reject_reason?`<br>${esc(cl.reject_reason)}`:''}<br>Please pay again and attach your transfer slip, then press I have paid.</div>`:'';
+  pane.innerHTML=`<div class="sp2-pane">${note}${subHead(list,h,'nvat')}${subRows(list,h,'nvat')}
     <div class="sp2-tot"><div class="g"><span>Total to pay</span><span>${billMoney(total,cur)}</span></div></div>
     ${has?`<div class="sp2-two">${B.qr?`<div class="sp2-qr"><img alt="PromptPay QR" src="${esc(B.qr)}"><div>PromptPay &middot; scan with any banking app</div></div>`:''}<div class="sp2-bk">${rowB('Bank',B.bank)}${rowB('Account name',B.accName)}${rowB('Account number',B.accNo,1)}${rowB('PromptPay ID',B.promptpay,1)}</div></div>`:'<div class="sub-done">The bank details are not available yet. Please contact Maha Hub support.</div>'}
     <div class="sp2-ref">Please add the property ID <b>${esc(h.code||'')}</b> or the name <b>${esc((h.set&&h.set.name)||'')}</b> at the Remark of the transfer, so we can confirm it securely and promptly.</div>
-    ${waiting?`<div class="sp2-st">Slip received &middot; waiting for Maha Hub to confirm. Your subscription is renewed once confirmed.</div>`:`<div class="sp2-drop"><input type="file" id="spSlip" accept="application/pdf,image/png,image/jpeg"></div><div class="sp2-err" id="spSlipE"></div><button type="button" class="sub-pay" id="spSend">Send slip</button>`}</div>`;
+    ${waiting?'':`<div class="sp2-drop"><div class="sp2-dl">Transfer slip${rej?' (needed)':' (optional)'}</div><input type="file" id="spSlip" accept="application/pdf,image/png,image/jpeg"></div><div class="sp2-err" id="spSlipE"></div><button type="button" class="sub-pay" id="spPaid">I have paid</button>`}</div>`;
   root.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{try{navigator.clipboard.writeText(b.dataset.cp);b.textContent='Copied';setTimeout(()=>{b.textContent='Copy'},1200)}catch(e){}});
-  const send=root.querySelector('#spSend');if(!send)return;
-  send.onclick=async()=>{const E=root.querySelector('#spSlipE'),fl=root.querySelector('#spSlip').files[0];E.textContent='';
-    if(!fl){E.textContent='Choose the slip file first.';return}if(!BF_TYPES[fl.type]){E.textContent='Only PDF, PNG or JPG files.';return}if(fl.size>BF_MAX){E.textContent='The file is over 5 MB.';return}
-    send.disabled=true;E.textContent='Sending...';
+  const go=root.querySelector('#spPaid');if(!go)return;
+  go.onclick=async()=>{const E=root.querySelector('#spSlipE'),fl=root.querySelector('#spSlip').files[0];E.textContent='';
+    if(rej&&!fl){E.textContent='Please attach your transfer slip.';return}
+    if(fl&&!BF_TYPES[fl.type]){E.textContent='Only PDF, PNG or JPG files.';return}if(fl&&fl.size>BF_MAX){E.textContent='The file is over 5 MB.';return}
+    go.disabled=true;E.textContent='Sending...';
     try{const t=await MahaAuth.fresh();if(!t)throw new Error('Sign in again.');
-      const safe=fl.name.replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80)||'slip',rnd=Array.from(crypto.getRandomValues(new Uint8Array(6))).map(x=>x.toString(16).padStart(2,'0')).join(''),path=pid+'/'+rnd+'-'+safe;
-      const up=await fetch(MahaAuth.base()+'/storage/v1/object/billing-slips/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token,'Content-Type':fl.type,'x-upsert':'false'},body:fl});
-      if(!up.ok){let d=null;try{d=await up.json()}catch(x){}throw new Error((d&&d.message)||('HTTP '+up.status))}
-      const ins=await fetch(MahaAuth.base()+'/rest/v1/maha_billing_slips',{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify({property_id:pid,doc_ids:list.map(d=>d.id),amount:total,currency:cur,path,file_name:fl.name.slice(0,120),mime:fl.type,size_bytes:fl.size})});
-      if(!ins.ok){let d=null;try{d=await ins.json()}catch(x){}throw new Error((d&&d.message)||('HTTP '+ins.status))}
-      subNonVat(root,h,list,fail)}catch(e){E.textContent='Could not send: '+e.message;send.disabled=false}};
+      const hd={'apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token};
+      let pid=BILL_PID[h.code];if(!pid){const r0=await fetch(MahaAuth.base()+'/rest/v1/maha_properties?select=id&property_code=eq.'+encodeURIComponent(h.code),{headers:hd});const a0=r0.ok?await r0.json():[];pid=a0[0]&&a0[0].id;if(pid)BILL_PID[h.code]=pid}
+      if(!pid)throw new Error('This hotel was not found.');
+      const body={property_id:pid,doc_ids:list.map(d=>d.id),amount:total,currency:cur};
+      if(fl){const safe=fl.name.replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80)||'slip',rnd=Array.from(crypto.getRandomValues(new Uint8Array(6))).map(x=>x.toString(16).padStart(2,'0')).join(''),path=pid+'/'+rnd+'-'+safe;
+        const up=await fetch(MahaAuth.base()+'/storage/v1/object/billing-slips/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{...hd,'Content-Type':fl.type,'x-upsert':'false'},body:fl});
+        if(!up.ok){let d=null;try{d=await up.json()}catch(x){}throw new Error((d&&d.message)||('HTTP '+up.status))}
+        Object.assign(body,{path,file_name:fl.name.slice(0,120),mime:fl.type,size_bytes:fl.size})}
+      const ins=await fetch(MahaAuth.base()+'/rest/v1/maha_billing_slips',{method:'POST',headers:{...hd,'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify(body)});
+      let row=null;try{row=await ins.json()}catch(x){}
+      if(!ins.ok)throw new Error((row&&row.message)||('HTTP '+ins.status));
+      const id=Array.isArray(row)?row[0]&&row[0].id:row&&row.id;
+      if(fl&&id){E.textContent='Checking your slip...';try{await subFnAt('nonvat-slip-check',{slip_id:id})}catch(x){}}   /* the check only helps the admin; a failure never stops the claim */
+      subClaimDone(root,h)}catch(e){E.textContent='Could not send: '+e.message;go.disabled=false}};
 }
 function pmsSubWire(c,on){if(!on)return;const root=document.querySelector('.selpg');if(!root)return;
   const h=(DB&&DB.hotels&&DB.hotels[c.code])||H;
@@ -8988,7 +9028,7 @@ function openingCashScreen(s){return new Promise(res=>{
   $('#ocSave').onclick=save;if($('#ocSkip'))$('#ocSkip').onclick=done;
   $('#ocIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}});
   try{$('#ocIn').focus()}catch(e){}})}
-async function showSubscriptionScreens(){try{if(!DB||!DB.session||DB.session.provider||!H)return;const list=subNotices(H,user());for(const n of list)await subScreen(n,H)}catch(e){}finally{SEL_ON=false}}
+async function showSubscriptionScreens(){try{if(!DB||!DB.session||DB.session.provider||!H)return;let list=subNotices(H,user());if(list.some(n=>n.k==='hotel'))try{await subClaimLoad(H);if(subHeld(H.code))list=list.filter(n=>n.k!=='hotel')}catch(e){}for(const n of list)await subScreen(n,H)}catch(e){}finally{SEL_ON=false}}
 setInterval(()=>{try{if(typeof DB==='undefined'||!DB||!DB.session){SUB_BLOCK=false;return}if(DB.session.provider||typeof H==='undefined'||!H)return;if(!SUB_BLOCK&&subStopped(H)){signOut(true,'Your hotel subscription has ended. Please contact Maha Hub support to renew.');return}if(DB.session.shiftId&&!DB.session.noShift&&!curShift()){signOut(true,'Your shift was closed. Sign in to open a new shift.');return}const w=accessWhy(user());if(w)signOut(true,accessMsg(w))}catch(e){}},5000);
 function accessModal(u,done){
   const a=u.access||{},now=Date.now();
@@ -9267,6 +9307,7 @@ function modernNavInit(){
     :g.flat
     ?`<div class="mg"><button type="button" class="mgb" data-go="${esc(g.flat)}" title="${esc(g.t)}">${mIc(MG_ICON[g.t]||MV_ICON[g.flat]||'folder')}<span>${esc(g.t)}</span></button></div>`
     :`<div class="mg${MSB_OPEN[g.t]?' open':''}" data-gt="${esc(g.t)}"><button type="button" class="mgb" data-g="${esc(g.t)}" title="${esc(g.t)}">${mIc(MG_ICON[g.t]||'folder')}<span>${esc(g.t)}</span>${mIc('chev','car')}</button><div class="mgi">${g.items.map(x=>`<button type="button" class="mit" data-go="${x[1]}" data-t="${esc(x[0])}">${mIc(MV_ICON[x[1]]||'folder')}<span>${esc(x[0])}</span></button>`).join('')}</div></div>`).join('');
+  provClaimsPaint();if(DB.session.provider)provClaimsRefresh();
   nav.onclick=e=>{const g=e.target.closest('[data-g]'),it=e.target.closest('[data-go]'),rp=e.target.closest('[data-report]');
     if(g){const sh=$('#mshell');if(sh&&sh.classList.contains('slim')){sh.classList.remove('slim');try{localStorage.setItem('maha.msb','wide')}catch(x){}const tg=$('#msbTog');if(tg)tg.innerHTML=mIc('left')}
       MSB_OPEN[g.dataset.g]=!MSB_OPEN[g.dataset.g];g.parentElement.classList.toggle('open',!!MSB_OPEN[g.dataset.g]);return}
@@ -10050,6 +10091,7 @@ function doLogin(){
   if(propEl){const want=propEl.value.trim().toUpperCase();
     if(!want){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Enter your Property ID.';return}
     if(want!==String(hc).toUpperCase()){if(MahaAuth.on())MahaAuth.signOut();fails++;if(fails>=5){lockUntil=Date.now()+60000;fails=0}err.textContent='Username, password or Property ID is not correct.';return}}
+  try{if(MahaAuth.on())await subClaimLoad(h)}catch(e){}   /* a Non-VAT claim waiting for the admin: an expired hotel keeps working */
   const enterStaffSystem=(h)=>{
     if(subStopped(h)){setPending({block:true});SUB_BLOCK=true;subBlockScreen(h);return}   /* an ended subscription: signed in, but only the Subscription ended page; no automatic sign-out */
     const who=u.username,shift=s.name;
@@ -13436,6 +13478,9 @@ VIEWS['prov.billing']=el=>{
   bindPicker(el);provSubCard($('#pbSub',el),h);provBillRecords($('#pbRec',el),h);recurringAutoInvoice(h)};
 /* ---------- Provider console > Non-VAT Setting: Maha Hub's bank details (shown to Non-VAT hotels) and the transfer slips waiting for a hand check ----------
    Only the Mahaadmin account can change the bank details (the database refuses anyone else); every hotel reads them through the shared platform settings. */
+var PROV_CLAIMS=0;
+async function provClaimsRefresh(){if(!DB||!DB.session||!DB.session.provider||!MahaAuth.on())return;try{const t=await MahaAuth.fresh();if(!t)return;const r=await fetch(MahaAuth.base()+'/rest/v1/maha_billing_slips?select=id&status=eq.waiting',{headers:{'apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token,'Prefer':'count=exact','Range':'0-0'}});if(!r.ok)return;PROV_CLAIMS=parseInt(String(r.headers.get('content-range')||'').split('/')[1],10)||0;provClaimsPaint()}catch(e){}}
+function provClaimsPaint(){const bt=document.querySelector('#msbnav .mit[data-go="prov.nonvat"]');if(!bt)return;let i=bt.querySelector('.mitn');if(!PROV_CLAIMS){if(i)i.remove();return}if(!i){i=document.createElement('i');i.className='mitn';bt.appendChild(i)}i.textContent=PROV_CLAIMS>99?'99+':String(PROV_CLAIMS)}
 const isMahaAdminUser=()=>{const se=DB&&DB.session,p=se&&se.provider&&(DB.providers||[]).find(x=>x.id===se.userId);return !!(p&&String(p.username||'').toLowerCase()==='mahaadmin')};
 const hotelTaxSwitchHtml=h=>{const m=hotelTaxMode(h);return `<span class="taxsw" role="group" aria-label="Tax for this hotel"><button type="button" data-tx="vat" class="${m==='vat'?'on':''}">VAT</button><button type="button" data-tx="nvat" class="${m==='nvat'?'on nv':''}">Non-VAT</button></span>`};
 function hotelTaxSwitchBind(root,h,after){$$('[data-tx]',root).forEach(b=>b.onclick=async()=>{const v=b.dataset.tx==='nvat'?'nvat':'vat';if(v===hotelTaxMode(h))return;
@@ -13448,7 +13493,7 @@ VIEWS['prov.nonvat']=el=>{
     <div class="form2">${fld('Bank',`<input id="nvBank" maxlength="80" value="${esc(B.bank)}" ${dis}>`)}${fld('Account name',`<input id="nvName" maxlength="120" value="${esc(B.accName)}" ${dis}>`)}${fld('Account number',`<input id="nvNo" maxlength="40" value="${esc(B.accNo)}" ${dis}>`)}${fld('PromptPay ID',`<input id="nvPp" maxlength="40" value="${esc(B.promptpay)}" ${dis}>`)}${fld('PromptPay QR image (PNG or JPG, under 400 KB)',`<input type="file" id="nvQr" accept="image/png,image/jpeg" ${dis}>`,'span2')}</div>
     ${B.qr?`<div style="margin:8px 0;display:flex;align-items:center;gap:12px"><img src="${esc(B.qr)}" alt="PromptPay QR" style="width:110px;height:110px;object-fit:contain;border-radius:10px;border:1px solid #cfe0d6;background:#fff">${can?'<button type="button" class="btn sm red" id="nvQx">Remove QR</button>':''}</div>`:''}
     <div class="err" id="nvE"></div>${can?'<div class="btns"><button class="btn gold" id="nvSave">Save</button></div>':''}</div>
-    <div class="panel pad mt" id="nvSlips"><h3>Transfer slips waiting</h3><p class="sub">Loading...</p></div>`;
+    <div class="panel pad mt" id="nvSlips"><h3>Payment claims waiting</h3><p class="sub">Loading...</p></div>`;
   const E=$('#nvE',el),keep={qr:B.qr};
   if(can){
     const q=$('#nvQx',el);if(q)q.onclick=()=>{keep.qr='';q.parentElement.remove()};
@@ -13457,7 +13502,7 @@ VIEWS['prov.nonvat']=el=>{
         qr=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=()=>no(new Error('read'));r.readAsDataURL(f)}).catch(()=>'')}
       DB.nonvat={bank:$('#nvBank',el).value.trim(),accName:$('#nvName',el).value.trim(),accNo:$('#nvNo',el).value.trim(),promptpay:$('#nvPp',el).value.trim(),qr:qr||''};
       provLog('Non-VAT bank details updated');saveDB();PlatSet.schedule();toast('Saved. Non-VAT hotels see the new details within seconds.');VIEWS['prov.nonvat'](el)}}
-  /* the slips */
+  /* the claims waiting for the admin */
   const box=$('#nvSlips',el);
   (async()=>{
     let rows=[],docs=[],t;
@@ -13466,19 +13511,27 @@ VIEWS['prov.nonvat']=el=>{
       rows=await get('maha_billing_slips?select=*,maha_properties(property_code,name)&status=eq.waiting&order=created_at');
       const ids=[...new Set(rows.flatMap(r=>r.doc_ids||[]))];
       if(ids.length)docs=await get('maha_billing_docs?select=id,no,doc_date,period_from,period_to,amount,currency&id=in.('+ids.join(',')+')');
-    }catch(e){if(box.isConnected)box.innerHTML='<h3>Transfer slips waiting</h3><div class="err">'+esc(e.message==='HTTP 404'?'Slips are not switched on yet in the cloud.':e.message)+'</div>';return}
+    }catch(e){if(box.isConnected)box.innerHTML='<h3>Payment claims waiting</h3><div class="err">'+esc(e.message==='HTTP 404'?'Claims are not switched on yet in the cloud.':e.message)+'</div>';return}
     if(!box.isConnected)return;
-    box.innerHTML=`<h3>Transfer slips waiting${rows.length?` <span class="pill">${rows.length}</span>`:''}</h3><div style="overflow-x:auto"><table class="grid"><tr><th>Hotel</th><th>Invoices</th><th class="n">Amount</th><th>Sent</th><th>Slip</th><th></th></tr>${rows.map(r=>{const p=r.maha_properties||{};return `<tr><td><b>${esc(p.property_code||'')}</b> ${esc(p.name||'')}</td><td>${esc((r.doc_ids||[]).map(i=>(docs.find(d=>d.id===i)||{}).no||'').filter(Boolean).join(', '))}</td><td class="n">${billMoney(r.amount,r.currency)}</td><td>${fd(String(r.created_at).slice(0,10))}</td><td><button type="button" class="btn sm ghost" data-so="${esc(r.path)}">Open</button></td><td class="nowrap"><button type="button" class="btn sm gold" data-sp="${r.id}">Mark paid</button> <button type="button" class="btn sm red" data-sr="${r.id}">Reject</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No slip is waiting.</td></tr>'}</table></div>`;
+    PROV_CLAIMS=rows.length;provClaimsPaint();
+    const NM={amount:'amount',date:'date',receiver:'receiver',unused:'used before'};
+    const chk=r=>{const c=r.check_result&&r.check_result.checks;if(!r.path)return '<span class="pill">No slip</span>';if(r.auto_ok)return '<span class="pill g" title="Amount, date and receiver match, and the slip is new">Slip matches</span>';
+      if(!c)return '<span class="pill">Not checked</span>';const bad=Object.keys(NM).filter(k=>c[k]===false);return `<span class="pill r" title="${esc(JSON.stringify(r.check_result.read||{}))}">${bad.length?'Check: '+esc(bad.map(k=>NM[k]).join(', ')):'Could not read'}</span>`};
+    box.innerHTML=`<h3>Payment claims waiting${rows.length?` <span class="pill">${rows.length}</span>`:''}</h3><div style="overflow-x:auto"><table class="grid"><tr><th>Hotel</th><th>Invoices</th><th class="n">Amount</th><th>Sent</th><th>Slip check</th><th>Slip</th><th></th></tr>${rows.map(r=>{const p=r.maha_properties||{};return `<tr><td><b>${esc(p.property_code||'')}</b> ${esc(p.name||'')}</td><td>${esc((r.doc_ids||[]).map(i=>(docs.find(d=>d.id===i)||{}).no||'').filter(Boolean).join(', '))}</td><td class="n">${billMoney(r.amount,r.currency)}</td><td>${fd(String(r.created_at).slice(0,10))}</td><td>${chk(r)}</td><td>${r.path?`<button type="button" class="btn sm ghost" data-so="${esc(r.path)}">Open</button>`:''}</td><td class="nowrap"><button type="button" class="btn sm gold" data-sp="${r.id}">Confirm</button> <button type="button" class="btn sm red" data-sr="${r.id}">Not received</button></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No claim is waiting.</td></tr>'}</table></div>`;
     $$('[data-so]',box).forEach(b=>b.onclick=async()=>{const w=window.open('','_blank');try{const t2=await MahaAuth.fresh();const r=await fetch(MahaAuth.base()+'/storage/v1/object/sign/billing-slips/'+b.dataset.so.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t2.access_token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:60})});const d=await r.json();if(!r.ok||!d.signedURL)throw new Error('link');const u=MahaAuth.base()+'/storage/v1'+d.signedURL;if(w){w.opener=null;w.location=u}else window.open(u,'_blank')}catch(e){try{if(w)w.close()}catch(x){}toast('Could not open the slip.')}});
     const patch=(p,body)=>fetch(MahaAuth.base()+'/rest/v1/'+p,{method:'PATCH',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status)});
+    const same=r=>rows.filter(x=>x.property_id===r.property_id&&(x.doc_ids||[]).some(i=>(r.doc_ids||[]).includes(i)));   /* this claim and any other claim for the same invoices */
     $$('[data-sp]',box).forEach(b=>b.onclick=async()=>{const r=rows.find(x=>x.id===b.dataset.sp);if(!r)return;const p=r.maha_properties||{};
-      if(!await dlgConfirm('Mark these invoices of '+(p.property_code||'the hotel')+' as paid? Its subscription date moves forward.'))return;
+      if(!await dlgConfirm('Confirm that the payment of '+(p.property_code||'the hotel')+' arrived? Its invoices become paid and its subscription date moves forward.'))return;
       try{for(const id of r.doc_ids)await patch('maha_billing_docs?id=eq.'+id,{status:'paid',paid_for:'Bank transfer'});
-        await patch('maha_billing_slips?id=eq.'+r.id,{status:'paid',handled_at:new Date().toISOString()});
+        for(const x of same(r))await patch('maha_billing_slips?id=eq.'+x.id,{status:'paid',handled_at:new Date().toISOString()});
         const h=DB.hotels&&DB.hotels[p.property_code];if(h)subApplyPaid(h,docs.filter(d=>r.doc_ids.includes(d.id)),true);
-        provLog('Billing: transfer slip confirmed for hotel '+(p.property_code||''));toast('Marked paid.');VIEWS['prov.nonvat'](el)}catch(e){toast('Could not save: '+e.message)}});
-    $$('[data-sr]',box).forEach(b=>b.onclick=async()=>{const r=rows.find(x=>x.id===b.dataset.sr);if(!r||!await dlgConfirm('Reject this slip? The hotel can send another one.'))return;
-      try{await patch('maha_billing_slips?id=eq.'+r.id,{status:'rejected',handled_at:new Date().toISOString()});provLog('Billing: transfer slip rejected for hotel '+((r.maha_properties||{}).property_code||''));VIEWS['prov.nonvat'](el)}catch(e){toast('Could not save: '+e.message)}});
+        provLog('Billing: payment confirmed for hotel '+(p.property_code||''));toast('Confirmed.');VIEWS['prov.nonvat'](el);provClaimsRefresh()}catch(e){toast('Could not save: '+e.message)}});
+    $$('[data-sr]',box).forEach(b=>b.onclick=async()=>{const r=rows.find(x=>x.id===b.dataset.sr);if(!r)return;const p=r.maha_properties||{};
+      const why=await dlgAsk('Why was the payment not received? The hotel sees this reason and the payment window comes back.','No payment found for this amount.');if(why==null)return;
+      const reason=String(why).trim().slice(0,300)||'We could not find your payment.';
+      try{for(const x of same(r))await patch('maha_billing_slips?id=eq.'+x.id,{status:'rejected',reject_reason:reason,handled_at:new Date().toISOString()});
+        provLog('Billing: payment not received for hotel '+(p.property_code||''));toast('The hotel will see the payment window again.');VIEWS['prov.nonvat'](el);provClaimsRefresh()}catch(e){toast('Could not save: '+e.message)}});
   })()};
 /* ---- Recycle bin (cloud): a deleted hotel is kept for 30 days, then erased ---- */
 function recycleRows(list,now){
