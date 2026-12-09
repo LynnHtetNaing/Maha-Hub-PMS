@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="5801f43d91">
+<meta name="maha-build" content="427f652e45">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -13411,7 +13411,9 @@ async function recurringAutoInvoice(h){
       basis=invs&&invs[0]
     }
     if(!basis||!(+basis.amount>0)){provLog('Recurring charge: no subscription or invoice amount on record for '+h.code+' - nothing auto-created yet. Add one first.');return}
-    await ctx.call('maha_billing_docs',{method:'POST',body:JSON.stringify({property_id:ctx.pid,kind:'invoice',no,doc_date:iso(new Date()),due_date:h.set.subUntil,amount:+basis.amount,currency:(basis.currency||h.set.cur||'USD').toUpperCase(),status:'open',note:'Recurring charge - renewal due '+fd(h.set.subUntil)})});
+    /* the new invoice covers the next billing period, starting the day after the current subscription date */
+    const pf=addD(h.set.subUntil,1),pt=addD(subAddMonths(pf,subMonthsOf(h)),-1);
+    await ctx.call('maha_billing_docs',{method:'POST',body:JSON.stringify({property_id:ctx.pid,kind:'invoice',tax_mode:hotelTaxMode(h),period_from:pf,period_to:pt,no,doc_date:iso(new Date()),due_date:h.set.subUntil,amount:+basis.amount,currency:(basis.currency||h.set.cur||'USD').toUpperCase(),status:'open',note:'Recurring charge - renewal due '+fd(h.set.subUntil)})});
     h.set.recurringInvoicedFor=h.set.subUntil;provLog('Recurring charge: invoice '+no+' auto-created for hotel '+h.code+' ('+m2(+basis.amount)+' '+(basis.currency||'').toUpperCase()+')');saveDB()
   }catch(e){}
 }
