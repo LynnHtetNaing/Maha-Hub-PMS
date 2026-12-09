@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="573f1408a3">
+<meta name="maha-build" content="fdbbde8c21">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3088,7 +3088,8 @@ html[data-mode=dark]{--rgf-r:#1d3550;--rgb-r:#2f5683;--rgt-r:#cfe3fb;--rgf-t:#4a
 .gridwrap.rg .rgg{background:color-mix(in srgb,var(--a1,#0f6b4a) 7%,var(--m-card,#fff));cursor:pointer}.gridwrap.rg .rgg>.gl{background:transparent}
 .rgarw{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:var(--a1,#0f6b4a);flex:none}@media (hover:hover){.rgg:hover .rgarw{background:color-mix(in srgb,var(--a1,#0f6b4a) 14%,transparent)}}
 .rgbtns{display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}/* Room Grid: the page scrolls, only the date row stays on top (more rooms in one view) */
-.gridscroll{max-height:none!important;height:auto!important;min-height:0}.gridscroll .ghead{will-change:transform}.gridscroll .ghead.stuck{box-shadow:0 6px 12px -8px rgba(0,0,0,.35)}
+/* no sideways scrollbar: the days fit the width and the arrows move the period (like other leading systems); only the page scrolls, the date row sticks under the top bar */
+.gridscroll{max-height:none!important;height:auto!important;min-height:0;overflow:clip!important;overscroll-behavior:auto}.gridscroll .ghead{position:sticky;top:58px;z-index:6;box-shadow:0 6px 12px -10px rgba(0,0,0,.35)}@media (max-width:700px){.gridscroll .ghead{top:54px}}
 html .rgband .btn.rgub{background:var(--rgf-t);border:1px solid var(--rgb-t);color:var(--rgt-t)}html .rgband .btn.rgub.on{box-shadow:0 0 0 2px var(--rgb-t)}
 html .rgband .btn.rgoo{background:var(--rgf-OO);border:1px solid var(--rgb-OO);color:var(--rgt-OO)}
 html .rgband .btn.rgnew{background:var(--rgf-h);border:1px solid var(--rgb-h);color:var(--rgt-h)}
@@ -11420,7 +11421,7 @@ VIEWS['fo.grid']=el=>{
   rgEl=el;
   if(!gridFrom||!gridTo){gridFrom=addD(H.set.bd,-1);gridTo=addD(gridFrom,MOB_Q.matches?6:13)}
   if(!gridCustom){const len=diff(gridFrom,gridTo)+1;if(MOB_Q.matches&&len>7)gridTo=addD(gridFrom,6);else if(!MOB_Q.matches&&len<14)gridTo=addD(gridFrom,13)}
-  const BASE=Math.max(1,diff(gridFrom,gridTo)+1),N=BASE+(MOB_Q.matches||gridCustom?0:RG_MORE),days=[...Array(N)].map((_,i)=>addD(gridFrom,i)),end=addD(gridTo,1);
+  const BASE=Math.max(1,diff(gridFrom,gridTo)+1),N=BASE,days=[...Array(N)].map((_,i)=>addD(gridFrom,i)),end=addD(gridTo,1);
   const RMS=H.rooms.filter(rm=>!rm.dummy&&(!GF.type||rm.type===GF.type)&&(!GF.floor||String(rm.floor)===String(GF.floor))),RNO=new Set(RMS.map(x=>x.no));
   const plan=gridPlan();
   const today=d=>d===H.set.bd?'today':'';
@@ -11436,7 +11437,7 @@ VIEWS['fo.grid']=el=>{
   const occByDay={};days.forEach(d=>{const m=occByDay[d]={};occOn(d).filter(b=>b.status!=='out'||d<b.statusDate).forEach(bk=>{const r=bk.room||plan.put[bk.id];if(r)m[r]=1})});
   const sellOn=(rm,d)=>!(rm.ooo&&d>=rm.ooo.from&&d<=rm.ooo.to),freeOf=(rooms,d)=>rooms.filter(rm=>sellOn(rm,d)&&!occByDay[d][rm.no]).length;
   const dots='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="4.5" r="2.6"/><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="19.5" r="2.6"/></svg>',arrow=open=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+(open?'<path d="M6 15l6-6 6 6"/>':'<path d="M6 9l6 6 6-6"/>')+'</svg>';
-  let h=`<div class="gridwrap rg" style="--days:${N};min-width:${MOB_Q.matches?0:170+N*86}px"><div class="grow ghead rgr"><div class="gl">ROOM / DATE</div><div class="rgt">${days.map(d=>`<div class="gd ${today(d)}${weC(d)}"><span>${P(d).toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase()}</span><span>${String(P(d).getDate()).padStart(2,'0')}</span><span>${P(d).toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}</span></div>`).join('')}</div></div>`;
+  let h=`<div class="gridwrap rg" style="--days:${N};min-width:0"><div class="grow ghead rgr"><div class="gl">ROOM / DATE</div><div class="rgt">${days.map(d=>`<div class="gd ${today(d)}${weC(d)}"><span>${P(d).toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase()}</span><span>${String(P(d).getDate()).padStart(2,'0')}</span><span>${P(d).toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}</span></div>`).join('')}</div></div>`;
   h+=`<div class="grow rgr rgs"><div class="gl"><b>Available rooms (${RMS.length})</b></div><div class="rgt">${days.map(d=>`<span class="gc rgsv${weC(d)}">${freeOf(RMS,d)}</span>`).join('')}</div></div>`;
   h+=`<div class="grow rgr rgs"><div class="gl"><b>Occupancy</b></div><div class="rgt">${days.map(d=>{const sell=RMS.filter(r=>sellOn(r,d)).length,o=RMS.filter(r=>sellOn(r,d)&&occByDay[d][r.no]).length,p=sell?Math.round(o/sell*100):0;return `<span class="gc rgsv rgocc${weC(d)}"><small>${p}%</small><i><u style="width:${p}%"></u></i></span>`}).join('')}</div></div>`;
   const types=[...new Set(RMS.map(r=>r.type))];
@@ -11464,10 +11465,7 @@ VIEWS['fo.grid']=el=>{
   $('#gB14',el).onclick=()=>rgGo(addD(gridFrom,-BASE));$('#gF14',el).onclick=()=>rgGo(addD(gridFrom,BASE));$('#gB30',el).onclick=()=>rgGo(addD(gridFrom,-30));$('#gF30',el).onclick=()=>rgGo(addD(gridFrom,30));
   $$('[data-rginfo]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();const rm=H.rooms.find(x=>x.no===b.dataset.rginfo);if(rm)rgInfoBox(rm,rgBlocks(rm,gridFrom,gridTo))});
   /* the page never scrolls: the table takes the height that is left in the window and scrolls inside itself */
-  {const gs=$('.gridscroll',el),hd=$('.ghead',el);if(window._rgFit){window.removeEventListener('resize',window._rgFit);window._rgFit=null}if(window._rgSt){window.removeEventListener('scroll',window._rgSt,true);window._rgSt=null}
-   const TOP=()=>innerWidth<=700?54:58,st=()=>{if(!gs.isConnected){window.removeEventListener('scroll',st,true);window.removeEventListener('resize',st);return}const off=Math.max(0,TOP()-gs.getBoundingClientRect().top),mx=Math.max(0,gs.offsetHeight-hd.offsetHeight);hd.style.transform=off?'translateY('+Math.min(off,mx)+'px)':'';hd.classList.toggle('stuck',off>0)};
-   window._rgSt=st;window.addEventListener('scroll',st,true);window.addEventListener('resize',st);st()}
-  {const gs0=$('.gridscroll',el);if(gs0)gs0.addEventListener('wheel',e=>{if(e.ctrlKey)return;const ax=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:(e.shiftKey||gs0.scrollHeight<=gs0.clientHeight+1?e.deltaY:0);if(!ax)return;const before=gs0.scrollLeft;gs0.scrollLeft+=ax;if(gs0.scrollLeft!==before)e.preventDefault()},{passive:false})}
+  if(window._rgSt){window.removeEventListener('scroll',window._rgSt,true);window.removeEventListener('resize',window._rgSt);window._rgSt=null}
   let dragged=false;
   /* drag a booking from the Unallocated box onto a room of the same type */
   $$('.rgc[data-ub]',el).forEach(c=>c.addEventListener('pointerdown',e=>{if(e.button!==0||!can('res.edit'))return;const B=bookingById(c.dataset.ub);if(!B)return;
