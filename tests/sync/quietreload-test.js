@@ -22,3 +22,11 @@ DB={session:null};if(!quietReloadOk())fail('signed-out page reloads');
 nodes=[inp({value:'abc',defaultValue:''})];if(quietReloadOk())fail('typing on the sign-in page blocks');
 if(!/Something on this screen is not saved yet/.test(s))fail('Reload now asks before discarding');
 console.log('quiet reload ok');
+/* a small change loads by itself at the first safe moment, even while the person is working */
+{const sA=s.indexOf('function updateSafeNow()');if(sA<0)fail('updateSafeNow missing');
+nodes=[];modal=false;DB={session:{}};anchor=now;
+if(!updateSafeNow())fail('active person, nothing half-typed: the update may load');
+nodes=[inp({value:'John',defaultValue:''})];if(updateSafeNow())fail('half-typed field blocks the update');
+nodes=[];modal=true;if(updateSafeNow())fail('open window blocks the update');modal=false;
+if(!/maha-notice/.test(s)||!/Update after save/.test(s)||!/Later never skips/.test(s))fail('notice number, Update after save or Later rule missing');
+console.log('update-safe ok')}

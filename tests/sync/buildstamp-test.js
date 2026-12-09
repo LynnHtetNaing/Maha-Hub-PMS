@@ -6,5 +6,6 @@ T('the page carries a build stamp near the top',!!m&&src.indexOf(m[0])<6000);
 const want=crypto.createHash('sha1').update(src.replace(RE,'<meta name="maha-build" content="0">')).digest('hex').slice(0,10);
 T('the stamp is current (run: node tools/stamp-build.js)',!!m&&m[1]===want);
 T('the new-version bar compares the stamp, not the server headers',src.includes("meta[name=\"maha-build\"]")&&!src.includes("r.headers.get('etag')"));
+T('the page carries a notice number next to the stamp',/<meta name="maha-notice" content="\d+">/.test(src)&&src.indexOf('maha-notice')<6000);
 T('a sync merge of the same record is silent (no toast)',!/toast\('Another device changed '\+lost\.length/.test(src));
 process.exit(fails?1:0);
