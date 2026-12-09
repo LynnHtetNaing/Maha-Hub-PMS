@@ -21,7 +21,7 @@ console.log('transfer pop-up ok');
  if(!s4.includes('.ucmpbar{display:flex;align-items:center;gap:16px;margin:8px 0 16px}'))fail('Overview header: room between button, title and text');
  console.log('overview header ok');}
 {const s5=fs.readFileSync(process.argv[2],'utf8');
- if(!s5.includes("['Approvals','set.approve','approve','fn.set.approve']"))fail('Approvals in the menu needs the Approve permission');
+ if(s5.includes("['Approvals','set.approve','approve','fn.set.approve']")||!s5.includes("VIEWS['set.approve']=el=>{"))fail('Approvals has no menu title any more; the page still opens from the waiting-approvals notice');
  if(!s5.includes("(x[0]!=='set.approve'||canApprove())"))fail('Approvals shortcut needs the Approve permission');
  if(!s5.includes("VIEWS['set.approve']=el=>{\n  if(!canApprove()")&&!s5.includes("VIEWS['set.approve']=el=>{\r\n  if(!canApprove()"))fail('Approvals page refuses people without the permission');
  console.log('approvals access ok');}
