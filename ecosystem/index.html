@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="34744e1ac4">
+<meta name="maha-build" content="69585328c9">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -2788,6 +2788,7 @@ html[data-mode=dark] .hsnew,html[data-mode=dark] .hs2d{--hs-head:color-mix(in sr
 .hs2-k .ks{font-size:12px;color:var(--hs-mut);margin-bottom:6px}.hs2-k .kd{font-size:12.5px;font-weight:700}.hs2-k .kd.up{color:#1b7f57}.hs2-k .kd.dn{color:#c0392b}.hs2-k .kd.z{color:var(--hs-mut)}
 html[data-mode=dark] .hs2-k .kd.up{color:#4ade80}html[data-mode=dark] .hs2-k .kd.dn{color:#ff7b6b}
 .hs2-k .kvy{font-size:12px;color:var(--hs-mut);margin-top:1px}
+.hsbar .hs2-upd{font-size:11.5px;color:var(--hs-mut,#7b8a84);white-space:nowrap;margin:0 8px 0 -4px}
 .hs2-k{display:flex;flex-direction:column}.hs2-k .kt,.hs2-k .ks,.hs2-k .kd,.hs2-k .kvy{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hs2-k .kv{white-space:nowrap}.hs2-k .kvy{margin-top:auto}
 .hs2-st{display:inline-flex;gap:8px;align-items:center;white-space:nowrap}
 .hs2-avh{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:8px}.hs2-avh h2{margin:0 28px 0 0;flex:1}
@@ -9378,7 +9379,7 @@ function msbMark(){
   if(ENTRY_QUIET&&ENTRY_QUIET.v===VIEW)$$('.mg.open',nav).forEach(g=>g.classList.remove('open'));   /* the first page opens no menu group */
   $$('.mit',nav).forEach(b=>{const on=b.dataset.go===VIEW,quiet=!!(ENTRY_QUIET&&ENTRY_QUIET.v===VIEW);b.classList.toggle('on',on&&!quiet);if(on&&!grp){grp=b.closest('.mg').dataset.gt||'';title=b.dataset.t||'';if(!quiet){MSB_OPEN[grp]=true;b.closest('.mg').classList.add('open')}}});
   /* a flat, single-link group (e.g. Hotels List) has no .mit inside it to mark - the .mgb itself is the page link */
-  $$('.mg>.mgb[data-go]',nav).forEach(b=>{const on=b.dataset.go===VIEW,quiet=!!(ENTRY_QUIET&&ENTRY_QUIET.v===VIEW);b.classList.toggle('on',on&&!quiet)});
+  $$('.mg>.mgb[data-go]',nav).forEach(b=>{const on=b.dataset.go===VIEW,quiet=!!(ENTRY_QUIET&&ENTRY_QUIET.v===VIEW);b.classList.toggle('on',on&&!quiet);if(on&&!title)title=b.getAttribute('title')||''});   /* the Workspace line names a page-by-itself title (Dashboard) too */
   const h=$('#view h1'),h1=h?h.textContent.replace(/\s+/g,' ').trim():'';
   const c=$('#mcrumb');if(c)c.innerHTML=(isBookStandalone()?'Booking Engine':'Workspace')+(grp?' / '+esc(grp):'')+(title||h1?' / <b>'+esc(title||h1)+'</b>':'')}
 function shellHTML(){
@@ -10800,8 +10801,9 @@ function hsResPopup(b){
   const kv=[['Guest',gName(g)],['Room',b.room||'—'],['Room type · rate',(b.type||'')+' · '+(b.rateCode||'')],['Stay',fd(b.arr)+' – '+fd(b.dep)+' ('+n+' night'+(n===1?'':'s')+')'],['Guests',pax(b)],['Channel',ch?ch.name:'Direct'],['Status',({inhouse:'In house',confirmed:'Reserved',tentative:'Tentative',out:'Checked out',cancelled:'Cancelled',noshow:'No show'}[b.status]||b.status)],['Balance',m2(bal(b))]];
   const m=modal('Reservation '+esc(String(r.no)),`<div class="hs2-pop">${kv.map(x=>`<div class="hs2-kv"><span class="hs2-mut">${x[0]}</span><b>${esc(String(x[1]))}</b></div>`).join('')}</div><div class="btns end"><button type="button" class="btn ghost" data-hsx>Close</button></div>`,{w:480,cls:'dlg'});
   m.querySelector('[data-hsx]').onclick=()=>closeModal(m)}
+let HSUPD=0;
 VIEWS['fo.status']=el=>{
-  HXAB=allBookings();
+  HSUPD=Date.now();HXAB=allBookings();
   const S=hotelStats(),bd=S.bd;
   const fit=a=>a.filter(b=>!S.grp(b)),gp=a=>a.filter(S.grp);
   const card=(k,t,a,cls,icon)=>skinIsModern()?`<button class="hscard ${cls}" data-hs="${k}" title="Click to see these guests"><div class="hct">${t}</div><div class="hcn">${a.length}</div><div class="hcp">Total Pax ${pxOf(a)}</div></button>`:`<button class="hscard" data-hs="${k}" title="Click to see these guests"><div class="hct"><span class="hci ${cls}">${ic(icon,15)}</span>${t}</div><div class="hcn">${a.length}</div><div class="hcp ${cls}">Total Pax <span>${ic('user',12)} ${pxOf(a)}</span></div></button>`;
@@ -10927,7 +10929,7 @@ if(!hsTabs.some(t=>t[0]===HSTAB))HSTAB='arr';
   const hkRows=[['Out of order',HK.ooo,'#e0443c'],['Vacant clean',HK.vc,'#3fc15a'],['Vacant dirty',HK.vd,'#e0a93a'],['Occupied clean',HK.oc,'#3aa0d8'],['Occupied dirty',HK.od,'#1f6fb2'],['Inspected',HK.ins,''],['Skip',roomDiscrepancies().filter(d=>d.type==='Skip').length,''],['Sleep',roomDiscrepancies().filter(d=>d.type==='Sleep').length,'']].map(x=>`<tr class="${x[1]?'':'z'}"><td>${x[2]?`<i class="hs2-dot" style="background:${x[2]}"></i>`:''}${x[0]}</td><td class="n">${x[1]}</td></tr>`).join('');
   const mxRows=(L,P)=>L.map((x,i)=>`<tr class="${x[1].length?'go':'z'}" ${x[1].length?`data-hxl="${P}${i}" title="Click to see these guests"`:''}><td>${x[0]}</td><td class="n">${x[1].length}</td></tr>`).join('');
   const trRows=mets.map(m=>`<tr><td><b>${m[0]}</b></td>${rows.map(r=>{const a=vv(m[1],r.a),p=vv(m[1],r.p);const ch=p?((a-p)/p*100):null;const cls=ch===null||Math.abs(ch)<.005?'z':ch>0?'up':'dn';return `<td class="n">${m[2](a)} <i class="hs2-ch ${cls}">${ch===null||cls==='z'?'—':(ch>0?'▲ ':'▼ ')+Math.abs(ch).toFixed(1)+'%'}</i></td>`}).join('')}</tr>`).join('');
-  el.innerHTML=`<div class="hsnew"><div class="hsbar"><span class="hsh">${titleMark('DASHBOARD')}DASHBOARD</span><span class="sp"></span><button class="btn ghost sm hsbtn" id="hsRef">${ic('log',15)} Process</button><button class="btn ghost sm hsbtn" id="hsDet" title="Variance, tentative and occupancy tables">${ic('log',15)} Details</button><button class="btn ghost sm hsbtn" id="hsPr">${ic('print',15)} Print</button><span class="sub">Business date ${fd(bd)}</span></div>
+  el.innerHTML=`<div class="hsnew"><div class="hsbar"><span class="hsh">${titleMark('DASHBOARD')}DASHBOARD</span><span class="sp"></span><button class="btn ghost sm hsbtn" id="hsRef" title="Refresh the Dashboard now">${tbi('refresh',15)} Refresh</button><span class="hs2-upd" id="hsUpd">Updated ${tm(HSUPD)}</span><button class="btn ghost sm hsbtn" id="hsDet" title="Variance, tentative and occupancy tables">${ic('log',15)} Details</button><button class="btn ghost sm hsbtn" id="hsPr">${ic('print',15)} Print</button><span class="sub">Business date ${fd(bd)}</span></div>
    ${sixHtml}
      <div class="hs2-card"><h2>Booking information</h2><div class="hs2-tabs" id="hsTabs">${hsTabs.map(t=>`<button type="button" class="hs2-tab ${t[0]===HSTAB?'on':''}" data-hst="${t[0]}"><span class="hs2-tno"><b>${t[3]!=null?t[3]+'/'+t[2].length:t[2].length}</b><i class="hs2-tic">${mIc({arr:'arrin',dep:'arrout',ih:'bed',can:'ban',bk:'clock'}[t[0]]||'bed')}</i></span><span class="hs2-tlb">${t[1]}</span></button>`).join('')}</div>
      <div class="hs2-tw fix"><table id="hsLst"><thead><tr><th>Guest</th><th>Booking Ref</th><th class="hs2-sm">Room type · rate</th><th>Room</th><th>Stay</th><th class="hs2-sm">Channel</th><th>Status</th></tr></thead><tbody>${hsRows(HSTAB,cur0[2])}</tbody></table></div></div>
@@ -10946,7 +10948,7 @@ ${hxAnHtml}
   $$('[data-hso]',el).forEach(b=>b.onclick=()=>{const x=bookingById(b.dataset.hso);if(x)hsResDetail(x)});
   $$('[data-hci]',el).forEach(b=>b.onclick=async e=>{e.stopPropagation();const x=bookingById(b.dataset.hci);if(x&&await checkInUI(x))render()});
   $$('[data-hco]',el).forEach(b=>b.onclick=async e=>{e.stopPropagation();const x=bookingById(b.dataset.hco);if(x&&await checkOut(x))render()});
-  $('#hsPr',el).onclick=()=>printPages(hxPrintHtml(S,{mtdRev,todayRev,depBal,adr,revpar,HK,occNow,occEnd,mix,excep,multi:multi?{today:todayO.by,mtd:mtdO.by}:null}),'Hotel Status');
+  $('#hsPr',el).onclick=()=>printPages(hxPrintHtml(S,{mtdRev,todayRev,depBal,adr,revpar,HK,occNow,occEnd,mix,excep,multi:multi?{today:todayO.by,mtd:mtdO.by}:null}),'Hotel Status',{noMail:true});
   $$('#hxSeg button',el).forEach(b=>b.onclick=()=>{HX.range=b.dataset.r;$$('#hxSeg button',el).forEach(x=>x.classList.toggle('on',x===b));$('#hxSumH',el).textContent=`Summary (${HXSUM[HX.range]})`;$('#hxChart',el).innerHTML=hxChartSvg(bd)});
   const closeMenus=()=>$$('.hx-menu',el).forEach(x=>x.hidden=true);
   if($('#hxCv',el)){$('#hxCv',el).onclick=e=>{e.stopPropagation();const o=$('#hxMenuC',el).hidden;closeMenus();$('#hxMenuC',el).hidden=!o};$$('[data-hc]',el).forEach(b=>b.onclick=()=>{HX.cv=b.dataset.hc;render()})}
@@ -10956,7 +10958,7 @@ ${hxAnHtml}
   const lists={stay:['Stay Over',S.stay],arr:['Expect Arrival',S.arrPend],dep:['Expect Departure',S.depPend],ih:['Current In-house',S.ih],parr:['Project Arrival',S.arrProj],pdep:['Project Departure',S.depProj],pocc:['Project Occupied Room',S.occProj]};
   $$('[data-hs]',el).forEach(b=>b.onclick=()=>{const[t,l]=lists[b.dataset.hs];statusList(t,l)});
   $$('[data-hxl]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.hxl,x=(k[0]==='m'?mixL:exceL)[+k.slice(1)];if(x&&x[1].length)statusList(x[0],x[1])});
-  $('#hsRef',el).onclick=()=>{render();toast('Hotel status refreshed')};
+  $('#hsRef',el).onclick=()=>{render();toast('Dashboard refreshed')};
   $('#hsDet',el).onclick=()=>modal('Hotel status – details',hsDetailHTML(S),{w:1150});
 };
 function hxPrintHtml(S,x){HXAB=allBookings();const bd=S.bd,now=new Date(),fitF=a=>a.filter(b=>!S.grp(b)),gp=a=>a.filter(S.grp);
@@ -12806,11 +12808,11 @@ function fitA4(root){if(!root)return;root.querySelectorAll('.a4fit').forEach(pag
 function printPages(html,title,mail){
   const auto=!!(mail&&mail.to&&mail.auto!==false&&/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(mail.to));
   const sub=auto?'Mail sends this document to '+esc(mail.to)+' at once, with a link they can view, print or save.':'Mail opens your mail program with this document. Maha Hub records it as prepared.';
-  const m=modal(title+' – preview',`<div class="btns"><button class="btn gold" id="ppP">${ic('print',16)} Print</button><button class="btn" id="ppM">${ic('mail',16)} Mail</button><span class="bkp-sent" id="ppSentNote" hidden></span></div><div class="ppwrap">${html}</div>`,{w:1000,cls:'ppmodal'});
+  const m=modal(title+' – preview',`<div class="btns"><button class="btn gold" id="ppP">${ic('print',16)} Print</button>${mail&&mail.noMail?'':`<button class="btn" id="ppM">${ic('mail',16)} Mail</button>`}<span class="bkp-sent" id="ppSentNote" hidden></span></div><div class="ppwrap">${html}</div>`,{w:1000,cls:'ppmodal'});
   setTimeout(()=>fitA4(m),40);
   if(window.__ppMail){window.__ppMail=false;setTimeout(()=>{const b=$('#ppM',m);if(b)b.click()},120)}
   $('#ppP',m).onclick=()=>{try{log('Printed: '+title)}catch(e){}const p=$('#print');p.innerHTML=html;document.body.classList.add('printing');fitA4(p);window.print();setTimeout(()=>document.body.classList.remove('printing'),500)};
-  $('#ppM',m).onclick=async()=>{
+  if($('#ppM',m))$('#ppM',m).onclick=async()=>{
     if(!auto){const text=(mail&&mail.body)||((m.querySelector('.ppwrap')&&m.querySelector('.ppwrap').innerText||'').replace(/\n{3,}/g,'\n\n').trim().slice(0,3500));
       prepareMail(Object.assign({doc:title,subject:title+' · '+((H&&H.set&&H.set.name)||''),body:text},mail||{}));return}
     const btn=$('#ppM',m),lbl=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span> Sending...';
