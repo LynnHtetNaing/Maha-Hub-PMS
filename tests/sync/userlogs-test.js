@@ -65,5 +65,5 @@ console.log('userlogs ok');
  if(!src.includes("s.ulogFile=!!($('#p_ulf',box)&&$('#p_ulf',box).checked);"))fail('the switch must be saved');
  // an open tab is told when the site was updated
  if(!src.includes('function watchNewVersion(')||!src.includes("try{watchNewVersion()}catch(e){}ensureMasterProvider();"))fail('new version prompt missing');
- if(!src.includes('A new version of Maha PMS is ready.'))fail('new version text');
+ if(!src.includes('New version ready'))fail('new version text');
  console.log('switch and new-version prompt ok');}

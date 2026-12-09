@@ -2,7 +2,8 @@
 // Lets a hotel pay its own subscription invoice from inside the PMS - "Maha Pay" to the hotel, Stripe underneath,
 // always Maha Hub's own ("billing" purpose) account in maha_stripe_keys. Nothing to set up per hotel: every
 // property uses the same one platform account, the secret key never leaves this server.
-//   POST { action, doc_id, session_id? }
+//   POST { action, doc_id | doc_ids, session_id? }   (doc_ids: up to 12 invoices of one hotel, paid together in ONE charge with VAT added on top)
+//     quote   -> { doc_ids } returns { net, vat, rate, total, currency } - the amounts the page shows and Stripe is charged.
 //     embed   -> { doc_id } same, but the payment form is shown INSIDE the PMS page (Stripe embedded Checkout). Returns
 //                { client_secret, publishable_key }. No payment-method list is sent, so Stripe offers every method switched on in
 //                the Stripe Dashboard that works for the buyer's country and currency (cards, wallets, QR and bank methods).
@@ -39,6 +40,9 @@ const clip = (s: unknown, n: number) => String(s == null ? "" : s).replace(/[\u0
 const ZERO_DECIMAL = new Set(["JPY", "KRW", "VND", "CLP", "ISK", "HUF", "TWD", "UGX", "XOF", "XAF"]);
 const unitAmount = (amount: number, cur: string) => ZERO_DECIMAL.has(cur.toUpperCase()) ? Math.round(amount) : Math.round(amount * 100);
 
+// VAT rate by the hotel's country (percent). Thailand 7%; the other countries are added here later (until then 0).
+const vatRate = (country: unknown): number => { const c = String(country == null ? "" : country).trim().toLowerCase(); return (c === "" || c === "thailand" || c === "th") ? 7 : 0; };
+
 const handle = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return json(req, { error: "method_not_allowed" }, 405);
@@ -54,43 +58,75 @@ const handle = async (req: Request): Promise<Response> => {
 
   let b: any; try { b = await req.json(); } catch { return json(req, { error: "bad_request" }, 400); }
   const action = clip(b.action, 10);
-  if (!["create", "confirm", "embed"].includes(action)) return json(req, { error: "bad_request" }, 400);
-  const docId = clip(b.doc_id, 60);
-  if (!docId) return json(req, { error: "bad_request" }, 400);
+  if (!["create", "confirm", "embed", "quote"].includes(action)) return json(req, { error: "bad_request" }, 400);
+  // one invoice (doc_id) or several (doc_ids, or doc_id with commas): all of ONE hotel, all the same currency, all VAT invoices
+  const rawIds: unknown[] = Array.isArray(b.doc_ids) ? b.doc_ids : String(b.doc_id == null ? "" : b.doc_id).split(",");
+  const ids = [...new Set(rawIds.map((x) => clip(x, 60)).filter(Boolean))].slice(0, 12);
+  if (!ids.length) return json(req, { error: "bad_request" }, 400);
 
-  // the caller must be able to read this hotel's own record (RLS already enforces this on the select itself)
-  const { data: doc } = await userClient.from("maha_billing_docs").select("id,property_id,kind,no,amount,currency,status").eq("id", docId).maybeSingle();
-  if (!doc) return json(req, { error: "property_access_denied" }, 403);
-  if (!["invoice", "subscription"].includes(doc.kind)) return json(req, { error: "bad_request" }, 400);
+  // the caller must be able to read this hotel's own records (RLS already enforces this on the select itself)
+  const { data: docs } = await userClient.from("maha_billing_docs").select("id,property_id,kind,no,amount,currency,status,tax_mode").in("id", ids);
+  if (!docs || docs.length !== ids.length) return json(req, { error: "property_access_denied" }, 403);
+  const doc = docs[0];
+  const curUp = String(doc.currency || "USD").toUpperCase();
+  if (docs.some((d: any) => d.property_id !== doc.property_id || String(d.currency || "USD").toUpperCase() !== curUp || !["invoice", "subscription"].includes(d.kind))) {
+    return json(req, { error: "bad_request" }, 400);
+  }
+  if (docs.some((d: any) => d.tax_mode === "nvat")) return json(req, { error: "non_vat_invoice" }, 409);   // Non-VAT invoices are paid by bank transfer, never by card
 
   const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: key } = await admin.from("maha_stripe_keys").select("secret_key,publishable_key").eq("purpose", "billing").is("property_id", null).maybeSingle();
   const secret = (key && key.secret_key || "").trim();
   if (!secret) return json(req, { error: "not_configured" }, 503);
 
-  const { data: prop } = await admin.from("maha_properties").select("name").eq("id", doc.property_id).maybeSingle();
+  const { data: prop } = await admin.from("maha_properties").select("name,country").eq("id", doc.property_id).maybeSingle();
   const hotelName = clip(prop && prop.name, 120) || "Your hotel";
   const base = (Deno.env.get("MAHA_PMS_BASE") || "https://pms.maha-hub.com/").replace(/\/+$/, "") + "/";
 
+  // VAT is added on top of the net amount of the invoices. The rate is set by the hotel's country (Thailand 7% for now; other countries 0
+  // until their rates are added here). The page never decides the amount: it asks for this quote and Stripe is charged exactly this.
+  const rate = vatRate(prop && prop.country);
+  const netMinor = docs.reduce((t: number, d: any) => t + unitAmount(+d.amount || 0, curUp), 0);
+  const vatMinor = Math.round(netMinor * rate / 100);
+  const major = (m: number) => ZERO_DECIMAL.has(curUp) ? m : Math.round(m) / 100;
+  if (action === "quote") {
+    return json(req, { count: docs.length, currency: curUp, rate, net: major(netMinor), vat: major(vatMinor), total: major(netMinor + vatMinor), paid: docs.filter((d: any) => d.status === "paid").length });
+  }
+  if (docs.some((d: any) => d.status === "paid") && action !== "confirm") return json(req, { error: "already_paid" }, 409);
+
+  const lineItems = (set: (k: string, v: unknown) => void) => {
+    docs.forEach((d: any, i: number) => {
+      set(`line_items[${i}][quantity]`, "1");
+      set(`line_items[${i}][price_data][currency]`, curUp.toLowerCase());
+      set(`line_items[${i}][price_data][unit_amount]`, String(unitAmount(+d.amount || 0, curUp)));
+      set(`line_items[${i}][price_data][product_data][name]`, "Maha Pay – " + (d.kind === "subscription" ? "Subscription" : "Invoice") + " " + d.no);
+      set(`line_items[${i}][price_data][product_data][description]`, hotelName);
+    });
+    if (vatMinor > 0) {
+      const i = docs.length;
+      set(`line_items[${i}][quantity]`, "1");
+      set(`line_items[${i}][price_data][currency]`, curUp.toLowerCase());
+      set(`line_items[${i}][price_data][unit_amount]`, String(vatMinor));
+      set(`line_items[${i}][price_data][product_data][name]`, "VAT " + rate + "%");
+      set(`line_items[${i}][price_data][product_data][description]`, hotelName);
+    }
+  };
+  const idsParam = ids.join(",");
+
   if (action === "embed") {
-    if (doc.status === "paid") return json(req, { error: "already_paid" }, 409);
     const pk = (key && key.publishable_key || "").trim();
     if (!pk) return json(req, { error: "not_configured" }, 503);
-    const cur = String(doc.currency || "USD").toLowerCase();
     const body = new URLSearchParams();
     const set = (k: string, v: unknown) => { if (v != null && v !== "") body.append(k, String(v)); };
     set("mode", "payment");
     set("ui_mode", "embedded");
     set("redirect_on_completion", "if_required");
-    set("return_url", base + "#/sbill.invoices?maha_pay=1&doc=" + encodeURIComponent(doc.id) + "&session_id={CHECKOUT_SESSION_ID}");
+    set("return_url", base + "#/sbill.invoices?maha_pay=1&doc=" + encodeURIComponent(idsParam) + "&session_id={CHECKOUT_SESSION_ID}");
     set("client_reference_id", doc.id);
     set("payment_method_options[card][request_three_d_secure]", "any");   // ask the bank for 3D Secure on every card payment
-    set("line_items[0][quantity]", "1");
-    set("line_items[0][price_data][currency]", cur);
-    set("line_items[0][price_data][unit_amount]", String(unitAmount(+doc.amount || 0, doc.currency)));
-    set("line_items[0][price_data][product_data][name]", "Maha Pay – " + (doc.kind === "subscription" ? "Subscription" : "Invoice") + " " + doc.no);
-    set("line_items[0][price_data][product_data][description]", hotelName);
+    lineItems(set);
     set("metadata[doc_id]", doc.id);
+    set("metadata[doc_ids]", idsParam);
     set("metadata[property_id]", doc.property_id);
     // the payer gets Stripe's own receipt mail (Dashboard > Settings > Customer emails > Successful payments must be on)
     const payer = clip(u.user.email, 200);
@@ -104,10 +140,8 @@ const handle = async (req: Request): Promise<Response> => {
   }
 
   if (action === "create") {
-    if (doc.status === "paid") return json(req, { error: "already_paid" }, 409);
-    const cur = String(doc.currency || "USD").toLowerCase();
-    const successUrl = base + "#/sbill.invoices?maha_pay=1&doc=" + encodeURIComponent(doc.id) + "&session_id={CHECKOUT_SESSION_ID}";
-    const cancelUrl = base + "#/sbill.invoices?maha_pay=cancelled&doc=" + encodeURIComponent(doc.id);
+    const successUrl = base + "#/sbill.invoices?maha_pay=1&doc=" + encodeURIComponent(idsParam) + "&session_id={CHECKOUT_SESSION_ID}";
+    const cancelUrl = base + "#/sbill.invoices?maha_pay=cancelled&doc=" + encodeURIComponent(idsParam);
     const body = new URLSearchParams();
     const set = (k: string, v: unknown) => { if (v != null && v !== "") body.append(k, String(v)); };
     set("mode", "payment");
@@ -118,12 +152,9 @@ const handle = async (req: Request): Promise<Response> => {
     set("payment_method_types[0]", "card");
     const payer2 = clip(u.user.email, 200);
     if (payer2) { set("customer_email", payer2); set("payment_intent_data[receipt_email]", payer2); }
-    set("line_items[0][quantity]", "1");
-    set("line_items[0][price_data][currency]", cur);
-    set("line_items[0][price_data][unit_amount]", String(unitAmount(+doc.amount || 0, doc.currency)));
-    set("line_items[0][price_data][product_data][name]", "Maha Pay – " + (doc.kind === "subscription" ? "Subscription" : "Invoice") + " " + doc.no);
-    set("line_items[0][price_data][product_data][description]", hotelName);
+    lineItems(set);
     set("metadata[doc_id]", doc.id);
+    set("metadata[doc_ids]", idsParam);
     set("metadata[property_id]", doc.property_id);
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded" }, body,
@@ -142,12 +173,16 @@ const handle = async (req: Request): Promise<Response> => {
   const session = await res.json().catch(() => ({}));
   if (!res.ok) return json(req, { error: "send_failed" }, 502);
   const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
-  if (doc.status === "paid" && session.client_reference_id === doc.id) return json(req, { sent: 1, paid: true });
-  if (paid && session.client_reference_id === doc.id && doc.status !== "paid") {
+  // the session must be for exactly these invoices (never trust the address alone)
+  const sIds = String((session.metadata && (session.metadata.doc_ids || session.metadata.doc_id)) || session.client_reference_id || "").split(",").map((x: string) => x.trim()).filter(Boolean);
+  const same = ids.length === sIds.length && ids.every((x) => sIds.includes(x));
+  if (!same) return json(req, { sent: 1, paid: false });
+  if (docs.every((d: any) => d.status === "paid")) return json(req, { sent: 1, paid: true });
+  if (paid) {
     const payer = clip((session.customer_details && session.customer_details.email) || session.customer_email || u.user.email, 200);
-    await markPaidAndMail(admin, doc.id, payer, "Maha Pay");
+    for (const d of docs) if (d.status !== "paid") await markPaidAndMail(admin, d.id, payer, "Maha Pay");
   }
-  return json(req, { sent: 1, paid: paid && session.client_reference_id === doc.id });
+  return json(req, { sent: 1, paid });
 };
 
 Deno.serve(async (req) => {

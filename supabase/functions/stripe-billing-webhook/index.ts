@@ -30,10 +30,12 @@ Deno.serve(async (req) => {
   let ev: any; try { ev = JSON.parse(raw); } catch { return new Response("bad_request", { status: 400 }); }
   if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
     const s = (ev.data && ev.data.object) || {};
-    const docId = String(s.client_reference_id || (s.metadata && s.metadata.doc_id) || "");
-    if (docId && (s.payment_status === "paid" || s.payment_status === "no_payment_required")) {
+    // one payment can settle several invoices (metadata.doc_ids, comma separated)
+    const docIds = String((s.metadata && (s.metadata.doc_ids || s.metadata.doc_id)) || s.client_reference_id || "").split(",").map((x: string) => x.trim()).filter(Boolean).slice(0, 12);
+    if (docIds.length && (s.payment_status === "paid" || s.payment_status === "no_payment_required")) {
       const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
-      await markPaidAndMail(admin, docId, String((s.customer_details && s.customer_details.email) || s.customer_email || ""), "Maha Pay");
+      const payer = String((s.customer_details && s.customer_details.email) || s.customer_email || "");
+      for (const id of docIds) await markPaidAndMail(admin, id, payer, "Maha Pay");
     }
   }
   return new Response("ok");
