@@ -63,10 +63,10 @@ T('each Hotel Setup subtitle page has its own icon in the title (not the same fo
     .every(k => src.includes(`'${k}':`)));
 
 T('a Hotel Setup subtitle page (hset.*) shows its section once, under the page\'s own title - no second numbered heading or blurb, and no box nested inside another box',
-  src.includes('let SEC_BARE=false;') &&
-  src.includes("const secHead=(t,d)=>SEC_BARE?'':`<h2 class=\"sut\">${esc(t)}</h2>${d?`<p class=\"sub\">${d}</p>`:''}`;") &&
+  src.includes('let SEC_BARE=false,SEC_PART=false;') &&
+  src.includes("const secHead=(t,d)=>SEC_BARE?'':SEC_PART?") && src.includes("</h2>${d?`<p class=\"sub\">${d}</p>`:''}`;") &&
   src.includes("el.innerHTML=pageHead(title)+'<div id=\"hsBox\"></div>';\n  SEC_BARE=true;SEC[k]($('#hsBox',el))}});") &&
-  src.includes("ck=propertyChecks(H),ok=k=>{const c=ck.find(x=>x.k===k);return c?c.ok:null};SEC_BARE=false;"));
+  src.includes("SEC_BARE=st.parts.length===1;SEC_PART=st.parts.length>1;try{SEC[k](d)}finally{SEC_PART=false;SEC_BARE=false}"));
 
 T('Terms & Conditions as a Hotel Setup subtitle page drops the embedded page\'s own duplicate title and hotel picker, keeping just the editor',
   src.includes("terms(box){VIEWS['prov.terms'](box);if(SEC_BARE){const ph=box.querySelector('.phead');if(ph)ph.remove()}else box.insertAdjacentHTML('afterbegin',secHead('15. Terms & Conditions'))},"));
