@@ -199,7 +199,7 @@ T('starting number is never lower than the highest number already issued', /high
   T('someone who is not the provider cannot save', R.calls.length === 0 && R.saved() === 0 && R.Hs.set.invMode === undefined);
   const setStaffView = src.slice(src.indexOf("VIEWS['set.hotel']="), src.indexOf("VIEWS['set.hotel']=") + 6000);
   T('the hotel settings of the hotel\'s own staff do not have it', !/tiref|Tax Invoice Reference|d_inv/.test(setStaffView));
-  T('only the provider\'s property setup can open it (SEC is used by the provider setup and the provider Direct booking page only)', /VIEWS\['prov\.setup'\]/.test(src) && (src.match(/SEC\[SET_SEC\]/g) || []).length === 1);
+  T('only the provider\'s property setup can open it (SEC is used by the provider setup and the provider Direct booking page only)', /VIEWS\['prov\.setup'\]/.test(src) && (src.match(/SEC\[k\]\(d\)/g) || []).length === 1);
 
   /* Standard / switching / without the cloud */
   R = await runSection({});
