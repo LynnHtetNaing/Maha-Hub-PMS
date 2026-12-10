@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="5d41334ecd">
+<meta name="maha-build" content="8875b6f006">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -5272,9 +5272,9 @@ const ProvAdmin={
     return d;
   },
   async createHotel(o){
-    const d=await this.call({action:'create_hotel',organization_name:o.name,property_name:o.name,property_code:o.code,username:o.user,email:o.email,role:'property_admin',chain_code:o.chain||undefined});
+    const d=await this.call({action:'create_hotel',organization_name:o.name,property_name:o.name,property_code:o.code,username:o.user||undefined,email:o.email||undefined,role:'property_admin',chain_code:o.chain||undefined});
     const h=emptyHotel({code:o.code,name:o.name,cur:o.cur,bd:o.bd,tz:o.tz});
-    h.users.push(mkUser('u'+uid(),o.user,'Owner','Manager',randomSecret()));shapeHotel(h);DB.hotels[o.code]=h;
+    if(o.user)h.users.push(mkUser('u'+uid(),o.user,'Owner','Manager',randomSecret()));shapeHotel(h);DB.hotels[o.code]=h;
     await ProvSync.adopt(o.code,d.property_id);
     return d;
   },
@@ -14262,7 +14262,7 @@ function ppRowHtml(u,edit){
 }
 function ppListHtml(edit){
   const rows=H.users.filter(ppShown);
-  return rows.length?rows.map(u=>ppRowHtml(u,edit)).join(''):'<tr><td colspan="'+(edit?7:6)+'" class="empty">No one matches. Change the search or the filters.</td></tr>';
+  return rows.length?rows.map(u=>ppRowHtml(u,edit)).join(''):'<tr><td colspan="'+(edit?7:6)+'" class="empty">'+(H.users.length?'No one matches. Change the search or the filters.':'No users yet. Add the first one here.')+'</td></tr>';
 }
 const ppOpen=g=>{PP.open=PP.open||{'Hotel systems':true};return !!PP.open[g]};
 function ppGroup(name,count,rowsHtml){return '<div class="ugrp" data-g="'+esc(name)+'"><div class="ppg" data-ppg="'+esc(name)+'" role="button" tabindex="0" aria-expanded="'+(ppOpen(name)?'true':'false')+'"><span>'+esc(name)+'</span><span class="ppcnt">'+esc(count)+'</span><span class="ppcar">▾</span></div><div class="ppgb"'+(ppOpen(name)?'':' hidden')+'>'+rowsHtml+'</div></div>'}
@@ -15308,17 +15308,20 @@ VIEWS['prov.functions']=el=>{
 function newPropertyForm(){if(!provOnly())return;
   const m=modal('Create new property',`<div class="form2">${fld('Hotel code (unique, e.g. BKK02)',`<input id="npC" autocapitalize="characters" autofocus>`)}${fld('Hotel name',`<input id="npN">`)}
    ${fld('Currency',`<select id="npCur">${Object.keys(CUR_WORDS).map(c=>opt(c,c+(CUR_WORDS[c][2]?' – '+CUR_WORDS[c][2]:''),'THB')).join('')}</select>`)}${fld('First business date',`<input type="date" id="npBd" value="${todayZ()}">`)}${fld('Time zone',`<select id="npTz">${tzOptions('Asia/Bangkok')}</select>`)}${MahaAuth.on()?fld('Chain / Group (optional)',`<select id="npCh"><option value="">None (stand-alone hotel)</option></select>`):''}
-   ${fld('Owner / manager username (unique across all hotels)',`<input id="npU" autocapitalize="none" placeholder="e.g. bkk02.manager">`)}${MahaAuth.on()?fld('Owner / manager email (a set-password link is emailed)',`<input id="npP" type="email" autocapitalize="none">`):fld('Temporary password (8+ characters)',`<input id="npP">`)}</div>
-   <div class="sub">The property starts empty. You then fill in its setup title by title and activate it when everything is ready.</div><div class="err" id="npE"></div><div class="btns"><button class="btn gold" id="npS">Create property</button></div>`,{w:640});
+   ${fld('Owner / manager username (optional, unique across all hotels)',`<input id="npU" autocapitalize="none" placeholder="e.g. bkk02.manager">`)}${MahaAuth.on()?fld('Owner / manager email (optional, a set-password link is emailed)',`<input id="npP" type="email" autocapitalize="none">`):fld('Temporary password (optional, 8+ characters)',`<input id="npP">`)}</div>
+   <div class="sub">Both can be left empty and added later under Staff &amp; permissions. The property starts empty. You then fill in its setup title by title and activate it when everything is ready.</div><div class="err" id="npE"></div><div class="btns"><button class="btn gold" id="npS">Create property</button></div>`,{w:640});
   if($('#npCh',m))ChainInfo.load().then(info=>{$('#npCh',m).innerHTML='<option value="">None (stand-alone hotel)</option>'+info.chains.map(c=>opt(c.chain_code,chainLabel(c),'')).join('')},()=>{});
   $('#npS',m).onclick=()=>{const c=$('#npC',m).value.trim().toUpperCase(),n=$('#npN',m).value.trim(),u=$('#npU',m).value.trim().toLowerCase(),p=$('#npP',m).value,e=$('#npE',m);
     if(!/^[A-Z0-9]{3,10}$/.test(c)){e.textContent='Hotel code: 3 to 10 letters or numbers.';return}if(DB.hotels[c]){e.textContent='This hotel code already exists.';return}
-    if(!n){e.textContent='Enter the hotel name.';return}if(!/^[a-z0-9._-]{3,20}$/.test(u)){e.textContent='Username: 3 to 20 letters, numbers, dot, dash or underscore.';return}
-    if(usernameTaken(u)){e.textContent='This username is already used in another hotel.';return}if(MahaAuth.on()){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p)){e.textContent='Enter a valid email address for the owner / manager.';return}
+    if(!n){e.textContent='Enter the hotel name.';return}
+    const noOwner=!u&&!p.trim();
+    if(!noOwner&&(!u||!p.trim())){e.textContent='Enter both the username and the '+(MahaAuth.on()?'email':'password')+', or leave both empty.';return}
+    if(!noOwner&&!/^[a-z0-9._-]{3,20}$/.test(u)){e.textContent='Username: 3 to 20 letters, numbers, dot, dash or underscore.';return}
+    if(!noOwner&&usernameTaken(u)){e.textContent='This username is already used in another hotel.';return}if(MahaAuth.on()){if(!noOwner&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p)){e.textContent='Enter a valid email address for the owner / manager.';return}
       e.textContent='Creating the hotel and its login...';
-      ProvAdmin.createHotel({code:c,name:n,user:u,email:p.trim().toLowerCase(),cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value,chain:($('#npCh',m)&&$('#npCh',m).value)||''}).then(d=>{openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.setup');if(d&&d.invitation_sent===false){toast(c+' created, but the email could not be sent now. Use Reset password on the owner login in a few minutes.');return}toast(`${c} created. A set-password email was sent to the owner / manager.`)},err=>{e.textContent=ProvAdmin.msg(err)});return}
-    if(p.length<8){e.textContent='The password needs at least 8 characters.';return}
-    const h=emptyHotel({code:c,name:n,cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value});h.users.push(mkUser('u'+uid(),u,'Owner','Manager',p));shapeHotel(h);DB.hotels[c]=h;
+      ProvAdmin.createHotel({code:c,name:n,user:noOwner?'':u,email:noOwner?'':p.trim().toLowerCase(),cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value,chain:($('#npCh',m)&&$('#npCh',m).value)||''}).then(d=>{openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.setup');if(noOwner){toast(c+' created, no users yet. Add the first one under Staff & permissions.');return}if(d&&d.invitation_sent===false){toast(c+' created, but the email could not be sent now. Use Reset password on the owner login in a few minutes.');return}toast(`${c} created. A set-password email was sent to the owner / manager.`)},err=>{e.textContent=ProvAdmin.msg(err)});return}
+    if(!noOwner&&p.length<8){e.textContent='The password needs at least 8 characters.';return}
+    const h=emptyHotel({code:c,name:n,cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value});if(!noOwner)h.users.push(mkUser('u'+uid(),u,'Owner','Manager',p));shapeHotel(h);DB.hotels[c]=h;
     openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.setup');toast(`${c} created. Fill in property setup title by title. Access and other systems are under Setup.`)}}
 
 /* ---------- Setup checks (activation) ---------- */
@@ -15649,7 +15652,7 @@ const SEC={
    paint()},
  activate(box){const ck=setupChecks(H),all=ck.every(c=>c.ok);
    box.innerHTML=secHead('17. Review & activate','Staff of this hotel can sign in only when it is active. Staff access and direct booking are under Setup, not in this hotel file.')+`<div class="panel pad"><table class="grid kv">${ck.map(c=>`<tr><td>${esc(c.t)}</td><td class="n">${c.ok?'<span class="pill g">Ready</span>':`<button class="btn sm" data-fix="${c.k}">Fix</button>`}</td></tr>`).join('')}</table>
-   <div class="btns">${H.active!==false?`<button class="btn red" id="acOff">Deactivate hotel</button>`:`<button class="btn gold" id="acOn" ${all?'':'disabled'}>Activate hotel</button>`}</div>${all||H.active!==false?'':'<p class="sub">Finish every item to activate. Staff and direct booking open under Setup.</p>'}</div>`;
+   <div class="btns">${H.active!==false?`<button class="btn red" id="acOff">Deactivate hotel</button>`:`<button class="btn gold" id="acOn" ${all?'':'disabled'}>Activate hotel</button>`}</div>${all||H.active!==false?'':'<p class="sub">Finish every item to activate. Staff and direct booking open under Setup.</p>'}${(H.users||[]).length?'':'<p class="sub">No staff yet. Add at least one under Staff &amp; permissions before the hotel starts.</p>'}</div>`;
    $$('[data-fix]',box).forEach(b=>b.onclick=()=>{const k=b.dataset.fix;if(k==='staff'){go('prov.perms');return}if(k==='google'){go('prov.google');return}SET_SEC=k;render()});
    if($('#acOn',box))$('#acOn',box).onclick=()=>{if(!provOnly())return;H.active=true;H.activatedAt=Date.now();provLog(`Activated ${H.code}`);saved(`${H.code} is active. Its staff can now sign in.`)};
    if($('#acOff',box))$('#acOff',box).onclick=async ()=>{if(!provOnly())return;if(!await dlgConfirm('Deactivate this hotel? Its staff will not be able to sign in.'))return;H.active=false;provLog(`Deactivated ${H.code}`);saved()}}

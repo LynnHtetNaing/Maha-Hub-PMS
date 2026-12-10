@@ -6,7 +6,7 @@
 // Keep this function JWT-protected. Never put service-role credentials in browser code.
 //
 // Actions (body.action; omitted = create_hotel):
-//   create_hotel     organization_name|organization_id, property_name, property_code, username, email, role
+//   create_hotel     organization_name|organization_id, property_name, property_code, username, email, role (username and email are optional TOGETHER: both empty = the property is created with no users, staff are added later with add_staff)
 //   add_staff        property_code, username, email, role
 //   set_active       username, active (boolean)     - disables/enables sign-in immediately
 //   reset_password   username                       - emails a set-password link to the staff member
@@ -190,7 +190,7 @@ const handle = async (req: Request): Promise<Response> => {
       else if (action === "forget_my_devices") event = ok ? "admin_devices_forgotten" : "admin_devices_forget_failed";
       else if (action === "forget_devices") event = ok ? "trusted_devices_reset" : "trusted_devices_reset_failed";
       if (ok && b.invitation_sent === false) detail = "email not sent: " + String(b.invitation_error ?? "");
-      if (ok && action === "create_hotel") detail = (detail ? detail + "; " : "") + "owner " + username;
+      if (ok && action === "create_hotel") detail = (detail ? detail + "; " : "") + (username ? "owner " + username : "no owner yet");
       if (ok && action === "set_invoice_scope") detail = b.invoice_scope === "chain" ? "one series for the whole chain" : "one series per hotel";
       if (ok && action === "set_invoice_format") detail = b.invoice_mode === "manual" ? "Manual" : "Standard";
       if (ok && action === "move_hotel") detail = "to " + (str("chain_code").toUpperCase() || "stand-alone");
@@ -305,15 +305,36 @@ const handle = async (req: Request): Promise<Response> => {
     const organizationName = str("organization_name");
     const propertyName = str("property_name");
     const propertyCode = str("property_code").toUpperCase();
+    const hasOwner = !!(username || email);
     if ((!requestedOrgId && (organizationName.length < 2 || organizationName.length > 160)) ||
         (requestedOrgId && !UUID.test(requestedOrgId)) ||
         propertyName.length < 2 || propertyName.length > 160 ||
-        !CODE.test(propertyCode) || !USERNAME.test(username) || !EMAIL.test(email) || email.length > 254) {
+        !CODE.test(propertyCode) || (hasOwner && (!USERNAME.test(username) || !EMAIL.test(email) || email.length > 254))) {
       return respond({ error: "invalid_fields" }, 400);
     }
     const { data: codeTaken } = await admin.from("maha_properties").select("id").eq("property_code", propertyCode).maybeSingle();
     if (codeTaken) return respond({ error: "property_code_taken" }, 409);
-    if (await usernameTaken(username)) return respond({ error: "username_taken" }, 409);
+    if (hasOwner && await usernameTaken(username)) return respond({ error: "username_taken" }, 409);
+
+    if (!hasOwner) {
+      // no owner login yet: only the organization (when new) and the property are created
+      let orgId = requestedOrgId;
+      let madeOrg = false;
+      if (!orgId) {
+        const { data: o, error: oe } = await admin.from("maha_organizations").insert({ name: organizationName, owner_user_id: ownerId }).select("id").single();
+        if (oe || !o) return respond({ error: "provisioning_failed" }, 400);
+        orgId = o.id as string; madeOrg = true;
+      } else {
+        const { data: o } = await admin.from("maha_organizations").select("id").eq("id", orgId).eq("owner_user_id", ownerId).maybeSingle();
+        if (!o) return respond({ error: "forbidden" }, 403);
+      }
+      const { data: p, error: pe } = await admin.from("maha_properties").insert({ organization_id: orgId, name: propertyName, property_code: propertyCode }).select("id").single();
+      if (pe || !p) {
+        if (madeOrg) await admin.from("maha_organizations").delete().eq("id", orgId);
+        return respond({ error: pe?.code === "23505" ? "duplicate_property_or_username" : "provisioning_failed" }, pe?.code === "23505" ? 409 : 400);
+      }
+      return respond({ ok: true, organization_id: orgId, property_id: p.id, role, no_owner: true }, 201);
+    }
 
     const result = await createAccountThen(async (userId) => {
       const r = await admin.rpc("maha_provision_hotel", {
