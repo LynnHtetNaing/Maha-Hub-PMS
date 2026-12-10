@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="31275604ad">
+<meta name="maha-build" content="5d41334ecd">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -8677,9 +8677,9 @@ const PROV_MENU=[
  {t:'Whole system',items:[['Systems & Access','prov.systems'],['Booking Engine','prov.be.console'],['Chains / Groups','prov.chains'],['Code catalog (all hotels)','prov.catalog'],['System rules','prov.rules'],['Security Center','prov.security'],['Backup & migration','prov.backup'],['Maha Pay — Billing','prov.mahapay']]},
  {t:'Team & records',items:[['Admin team','prov.team'],['CRM team','prov.crmteam'],['CRM','prov.crm'],['Announcements','prov.announce'],['Help & Support','prov.help'],['Non-VAT Setting','prov.nonvat'],['Admin logs','prov.adminlogs'],['Recycle bin','prov.recycle']]},
  {t:'Account',items:[[MahaAuth.on()?'My profile':'My account & security','prov.account']]}];
-const PROV_WS_VIEWS=['prov.setup','prov.perms','prov.functions','prov.google','prov.be.profile','prov.be.inventory','prov.be.rates','prov.be.bookings','prov.be.amenities','prov.be.policies','prov.be.photos','prov.be.pending','prov.be.channels','prov.be.promotions','prov.be.allotment','prov.be.guestCountry','prov.be.reports','prov.be.emailAlerts','prov.be.theme','prov.be.bookButton','prov.distribution','prov.stripe','prov.billing','prov.approvals','prov.amend','prov.log','prov.userlogs','prov.terms'];
+const PROV_WS_VIEWS=['prov.setup','prov.perms','prov.shifts','prov.functions','prov.google','prov.be.profile','prov.be.inventory','prov.be.rates','prov.be.bookings','prov.be.amenities','prov.be.policies','prov.be.photos','prov.be.pending','prov.be.channels','prov.be.promotions','prov.be.allotment','prov.be.guestCountry','prov.be.reports','prov.be.emailAlerts','prov.be.theme','prov.be.bookButton','prov.distribution','prov.stripe','prov.billing','prov.approvals','prov.amend','prov.log','prov.userlogs','prov.terms'];
 const PROV_WS_MENU=[
- {t:'Hotel',items:[['Hotel Setup','prov.setup'],['Staff & permissions','prov.perms'],['Functions & plan','prov.functions']]},
+ {t:'Hotel',items:[['Hotel Setup','prov.setup'],['Staff & permissions','prov.perms'],['Shifts','prov.shifts'],['Functions & plan','prov.functions']]},
  {t:'Booking Engine',items:[['Booking Engine Profile','prov.be.profile'],['Room Types & Inventory','prov.be.inventory'],['Rate Plans','prov.be.rates'],['Amenities','prov.be.amenities'],['Policies & Notices','prov.be.policies'],['Photos','prov.be.photos'],['Booking Engine Bookings','prov.be.bookings'],['Channel Rates','prov.be.channels'],['Promotions & Discount Codes','prov.be.promotions'],['Central Allotment','prov.be.allotment'],['Guest Country Set Up','prov.be.guestCountry'],['Reports','prov.be.reports'],['Email Alerts','prov.be.emailAlerts'],['Booking Theme','prov.be.theme'],['Booking Button Code','prov.be.bookButton']]},
  {t:'Connections',items:[['Distribution (Google Hotels)','prov.distribution'],['Stripe payments (this hotel)','prov.stripe']]},
  {t:'Billing',items:[['Hotel Billing','prov.billing']]},
@@ -9860,7 +9860,9 @@ let lgProvider=false,lgShift=null,lgTargetSys=null,lgPickAnim=null,fails=0,lockU
 const IS_APP=document.documentElement.classList.contains('is-app');   /* the installed phone app: no system chooser, a welcome layer first, a Property ID line */
 let APPW_DONE=false;
 /* Everywhere a shift is SHOWN (reports, logs, tables, headers) it is the letter only: M, A or N. Only the sign-in list shows the full name. */
-function sh1(n){const d=SHIFT_DEFS.find(x=>x[0]===n);return d?d[1]:(n==null?'':String(n))}
+function sh1(n){const d=SHIFT_DEFS.find(x=>x[0]===n);if(d)return d[1];try{const c=((typeof H!=='undefined'&&H&&H.shiftCodes)||[]).find(x=>x.name===n&&x.code);if(c)return c.code}catch(e){}return n==null?'':String(n)}
+/* the shifts a hotel added in the Provider console (Morning, Afternoon and Night are always there) */
+const extraShifts=h=>((h&&h.shiftCodes)||[]).filter(c=>c&&c.name&&c.name!=='Off'&&c.from&&c.to&&!SHIFT_DEFS.some(d=>d[0]===c.name));
 const SHIFT_DEFS=[['Morning','M','06:00','14:00'],['Afternoon','A','14:00','22:00'],['Night','N','22:00','06:00']];
 const shiftLabel=(d,p)=>d[0]+' Shift ('+d[1]+') - '+(p?p.from:d[2])+' - '+(p?p.to:d[3]);
 function shiftPeriod(h,name){const c=((h&&h.shiftCodes)||[]).find(x=>x.name===name&&x.from&&x.to),d=SHIFT_DEFS.find(x=>x[0]===name);return c?{from:c.from,to:c.to}:(d?{from:d[2],to:d[3]}:null)}
@@ -9880,7 +9882,7 @@ function nightBlockedNow(h){if(!h||!h.set||!h.set.bd)return false;const t=tzp(Da
   return true}
 async function shiftCheckOk(h,name){if(shiftFitsNow(h,name))return true;
   if(name==='Morning'&&ruleOn(h,'morningFirstAfterCloseDay')&&morningFirstLocked(h))return true;   /* Morning is the only shift allowed now (after the Close Day): no question */
-  const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone());return !!(await shiftAsk(name,p,t))}
+  const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone()),cc=((h.shiftCodes||[]).find(x=>x.name===name)||{}).code;return !!(await shiftAsk(name,p,t,cc))}
 /* The Shift drop-down on the sign-in page is our own list (the browser draws its own list in its own colours and ignores Dark). The real <select id="lgShiftSel">
    stays (hidden) as the place that keeps the value, so everything that reads it keeps working. */
 function shddSync(){const sel=$('#lgShiftSel'),lb=$('#shLbl');if(!sel||!lb)return;const ph=!sel.value,o=sel.options[sel.selectedIndex];lb.textContent=ph||!o?'Select your shift':o.textContent.replace(/\s+/g,' ').trim();lb.classList.toggle('shph',ph)}
@@ -9898,10 +9900,10 @@ function shddBind(){const b=$('#shBtn'),l=$('#shList');if(!b||!l)return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open)shddOpen();const it=items();if(!it.length)return;let i=it.indexOf(cur());i=e.key==='ArrowDown'?Math.min(it.length-1,i+1):Math.max(0,i<0?0:i-1);it.forEach(x=>x.classList.remove('hl'));it[i].classList.add('hl');it[i].scrollIntoView({block:'nearest'});return}
     if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!open){shddOpen();return}if(cur())shddPick(cur());else shddClose()}}}
 /* The question when a shift is chosen outside its period: what was chosen next to the time now, Choose again or Yes. Escape or a click outside = Choose again. */
-function shiftAsk(name,p,t){return new Promise(res=>{
+function shiftAsk(name,p,t,code){return new Promise(res=>{
   const d=SHIFT_DEFS.find(x=>x[0]===name),w=document.createElement('div');w.className='shq-wrap'+(lgDark()?' shq-dk':'');
   w.innerHTML=`<div class="shq" role="alertdialog" aria-modal="true" aria-labelledby="shqT"><div class="shq-top"><span class="shq-ic">${LG_CLOCK}</span><div><b id="shqT">Check your shift</b><small>This shift is outside its time</small></div></div>
-    <div class="shq-body"><div class="shq-cards"><div class="shq-card"><small>You chose</small><b>${esc(name)} Shift${d?' ('+d[1]+')':''}</b><span>${esc(p.from)} - ${esc(p.to)}</span></div><div class="shq-card now"><small>Time now</small><b>${esc(t.h)}:${esc(t.mi)}</b><span>hotel time</span></div></div>
+    <div class="shq-body"><div class="shq-cards"><div class="shq-card"><small>You chose</small><b>${esc(name)} Shift${d?' ('+d[1]+')':code?' ('+esc(code)+')':''}</b><span>${esc(p.from)} - ${esc(p.to)}</span></div><div class="shq-card now"><small>Time now</small><b>${esc(t.h)}:${esc(t.mi)}</b><span>hotel time</span></div></div>
     <p class="shq-q">Is this the shift you want to open?</p></div>
     <div class="shq-btns"><button type="button" class="shq-no">Choose again</button><button type="button" class="shq-yes">Yes, open ${esc(name)}</button></div></div>`;
   document.body.appendChild(w);
@@ -10000,6 +10002,8 @@ function showLogin(msg){
   /* the Shift line: the person must choose one (the one that fits the time now is marked); nothing is chosen for them */
   const nowShift=suggestShift();
   const paintShiftOptions=()=>{const sel=$('#lgShiftSel');if(!sel)return;const f=findStaff($('#lgUser').value.trim().toLowerCase()),night=!!(f&&nightOkFor(f.u,f.h)),mf=!!(f&&ruleOn(f.h,'morningFirstAfterCloseDay')&&morningFirstLocked(f.h));
+    sel.querySelectorAll('option[data-x]').forEach(o=>o.parentNode.removeChild(o));
+    if(f&&f.h)extraShifts(f.h).forEach(c=>{const o=document.createElement('option');o.value=c.name;o.dataset.x='1';o.textContent=c.name+' Shift ('+c.code+') - '+c.from+' - '+c.to;o.disabled=mf;sel.appendChild(o)});
     [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(mf&&d[0]!=='Morning')||(d[0]==='Night'&&f&&(!night||(ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h))))});
     if(mf)lgShift='Morning';   /* the only choice: it is chosen for the person */
     {const nt=$('#shNote');if(nt){nt.hidden=!mf;nt.textContent=mf?'Close Day was done. Sign in as Morning first.':''}}
@@ -14031,7 +14035,7 @@ function areaMenu(src){
   if(se&&se.provider){
     let pm=true;try{provMasterLoad();pm=provMaster()}catch(e){}
     const base=pm?src:src.map(g=>g.items?Object.assign({},g,{items:g.items.filter(it=>!MASTER_VIEWS.includes(it[1]))}):g);
-    if(provWsOn()&&H&&H.set&&!hubOn(H))return base.map(g=>g.items?Object.assign({},g,{items:g.items.filter(it=>!['prov.setup','prov.functions','prov.enter'].includes(it[1]))}):g);
+    if(provWsOn()&&H&&H.set&&!hubOn(H))return base.map(g=>g.items?Object.assign({},g,{items:g.items.filter(it=>!['prov.setup','prov.functions','prov.shifts','prov.enter'].includes(it[1]))}):g);
     if(!se.inHotel)return base;
     return curArea()==='back'?ADMIN_BACKEND_MENU():base.filter(m=>m.t!=='Setup')}
   if(!se)return src;
@@ -14385,6 +14389,30 @@ function usersPage(el,prov){
   }
 }
 VIEWS['prov.perms']=el=>usersPage(el,true);
+/* ---------- Provider console > Shifts: the time of Morning / Afternoon / Night and the extra shifts of ONE hotel ---------- */
+VIEWS['prov.shifts']=el=>{
+  if(!(DB.session&&DB.session.provider)){el.innerHTML='<div class="empty">The provider opens this page.</div>';return}
+  if(DB.session.inHotel){el.innerHTML=pageHead('Shifts')+'<div class="panel pad"><p>Leave the hotel first. Shifts are set from the provider console, for that hotel.</p><button class="btn" id="psLeave">Back to provider console</button></div>';$('#psLeave',el).onclick=()=>go('prov.exit');return}
+  if(!H){const first=Object.values(DB.hotels)[0];if(first){H=first;DB.session.hotel=first.code}}
+  if(!H){el.innerHTML=pageHead('Shifts')+'<div class="empty">Create a property first.</div>';return}
+  shapeHotel(H);const h=H;
+  const base=SHIFT_DEFS.map(d=>{const p=shiftPeriod(h,d[0])||{from:d[2],to:d[3]};return {code:(((h.shiftCodes||[]).find(x=>x.name===d[0]))||{}).code||d[1],name:d[0],from:p.from,to:p.to,fixed:true}});
+  let rows=base.concat(extraShifts(h).map(c=>({code:c.code,name:c.name,from:c.from,to:c.to,fixed:false})));
+  const paint=()=>{
+    el.innerHTML=pageHead('Shifts')+`<div class="panel pad"><h3>Shifts of ${esc(h.set.name)} (${esc(h.code)})</h3><p class="sub">Time of each shift for this hotel only. Staff sign-in and the Check your shift question use these times.</p>
+      <table class="tbl"><tr><th>Code</th><th>Name</th><th>From</th><th>To</th><th></th></tr>${rows.map((r,i)=>`<tr><td><input data-i="${i}" data-k="code" maxlength="2" value="${esc(r.code)}" style="width:54px;text-transform:uppercase"></td><td>${r.fixed?`<b>${esc(r.name)}</b>`:`<input data-i="${i}" data-k="name" maxlength="20" value="${esc(r.name)}" style="width:150px">`}</td><td><input type="time" data-i="${i}" data-k="from" value="${esc(r.from)}"></td><td><input type="time" data-i="${i}" data-k="to" value="${esc(r.to)}"></td><td>${r.fixed?'':`<button type="button" class="btn sm ghost" data-del="${i}">Remove</button>`}</td></tr>`).join('')}</table>
+      <div class="btns" style="justify-content:flex-start;gap:8px;margin-top:10px"><button type="button" class="btn sm ghost" id="psAdd">+ Add shift</button><button type="button" class="btn sm gold" id="psSave">Save shifts</button></div><div class="sub" id="psErr" style="color:#b3261e"></div></div>`;
+    $$('[data-i]',el).forEach(e=>e.oninput=()=>{rows[+e.dataset.i][e.dataset.k]=e.dataset.k==='code'?e.value.toUpperCase():e.value});
+    $$('[data-del]',el).forEach(b=>b.onclick=()=>{rows.splice(+b.dataset.del,1);paint()});
+    $('#psAdd',el).onclick=()=>{rows.push({code:'',name:'',from:'08:00',to:'16:00',fixed:false});paint()};
+    $('#psSave',el).onclick=()=>{const E=$('#psErr',el);E.textContent='';const names=rows.map(r=>r.name.trim().toLowerCase()),codes=rows.map(r=>r.code.trim().toUpperCase());
+      if(rows.some(r=>!r.code.trim()||!r.name.trim()||!r.from||!r.to)){E.textContent='Every shift needs a code, a name and both times.';return}
+      if(new Set(names).size!==names.length||new Set(codes).size!==codes.length||codes.includes('O')||names.includes('off')){E.textContent='Names and codes must be different from each other (O is the Off code).';return}
+      if(rows.some(r=>r.from===r.to)){E.textContent='From and To cannot be the same time.';return}
+      const off=(h.shiftCodes||[]).find(x=>x.name==='Off')||{code:'O',name:'Off',from:'',to:''};
+      h.shiftCodes=rows.map(r=>({code:r.code.trim().toUpperCase(),name:r.name.trim(),from:r.from,to:r.to})).concat([off]);
+      provLog('Shifts of hotel '+h.code+' saved: '+rows.map(r=>r.name+' '+r.from+'-'+r.to).join(', '));saveDB();toast('Shifts saved for '+h.code+'.');paint()}};
+  paint()};
 /* The same People & access screen as a pop-up, for "Manage users" on Systems & Access - no need to enter the
    hotel's PMS backend (openHotel/go('prov.perms')) just to open or lock one person's systems. H is swapped to
    this hotel only while the pop-up is open, and restored the moment it closes. */
