@@ -33,7 +33,10 @@ T('unpaid invoices are listed oldest first',/\.sort\(\(a,b\)=>a\.s<b\.s\?-1/.tes
 T('only invoices of the hotel tax mode are listed',/d\.status==='open'&&\(d\.tax_mode\|\|'vat'\)===mode/.test(src));
 T('the VAT total comes from the server quote',src.includes("subFn({action:'quote',doc_ids:ids})"));
 T('Stripe slides in on the right pane (no pop-up)',src.includes("Pay now &middot; Renew by Maha Pay")&&src.includes('Back to invoices')&&src.includes("subFn({action:'embed',doc_ids:ids})"));
-T('Non-VAT note names the real property ID and name',/Please add the property ID <b>\$\{esc\(h\.code\|\|''\)\}<\/b> or the name <b>\$\{esc\(\(h\.set&&h\.set\.name\)\|\|''\)\}<\/b> at the Remark of the transfer/.test(src));
+T('Non-VAT page has the transfer remark row from the property code, no long note',/Transfer remark',h\.code\|\|''/.test(src)&&!/Remark of the transfer, so we can/.test(src));
+T('Non-VAT page: no cover line, no Non-VAT tag line, no PromptPay caption',/mode==='nvat'\?'':`/.test(src)&&!/PromptPay &middot; scan with any banking app/.test(src));
+T('Non-VAT page: real bank logo from the bank name (SCB, KBank, BBL, Krungsri, ttb, UOB, CIMB), text when unknown',/const bankLogoOf=/.test(src)&&/sp2-lg/.test(src)&&/B\.bank\|\|'Bank'/.test(src));
+T('Non-VAT page: bank box, big QR, then PromptPay ID line (only when filled)',/class="sp2-bank"[\s\S]*class="sp2-qr"[\s\S]*class="sp2-pp"/.test(src)&&/B\.promptpay\?`<div class="sp2-pp"/.test(src));
 T('the transfer slip goes to the billing-slips bucket and the slips table',src.includes("/storage/v1/object/billing-slips/")&&src.includes("/rest/v1/maha_billing_slips"));
 T('a new invoice carries the hotel tax mode',src.includes("tax_mode:hotelTaxMode(h)"));
 T('the VAT / Non-VAT switch is in the Billing window and on the Hotel Billing page',src.includes('hotelTaxSwitchBind(m,h,draw)')&&src.includes('hotelTaxSwitchBind(box,h,()=>render())'));
