@@ -32,4 +32,5 @@ T('Dashboard: Refresh button (refresh icon, not the Details icon) with small gre
 T('the Workspace line names a page-by-itself title too (Workspace / Dashboard)', src.includes("if(on&&!title)title=b.getAttribute('title')||''"));
 T('the Dashboard page title uses the same icon as its menu title (window with a rising line, same gap on every side of the line)', src.includes("'fo.status':'board'") && src.includes("M3 9h18M6.5 16.5L10 13l3 2 4.5-2.5M6 6.5h.01") && src.includes("const MG_ICON={'Dashboard':'board',"));
 T('Dashboard page title is the same size as the other page titles (no wide box) with a gap to the buttons and to the boxes below', src.includes('html[data-skin="modern"] .hsbar{gap:12px;margin-bottom:18px}html[data-skin="modern"] .hsbar .hsh{font-size:17px}') && src.includes('html[data-skin="modern"] .hsbar .hsh{flex:0 0 auto;width:auto;min-width:0;max-width:none;margin-right:28px}'));
+T('Provider console: the red number of slips waiting also shows on the group title (Team & records) while the group is closed', src.includes("const g=bt.closest('.mg'),gb=g") && src.includes('#msbnav .mgb .mitn{'));
 process.exit(fails ? 1 : 0);
