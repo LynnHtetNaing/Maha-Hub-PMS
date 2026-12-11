@@ -34,7 +34,7 @@ if(/\n\s*\$\('\[data-[a-z]+\]',root\)\.forEach/.test(b))fail('broken selector co
 if(!b.includes('Nothing can be changed here'))fail('compare is read only');
 if(!/\.ppmat \.pm th:first-child,\.ppmat \.pm td:first-child\{position:sticky;left:0/.test(src))fail('first column must be frozen');
 if(!/\.panel\.ucmp\{overflow:hidden!important;border-radius:18px!important\}/.test(src))fail('rounded corners');
-if(!b.includes('>Overview</button>'))fail('Overview button beside the filters');
+if(b.includes('>Overview</button>'))fail('no Overview button: a person opens in a pop-up');
 // the old print-preview class .ppwrap must not be restyled
 if(/\.ppwrap\{display:grid/.test(src))fail('.ppwrap belongs to the print preview');
 // close button turns red on press
