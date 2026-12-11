@@ -79,15 +79,16 @@ Every screen has its own address, written after `#/`. For example the folio scre
 | Properties | All properties | `#/prov.home` | — |
 | Properties | Property setup: Setup progress | `#/prov.setup` | — |
 | PMS (hotel workspace) | 1. Hotel profile | `#/prov.su.profile` | — |
-| PMS (hotel workspace) | 2. Floors & floor plan | `#/prov.su.floors` | — |
-| PMS (hotel workspace) | 3. Room types & rooms | `#/prov.su.types` | — |
-| PMS (hotel workspace) | 4. Rate codes | `#/prov.su.rates` | — |
-| PMS (hotel workspace) | 5. Charge codes | `#/prov.su.charges` | — |
-| PMS (hotel workspace) | 6. Payment methods | `#/prov.su.pay` | — |
-| PMS (hotel workspace) | 7. Companies & agents | `#/prov.su.companies` | — |
-| PMS (hotel workspace) | 8. Registration card, invoice & terms | `#/prov.su.docs` | — |
-| PMS (hotel workspace) | 9. Booking confirmation mail | `#/prov.su.mailpol` | — |
-| PMS (hotel workspace) | 10. Review & activate | `#/prov.su.activate` | — |
+| PMS (hotel workspace) | 2. Currency, tax & service | `#/prov.su.money` | — |
+| PMS (hotel workspace) | 3. Floors & floor plan | `#/prov.su.floors` | — |
+| PMS (hotel workspace) | 4. Room types & rooms | `#/prov.su.types` | — |
+| PMS (hotel workspace) | 5. Rate codes | `#/prov.su.rates` | — |
+| PMS (hotel workspace) | 6. Charge codes | `#/prov.su.charges` | — |
+| PMS (hotel workspace) | 7. Payment methods | `#/prov.su.pay` | — |
+| PMS (hotel workspace) | 8. Companies & agents | `#/prov.su.companies` | — |
+| PMS (hotel workspace) | 9. Registration card, invoice & terms | `#/prov.su.docs` | — |
+| PMS (hotel workspace) | 10. Booking confirmation mail | `#/prov.su.mailpol` | — |
+| PMS (hotel workspace) | 11. Review & activate | `#/prov.su.activate` | — |
 | Setup | Staff & permissions | `#/prov.perms` | — |
 | Setup | Functions & plan | `#/prov.functions` | — |
 | Setup | Systems | `#/prov.systems` | — |

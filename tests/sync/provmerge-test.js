@@ -194,9 +194,9 @@ T('Booking / Reservation detail panel text is smaller throughout (header and eve
 
 T('Hotel Settings (hotel-staff Backend) and Hotel profile (provider\'s Hotel Setup, section 1 / hset.profile) are the same form - one renderer, not two pages that could drift apart',
   src.includes("VIEWS['set.hotel']=el=>{el.innerHTML=pageHead('Hotel Settings')+'<div id=\"hsBox\"></div>';SEC_BARE=true;SEC.profile($('#hsBox',el))};") &&
-  src.includes(' profile(box){const s=H.set,g=s.google,prov=!!(user().provider||user().isProv),E=prov||can(\'setup\'),d=E?\'\':\'disabled\';') &&
+  src.includes(' profile(box){const s=H.set,prov=!!(user().provider||user().isProv),E=prov||can(\'setup\'),d=E?\'\':\'disabled\';') &&
   src.includes("fld('Check-in time',`<input id=\"p_ci\"") && src.includes("fld('Country',`<input id=\"p_country\"") &&
-  src.includes('<h3>Breakfast and auto-lock</h3>') && src.includes('id="chBox"'));
+  src.includes('<h3>Hotel settings</h3>') && src.includes('id="chBox"'));
 
 T('switching to Backend lands the provider (inside a hotel) on Hotel profile, and hotel staff on Hotel Settings - the same merged form either way',
   src.includes("function firstBackendView(){if(DB.session&&DB.session.provider)return 'hset.profile';"));
@@ -279,9 +279,9 @@ T('Guest Country Set Up defaults to allowing everyone, offers a real searchable 
   src.includes("r.onchange=()=>{\$('#gcPick',box).hidden=r.value==='all'}") &&
   src.includes("<input id=\"gcQ\" placeholder=\"Search country name or code...\""));
 
-T('two real preview entry points on the merged Hotel profile page: the real, live booking page, and a clearly-watermarked Google mockup built from this hotel\'s own photo/name/amenities/lowest direct rate - never claiming to be a live listing',
-  src.includes('<button class="btn ghost" id="pgOpen" type="button">Preview booking page (real, live)</button>') &&
-  src.includes('<button class="btn ghost" id="pgMock" type="button">Preview on Google (mockup)</button>') &&
+T('two real preview entry points on the Direct booking page: the real, live booking page, and a clearly-watermarked Google mockup built from this hotel\'s own photo/name/amenities/lowest direct rate - never claiming to be a live listing',
+  src.includes('<button class="lnkb" id="pgOpen" type="button">Preview booking page</button>') &&
+  src.includes('<button class="lnkb" id="pgMock" type="button">Preview on Google</button>') &&
   src.includes('function googleMockupPreview(h){') &&
   src.includes('<b>Mockup only - not a live Google listing.</b>') &&
   src.includes('background:#fff;border:1px solid #dadce0;'));
