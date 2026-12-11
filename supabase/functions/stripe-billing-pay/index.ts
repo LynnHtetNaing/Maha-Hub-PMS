@@ -138,7 +138,8 @@ const handle = async (req: Request): Promise<Response> => {
     list = list.filter((m) => OFFER.includes(m));
     if (!list.includes("card")) list.unshift("card");
     list.sort((x, y) => OFFER.indexOf(x) - OFFER.indexOf(y));
-    return json(req, { methods: list });
+    // the publishable key and the amount let the page offer Apple Pay / Google Pay (they are card payments made through the phone's or browser's wallet)
+    return json(req, { methods: list, publishable_key: (key && key.publishable_key || "").trim(), total_minor: totalMinor });
   }
 
   if (action === "intent") {

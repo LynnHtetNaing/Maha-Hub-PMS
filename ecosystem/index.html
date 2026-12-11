@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="204d823cdd">
+<meta name="maha-build" content="33958c8f46">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -9081,14 +9081,27 @@ async function subEmbedStart(root,code){
     const wireBack=fn=>{q('#spBack').onclick=()=>{stopPoll();fn()}};
     /* page 2: the customer chooses the payment method (our own page, same pop-up) */
     const METH={card:['Card','Visa, Mastercard, JCB and more','cardp'],promptpay:['PromptPay QR','Scan with any Thai banking app','qr'],alipay:['Alipay','Pay in the Alipay app','wallet'],wechat_pay:['WeChat Pay','Scan with WeChat','qr'],grabpay:['GrabPay','Pay in the Grab app','wallet'],paynow:['PayNow','Scan with a Singapore banking app','qr'],fpx:['FPX','Malaysian online banking','bank'],ideal:['iDEAL','Dutch online banking','bank'],bancontact:['Bancontact','Belgian banks','bank'],eps:['EPS','Austrian banks','bank'],p24:['Przelewy24','Polish banks','bank'],klarna:['Klarna','Pay later or in parts','wallet'],afterpay_clearpay:['Afterpay','Pay in 4 parts','wallet'],kakao_pay:['Kakao Pay','Pay in the Kakao app','wallet'],naver_pay:['Naver Pay','Pay in the Naver app','wallet'],payco:['PAYCO','Pay in the PAYCO app','wallet'],samsung_pay:['Samsung Pay','Pay in the Samsung app','wallet'],revolut_pay:['Revolut Pay','Pay in the Revolut app','wallet'],amazon_pay:['Amazon Pay','Pay with your Amazon account','wallet'],mobilepay:['MobilePay','Pay in the MobilePay app','wallet'],swish:['Swish','Pay in the Swish app','wallet'],twint:['TWINT','Pay in the TWINT app','wallet'],paypal:['PayPal','Pay with your PayPal account','wallet']};
-    let offered=null;
+    let offered=null,wallet=null,offPk='',offMinor=0;
+    /* Apple Pay / Google Pay: a card payment through the wallet of this phone or browser. The tile shows only where a wallet is really ready. */
+    const walletInit=async()=>{
+      try{if(!offPk||!offMinor)return;await loadStripeJs();const S=Stripe(offPk),pr=S.paymentRequest({country:'TH',currency:String(cur).toLowerCase(),total:{label:'Maha Pay',amount:offMinor},requestPayerEmail:true}),ok=await pr.canMakePayment();
+        if(!ok)return;
+        pr.on('paymentmethod',async ev=>{
+          try{const d=await makeIntent('card');let r=await S.confirmCardPayment(d.client_secret,{payment_method:ev.paymentMethod.id},{handleActions:false});
+            if(r.error){ev.complete('fail');if(alive())errPage(r.error.message||'The payment was not accepted.');return}
+            ev.complete('success');
+            if(r.paymentIntent&&r.paymentIntent.status==='requires_action'){r=await S.confirmCardPayment(d.client_secret);if(r.error){if(alive())errPage(r.error.message||'The payment was not accepted.');return}}
+            subPaid(root,h,idStr,d.pi)}
+          catch(x){try{ev.complete('fail')}catch(y){}if(alive())errPage(x.message||'The payment could not be made.')}});
+        wallet={pr,name:ok.applePay?(ok.googlePay?'Apple Pay / Google Pay':'Apple Pay'):'Google Pay'}}catch(x){wallet=null}};
     /* page 2: the customer chooses the payment method (our own page, same pop-up). The list is what Stripe can accept for this invoice right now. */
     const choose=async()=>{
       if(!offered){pane.innerHTML=`<div class="sp2-pane sp2-mth">${head('Back to invoices')}<div class="sub-load"><span class="sub-spin"></span>Loading payment options...</div></div>`;wireBack(info);
         const r=await subFn({action:'methods',doc_ids:ids});if(!alive())return;
-        offered=(r.ok&&r.d&&Array.isArray(r.d.methods)&&r.d.methods.length)?r.d.methods:['card'].concat(isThb?['promptpay']:[])}
+        offered=(r.ok&&r.d&&Array.isArray(r.d.methods)&&r.d.methods.length)?r.d.methods:['card'].concat(isThb?['promptpay']:[]);
+        offPk=r.ok&&r.d&&r.d.publishable_key||'';offMinor=r.ok&&r.d&&r.d.total_minor||0;await walletInit();if(!alive())return}
       pane.innerHTML=`<div class="sp2-pane sp2-mth">${head('Back to invoices')}<div class="sp2-mq">How would you like to pay?</div>
-        <div class="sp2-mt ${offered.length>2?'many':''}">${offered.map(m=>{const t=METH[m]||[m.replace(/_/g,' ').replace(/^./,x=>x.toUpperCase()),'Pay with '+m.replace(/_/g,' '),'wallet'];return `<button type="button" class="sp2-mtile" data-m="${esc(m)}"><i>${ic(t[2],26)}</i><span><b>${esc(t[0])}</b><small>${esc(t[1])}</small></span></button>`}).join('')}</div>
+        <div class="sp2-mt ${offered.length>2?'many':''}">${(wallet&&offered.includes('card')?offered.flatMap(m=>m==='card'?['card','wallet']:[m]):offered).map(m=>{const t=m==='wallet'?[wallet.name,'Pay with your phone or browser wallet','wallet']:METH[m]||[m.replace(/_/g,' ').replace(/^./,x=>x.toUpperCase()),'Pay with '+m.replace(/_/g,' '),'wallet'];return `<button type="button" class="sp2-mtile" data-m="${esc(m)}"><i>${ic(t[2],26)}</i><span><b>${esc(t[0])}</b><small>${esc(t[1])}</small></span></button>`}).join('')}</div>
         <div class="sp2-safe">Secure payment by Stripe</div></div>`;
       wireBack(info);pane.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>method(b.dataset.m))};
     const busy=m=>{pane.innerHTML=`<div class="sp2-pane">${head('Choose another method')}<div class="sub-load"><span class="sub-spin"></span>${m}</div></div>`;wireBack(choose)};
@@ -9097,6 +9110,7 @@ async function subEmbedStart(root,code){
       if(!e.ok||!e.d||!e.d.pi){throw new Error((e.d&&e.d.error==='already_paid')?'This invoice is already paid.':(e.d&&e.d.error==='promptpay_thb_only')?'PromptPay works for Thai baht invoices only.':(e.d&&e.d.error==='method_unavailable')?'This payment method is not available for this invoice. Please choose another.':(e.d&&e.d.error==='not_configured')?'Online payment is not set up yet. You can pay on the billing page.':'The payment could not be prepared. Please try again.')}
       return e.d};
     const method=async m=>{
+      if(m==='wallet'){if(wallet)wallet.pr.show();return}   /* must run straight from the click */
       busy('Preparing the secure payment...');
       try{
         const d=await makeIntent(m);if(!alive())return;
