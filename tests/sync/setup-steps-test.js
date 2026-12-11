@@ -7,10 +7,10 @@ const T = (n, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fails
 const steps = (src.match(/const SET_STEPS=\[(.*?)\];\nconst stepOf/s) || [])[1] || '';
 T('11 wizard steps', (steps.match(/\{k:'/g) || []).length === 11);
 T('Hotel profile+Business date are one step, Currency tax & service its own, Floors+Floor plan, Room types+Rooms+Room totals, Registration card+Tax invoice reference+Terms',
-  steps.includes("parts:['profile','bd']") && steps.includes("{k:'money',t:'Currency, tax & service',parts:['tax']}") && steps.includes("parts:['floors','plan']") && steps.includes("parts:['types','rooms','allot']") && steps.includes("parts:['docs','tiref','terms']"));
+  steps.includes("parts:['profile','bd']") && steps.includes("{k:'money',t:'Currency, tax & service',parts:['tax']}") && steps.includes("parts:['floors','plan']") && steps.includes("parts:['types','rooms','allot']") && steps.includes("parts:['tiref','terms']"));
 T('every old section is still in a step, so no field is lost', ['profile','tax','bd','floors','types','rooms','plan','rates','charges','pay','companies','allot','docs','tiref','terms','mailpol','activate'].every(k => steps.includes("'" + k + "'")));
 T('the standalone hset.* pages still come from SET_SECTIONS (17 entries)', /SET_SECTIONS\.forEach\(\(\[k,num,title\]\)=>\{VIEWS\['hset\.'\+k\]/.test(src) && (src.match(/const SET_SECTIONS=\[(.*?)\];/s)[1].match(/\['/g) || []).length === 17);
-T('room totals no longer block Next, they show as a banner', !src.includes("Check the totals in section 5 or the rooms in section 6, then continue.") && src.includes("if(st.k==='types'&&!roomTotalsOk(H))box.insertAdjacentHTML('beforeend',roomTotalsBanner())"));
+T('room totals no longer block Next, they show as small pills', !src.includes("Check the totals in section 5 or the rooms in section 6, then continue.") && src.includes('function roomChips(box)') && src.includes('class="rtpills"'));
 T('closed charge codes: default {}, helper, Room Charge (auto) cannot be closed', src.includes('h.set.codeOff={}') && src.includes('function codeClosed(c,h)') && src.includes('if(tc.auto)return false;'));
 T('staff posting list hides closed codes', src.includes("const codes=()=>TCODES.filter(c=>c.type==='c'&&!c.auto&&!c.hidden&&!codeClosed(c)&&"));
 T('charge codes page: Open/Closed switch per code, Open all, Close all, logged', src.includes('data-cdo=') && src.includes('id="cdAllOn"') && src.includes('id="cdAllOff"') && src.includes("Closed':'Opened'"));
