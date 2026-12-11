@@ -44,9 +44,9 @@ Deno.serve(async (req) => {
     // only the PaymentIntents made by the PMS's own payment page carry metadata.method (Checkout ones are handled above)
     const m = String((p.metadata && p.metadata.method) || "");
     const docIds = String((p.metadata && p.metadata.doc_ids) || "").split(",").map((x: string) => x.trim()).filter(Boolean).slice(0, 12);
-    if ((m === "card" || m === "promptpay") && docIds.length && p.status === "succeeded") {
+    if (m && docIds.length && p.status === "succeeded") {
       const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
-      for (const id of docIds) await markPaidAndMail(admin, id, String(p.receipt_email || ""), m === "promptpay" ? "Maha Pay (PromptPay)" : "Maha Pay (card)");
+      for (const id of docIds) await markPaidAndMail(admin, id, String(p.receipt_email || ""), m === "promptpay" ? "Maha Pay (PromptPay)" : m === "card" ? "Maha Pay (card)" : "Maha Pay (" + m.replace(/_/g, " ") + ")");
     }
   }
   return new Response("ok");
