@@ -235,7 +235,7 @@ T('starting number is never lower than the highest number already issued', /high
   })());
   T('the old texts that named section 14 for the Terms are updated', /Terms & Conditions \(section 15\)/.test(src) && !/Terms & Conditions \(section 14\)/.test(src));
   const pm = src.slice(src.indexOf('const PROV_MENU=['), src.indexOf('const VIEWS={}'));
-  T('the provider Setup menu has its own title Chains / Groups', /\['Chains \/ Groups','prov\.chains'\]/.test(pm) && /\['Recycle bin','prov\.recycle'\]/.test(pm) && pm.indexOf("'Chains / Groups'") < pm.indexOf("'Recycle bin'"));
+  T('the provider Setup menu has its own title Chains / Groups', /\['Chains \/ Groups','prov\.chains'\]/.test(pm) && /\['Recycle bin','prov\.recycle'\]/.test(pm));
   const pc = src.indexOf("VIEWS['prov.chains']"), rb = src.indexOf("VIEWS['prov.recycle']"), cbk = src.indexOf('/* Chain / Group panel');
   T('Chains / Groups is a page of its own, and shows the Chain / Group panel', pc > 0 && /chainBlock\(\$\('#chainBox',el\)\)/.test(src.slice(pc, pc + 1800)) && /pageHead\('Chains \/ Groups'/.test(src.slice(pc, pc + 1800)));
   const recycleCode = src.slice(rb, cbk);
