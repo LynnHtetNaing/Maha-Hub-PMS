@@ -7,6 +7,12 @@
 //     embed   -> { doc_id } same, but the payment form is shown INSIDE the PMS page (Stripe embedded Checkout). Returns
 //                { client_secret, publishable_key }. No payment-method list is sent, so Stripe offers every method switched on in
 //                the Stripe Dashboard that works for the buyer's country and currency (cards, wallets, QR and bank methods).
+//     methods -> { doc_ids } the payment methods Stripe can accept for these invoices right now (the ones switched on in the Stripe
+//                Dashboard that work for this currency and amount), as { methods: ["card", "promptpay", ...] }. The PMS page shows them as its own tiles.
+//     intent  -> { doc_ids, method: "card" | "promptpay" | another method of "methods" } the PMS's OWN payment page (no Stripe-hosted page): one PaymentIntent for the
+//                quoted total. card: returns { pi, client_secret, publishable_key } and the page takes the card in Stripe Elements.
+//                promptpay (Thai baht only): the PaymentIntent is confirmed here and the real QR code of its next_action comes back as
+//                { pi, qr: { png, svg, expires_at } }. Either way the page then asks "confirm" with session_id = the pi_... id.
 //     create  -> { doc_id } for an open 'invoice' or 'subscription' row the caller's hotel can read; returns
 //                { sent:1, url } to send the browser to (a real Stripe Checkout Session, Maha Pay branded).
 //     confirm -> { doc_id, session_id } after the browser returns from Checkout; verifies the session with Stripe
@@ -58,7 +64,7 @@ const handle = async (req: Request): Promise<Response> => {
 
   let b: any; try { b = await req.json(); } catch { return json(req, { error: "bad_request" }, 400); }
   const action = clip(b.action, 10);
-  if (!["create", "confirm", "embed", "quote"].includes(action)) return json(req, { error: "bad_request" }, 400);
+  if (!["create", "confirm", "embed", "quote", "intent", "methods"].includes(action)) return json(req, { error: "bad_request" }, 400);
   // one invoice (doc_id) or several (doc_ids, or doc_id with commas): all of ONE hotel, all the same currency, all VAT invoices
   const rawIds: unknown[] = Array.isArray(b.doc_ids) ? b.doc_ids : String(b.doc_id == null ? "" : b.doc_id).split(",");
   const ids = [...new Set(rawIds.map((x) => clip(x, 60)).filter(Boolean))].slice(0, 12);
@@ -112,6 +118,72 @@ const handle = async (req: Request): Promise<Response> => {
     }
   };
   const idsParam = ids.join(",");
+  const totalMinor = netMinor + vatMinor;
+
+  // methods the page may offer: the card, PromptPay and the redirect / QR wallets that need nothing more than the invoice
+  const OFFER = ["card", "promptpay", "alipay", "wechat_pay", "grabpay", "paynow", "fpx", "ideal", "bancontact", "eps", "p24", "klarna", "afterpay_clearpay", "kakao_pay", "naver_pay", "payco", "samsung_pay", "revolut_pay", "amazon_pay", "mobilepay", "swish", "twint", "paypal"];
+  const stripeCall = (path: string, body?: URLSearchParams) => fetch("https://api.stripe.com/v1/" + path, {
+    method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2024-06-20" }, body,
+  });
+
+  if (action === "methods") {
+    // ask Stripe which methods it would offer for exactly this amount and currency: a throwaway PaymentIntent, cancelled at once
+    const body = new URLSearchParams();
+    body.append("amount", String(totalMinor)); body.append("currency", curUp.toLowerCase());
+    body.append("automatic_payment_methods[enabled]", "true"); body.append("automatic_payment_methods[allow_redirects]", "always");
+    const r = await stripeCall("payment_intents", body);
+    const p = await r.json().catch(() => ({}));
+    let list: string[] = r.ok && Array.isArray(p.payment_method_types) ? p.payment_method_types : ["card"];
+    if (r.ok && p.id) { try { await stripeCall("payment_intents/" + encodeURIComponent(p.id) + "/cancel", new URLSearchParams()); } catch { /* it expires by itself */ } }
+    list = list.filter((m) => OFFER.includes(m));
+    if (!list.includes("card")) list.unshift("card");
+    list.sort((x, y) => OFFER.indexOf(x) - OFFER.indexOf(y));
+    // the publishable key and the amount let the page offer Apple Pay / Google Pay (they are card payments made through the phone's or browser's wallet)
+    return json(req, { methods: list, publishable_key: (key && key.publishable_key || "").trim(), total_minor: totalMinor });
+  }
+
+  if (action === "intent") {
+    const method = clip(b.method, 24);
+    if (!OFFER.includes(method)) return json(req, { error: "bad_request" }, 400);
+    if (method === "promptpay" && curUp !== "THB") return json(req, { error: "promptpay_thb_only" }, 400);   // PromptPay only works in Thai baht
+    const pk = (key && key.publishable_key || "").trim();
+    if (method === "card" && !pk) return json(req, { error: "not_configured" }, 503);
+    const body = new URLSearchParams();
+    const set = (k: string, v: unknown) => { if (v != null && v !== "") body.append(k, String(v)); };
+    set("amount", totalMinor);
+    set("currency", curUp.toLowerCase());
+    set("description", "Maha Pay – " + hotelName + " – " + docs.map((d: any) => d.no).join(", ").slice(0, 200));
+    set("metadata[doc_id]", doc.id);
+    set("metadata[doc_ids]", idsParam);
+    set("metadata[property_id]", doc.property_id);
+    set("metadata[method]", method);
+    const payer = clip(u.user.email, 200);
+    if (payer) set("receipt_email", payer);
+    set("payment_method_types[0]", method);
+    if (method === "card") set("payment_method_options[card][request_three_d_secure]", "any");   // ask the bank for 3D Secure on every card payment
+    const res = await stripeCall("payment_intents", body);
+    const pi = await res.json().catch(() => ({}));
+    if (!res.ok || !pi.id) return json(req, { error: res.status === 400 ? "method_unavailable" : "send_failed" }, res.status === 400 ? 400 : 502);
+    if (method === "card") return json(req, { sent: 1, pi: pi.id, client_secret: pi.client_secret, publishable_key: pk });
+    // every other method: confirm here, with the payer's e-mail; Stripe answers with the QR code or the page to send the payer to
+    const cb = new URLSearchParams();
+    cb.append("payment_method_data[type]", method);
+    cb.append("payment_method_data[billing_details][email]", payer || "billing@maha-hub.com");
+    cb.append("return_url", base + "#/sbill.invoices?maha_pay=1&doc=" + encodeURIComponent(idsParam) + "&session_id=" + encodeURIComponent(pi.id));
+    if (method === "wechat_pay") { cb.append("payment_method_options[wechat_pay][client]", "web"); }
+    const cr = await stripeCall("payment_intents/" + encodeURIComponent(pi.id) + "/confirm", cb);
+    const ci = await cr.json().catch(() => ({}));
+    if (!cr.ok || !ci.id) return json(req, { error: cr.status === 400 ? "method_unavailable" : "send_failed" }, cr.status === 400 ? 400 : 502);
+    const na = ci.next_action || {};
+    if (na.redirect_to_url && na.redirect_to_url.url) return json(req, { sent: 1, pi: ci.id, redirect: na.redirect_to_url.url });
+    for (const k of Object.keys(na)) {
+      if (!k.endsWith("_display_qr_code")) continue;
+      const q = na[k] || {};
+      const img = q.image_url_png || q.image_data_url || q.image_url_svg || "";
+      if (img) return json(req, { sent: 1, pi: ci.id, qr: { png: img, svg: q.image_url_svg || "", expires_at: q.expires_at || 0 } });
+    }
+    return json(req, { error: "send_failed" }, 502);
+  }
 
   if (action === "embed") {
     const pk = (key && key.publishable_key || "").trim();
@@ -167,6 +239,22 @@ const handle = async (req: Request): Promise<Response> => {
   // confirm
   const sessionId = clip(b.session_id, 120);
   if (!sessionId) return json(req, { error: "bad_request" }, 400);
+  if (sessionId.startsWith("pi_")) {
+    // a payment made on the PMS's own payment page (card or PromptPay): ask Stripe for the PaymentIntent itself
+    const pr = await fetch("https://api.stripe.com/v1/payment_intents/" + encodeURIComponent(sessionId), { headers: { Authorization: "Bearer " + secret } });
+    const pi = await pr.json().catch(() => ({}));
+    if (!pr.ok || !pi.id) return json(req, { error: "send_failed" }, 502);
+    const pIds = String((pi.metadata && (pi.metadata.doc_ids || pi.metadata.doc_id)) || "").split(",").map((x: string) => x.trim()).filter(Boolean);
+    if (ids.length !== pIds.length || !ids.every((x) => pIds.includes(x)) || Number(pi.amount) !== totalMinor || String(pi.currency).toUpperCase() !== curUp) return json(req, { sent: 1, paid: false });
+    if (docs.every((d: any) => d.status === "paid")) return json(req, { sent: 1, paid: true });
+    const ok = pi.status === "succeeded";
+    if (ok) {
+      const mm = String((pi.metadata && pi.metadata.method) || "card");
+      const label = mm === "promptpay" ? "Maha Pay (PromptPay)" : mm === "card" ? "Maha Pay (card)" : "Maha Pay (" + mm.replace(/_/g, " ") + ")";
+      for (const d of docs) if (d.status !== "paid") await markPaidAndMail(admin, d.id, clip(pi.receipt_email || u.user.email, 200), label);
+    }
+    return json(req, { sent: 1, paid: ok });
+  }
   const res = await fetch("https://api.stripe.com/v1/checkout/sessions/" + encodeURIComponent(sessionId), {
     headers: { Authorization: "Bearer " + secret },
   });

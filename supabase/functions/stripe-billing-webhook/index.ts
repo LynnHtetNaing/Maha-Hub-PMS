@@ -3,7 +3,8 @@
 // payer closed the page). The signature is checked with the signing secret, then the invoice is marked paid.
 // In Stripe: Developers > Webhooks > Add endpoint
 //   URL    https://<project-ref>.supabase.co/functions/v1/stripe-billing-webhook
-//   Events checkout.session.completed, checkout.session.async_payment_succeeded
+//   Events checkout.session.completed, checkout.session.async_payment_succeeded, payment_intent.succeeded
+//   (payment_intent.succeeded is for the PMS's own payment page: card and PromptPay, paid even if the payer closed the page)
 // Then store its signing secret (whsec_...) as the Supabase secret STRIPE_BILLING_WEBHOOK_SECRET.
 // Deploy with --no-verify-jwt (Stripe has no Supabase token; the signature is the proof).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -36,6 +37,16 @@ Deno.serve(async (req) => {
       const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
       const payer = String((s.customer_details && s.customer_details.email) || s.customer_email || "");
       for (const id of docIds) await markPaidAndMail(admin, id, payer, "Maha Pay");
+    }
+  }
+  if (ev.type === "payment_intent.succeeded") {
+    const p = (ev.data && ev.data.object) || {};
+    // only the PaymentIntents made by the PMS's own payment page carry metadata.method (Checkout ones are handled above)
+    const m = String((p.metadata && p.metadata.method) || "");
+    const docIds = String((p.metadata && p.metadata.doc_ids) || "").split(",").map((x: string) => x.trim()).filter(Boolean).slice(0, 12);
+    if (m && docIds.length && p.status === "succeeded") {
+      const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+      for (const id of docIds) await markPaidAndMail(admin, id, String(p.receipt_email || ""), m === "promptpay" ? "Maha Pay (PromptPay)" : m === "card" ? "Maha Pay (card)" : "Maha Pay (" + m.replace(/_/g, " ") + ")");
     }
   }
   return new Response("ok");
