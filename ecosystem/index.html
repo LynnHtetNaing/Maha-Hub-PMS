@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="b834e45978">
+<meta name="maha-build" content="3644a8c762">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -5875,7 +5875,7 @@ const stayTotal=B=>r2(sum(dates(B.arr,B.dep),d=>billRate(B,d)));
 const rateLine=B=>`${B.type}/${B.rateCode}/${nights(B)}NT TTL @ ${m2(stayTotal(B))}/${bCur(B)}`;
 
 /* ---------- session ---------- */
-function user(){const se=DB&&DB.session;if(!se)return {name:'Signed out',perms:[]};if(se.provider){const p=DB.providers.find(x=>x.id===se.userId);
+function user(){const se=DB&&DB.session;if(!se)return {name:'Signed out',perms:[]};if(se.sys)return {id:'sys-auto',name:'System (auto)',username:'System (auto)',role:'System',position:'System',perms:PERMS.map(x=>x[0]),provider:false,isProv:false,system:true};if(se.provider){const p=DB.providers.find(x=>x.id===se.userId);
     /* inside a hotel the provider works as a full-permission user; every action is also copied to the amendment log */
     if(se.inHotel)return {id:se.userId,name:p?p.username:'provider',username:p?p.username:'provider',role:'Provider',position:'Provider',perms:PERMS.map(x=>x[0]),provider:false,isProv:true};
     return {id:se.userId,name:p?p.name:'Provider',role:'Provider',perms:PERMS.map(x=>x[0]),provider:true}}
@@ -5894,7 +5894,7 @@ const noShiftSessionOk=(se,u)=>!(se&&se.noShift)||(!!u&&shiftless(u));
 /* the hotels in the switcher: everything the person may open, with the current one marked */
 function switchChoices(props,names,current){return (props||[]).map(p=>({code:p.code,id:p.id,name:(names&&names[p.code])||p.code,current:p.code===current})).sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0)}
 /* ---- end No shift ---- */
-function curShift(){const se=DB&&DB.session;if(se&&se.provider&&se.inHotel&&H){const p=DB.providers.find(x=>x.id===se.userId);return {id:'prov-'+se.userId,userId:se.userId,userName:p?p.username:'provider',name:'Provider',bd:H.set.bd,openAt:se.at||Date.now(),openCash:0,status:'open',virtual:true}}if(se&&se.noShift&&!se.provider&&H){const nu=(H.users||[]).find(x=>x.id===se.userId);return noShiftVirtual(se,nu,H.set.bd)}return se&&se.shiftId&&H?H.shifts.find(s=>s.id===se.shiftId&&s.status==='open')||null:null}
+function curShift(){const se=DB&&DB.session;if(se&&se.sys&&H&&H.set)return {id:'sys-auto',userId:'sys-auto',userName:'System (auto)',name:'Auto',bd:H.set.bd,openAt:se.at||Date.now(),openCash:0,status:'open',virtual:true};if(se&&se.provider&&se.inHotel&&H){const p=DB.providers.find(x=>x.id===se.userId);return {id:'prov-'+se.userId,userId:se.userId,userName:p?p.username:'provider',name:'Provider',bd:H.set.bd,openAt:se.at||Date.now(),openCash:0,status:'open',virtual:true}}if(se&&se.noShift&&!se.provider&&H){const nu=(H.users||[]).find(x=>x.id===se.userId);return noShiftVirtual(se,nu,H.set.bd)}return se&&se.shiftId&&H?H.shifts.find(s=>s.id===se.shiftId&&s.status==='open')||null:null}
 /* ================= User logs: every action is a record =================
    The page reads these records. They are kept in two places so the page is complete on every computer and the system stays fast:
    1. this device: its own store (IndexedDB), one bucket per business date, written in the background. It is NOT part of the synced hotel file.
@@ -13560,13 +13560,52 @@ setInterval(cdWarnWatch,1000);
 /* Close Day: every room with a guest in house becomes dirty (OC to OD) for tomorrow's stay-over cleaning. Do Not Disturb stays on the room; out of order and dummy rooms are not touched. */
 function closeDayDirty(bd){let n=0;H.rooms.forEach(rm=>{if(rm.dummy)return;if(rm.ooo&&rm.ooo.from<=bd&&bd<=rm.ooo.to)return;if(!allBookings().some(b=>b.room===rm.no&&b.status==='inhouse'))return;if(rm.hk!=='dirty'){rm.hk='dirty';rm.hkNote='Occupied dirty after Close Day';n++}});return n}
 /* the real steps of Close Day, in order (the screen runs them, and so does the demo-data loader, day by day) */
-function closeDayWork(bd,nd){
-  return [()=>{if(!cdReady().ok)throw new Error('Checks failed')},
-    ()=>{const ls=allLinesH(H).filter(l=>l.night===bd&&l.kind==='room'),rv=curMulti(H)?allBookings().flatMap(b=>b.lines.filter(l=>l.night===bd&&l.kind==='room').map(l=>({c:bCur(b),a:l.amt,e:curLineEq(b,l)}))):null;H.audits.push({date:bd,at:Date.now(),user:user().name,rooms:ls.length,rev:rv?r2(sum(rv,x=>x.e)):r2(sum(ls,l=>l.amt)),revCur:rv?rv.reduce((o,x)=>{o[x.c]=r2((o[x.c]||0)+x.a);return o},{}):undefined,ns:allBookings().filter(b=>b.status==='noshow'&&b.statusDate===bd).length,shifts:H.shifts.filter(x=>x.bd===bd).length,variance:r2(sum(H.shifts.filter(x=>x.bd===bd),x=>x.variance||0)),inhouse:tonightIH().length,discClosed:Object.values(H.disc||{}).filter(d=>d.bd===bd&&d.status==='closed').length})},
-    ()=>{const cl=s=>{const t=shiftTotals(s);Object.assign(s,{status:'closed',closeAt:Date.now(),expected:t.expected,counted:t.expected,variance:0,notCounted:true,note:'Closed by Close Day - not counted'},curMulti(H)?{expectedBy:t.expectedBy,countedBy:Object.assign({},t.expectedBy),varianceBy:Object.keys(t.expectedBy).reduce((o,k)=>{o[k]=0;return o},{})}:{})};
-      const s=curShift();if(s&&!s.virtual)cl(s);if(ruleOnStrict(H,'flexibleShiftLogin'))H.shifts.filter(x=>x.status==='open'&&!x.virtual).forEach(x=>{cl(x);log('Close Day closed '+x.userName+"'s "+sh1(x.name)+' shift at its expected cash')})},
+function closeDayWork(bd,nd,opts){const auto=!!(opts&&opts.auto);
+  return [()=>{if(!auto&&!cdReady().ok)throw new Error('Checks failed')},
+    ()=>{const ls=allLinesH(H).filter(l=>l.night===bd&&l.kind==='room'),rv=curMulti(H)?allBookings().flatMap(b=>b.lines.filter(l=>l.night===bd&&l.kind==='room').map(l=>({c:bCur(b),a:l.amt,e:curLineEq(b,l)}))):null;H.audits.push({date:bd,at:Date.now(),user:user().name,auto:auto||undefined,rooms:ls.length,rev:rv?r2(sum(rv,x=>x.e)):r2(sum(ls,l=>l.amt)),revCur:rv?rv.reduce((o,x)=>{o[x.c]=r2((o[x.c]||0)+x.a);return o},{}):undefined,ns:allBookings().filter(b=>b.status==='noshow'&&b.statusDate===bd).length,shifts:H.shifts.filter(x=>x.bd===bd).length,variance:r2(sum(H.shifts.filter(x=>x.bd===bd),x=>x.variance||0)),inhouse:tonightIH().length,discClosed:Object.values(H.disc||{}).filter(d=>d.bd===bd&&d.status==='closed').length})},
+    ()=>{const cl=s=>{const t=shiftTotals(s);Object.assign(s,{status:'closed',closeAt:Date.now(),expected:t.expected,counted:t.expected,variance:0,notCounted:true,note:'Closed by Close Day - not counted'},curMulti(H)?{expectedBy:t.expectedBy,countedBy:Object.assign({},t.expectedBy),varianceBy:Object.keys(t.expectedBy).reduce((o,k)=>{o[k]=0;return o},{})}:{});if(auto){delete s.notCounted;s.auto=true;s.closedBy='System (auto)';s.note='Closed automatically by Close Day (Auto) - counted at the expected cash'}};
+      const s=curShift();if(auto){H.shifts.filter(x=>x.status==='open'&&!x.virtual).forEach(x=>{cl(x);log('Close Day (auto) closed '+x.userName+"'s "+sh1(x.name)+' shift at its expected cash')});return}if(s&&!s.virtual)cl(s);if(ruleOnStrict(H,'flexibleShiftLogin'))H.shifts.filter(x=>x.status==='open'&&!x.virtual).forEach(x=>{cl(x);log('Close Day closed '+x.userName+"'s "+sh1(x.name)+' shift at its expected cash')})},
     ()=>{H.set.lockedThrough=bd;archiveDummyLines(H);const nd2=closeDayDirty(bd);if(nd2)log('Close Day: '+nd2+' occupied room'+(nd2===1?'':'s')+' set to dirty')},()=>{log('Close Day '+fd(bd)+' done')},()=>{H.set.bd=nd;cdWarnSet('Close Day','done')}];
 }
+/* ---------- Automatic Close Day: the same code the staff use, run as "System (auto)". The server runs it too. ---------- */
+function autoNoShow(B){B.status='noshow';B.statusDate=H.set.bd;histB(B,'No-show (auto)');log('No-show (auto) RSVN '+resOf(B).no,B.id)}
+function autoCheckOut(B){B.status='out';B.statusDate=H.set.bd;B.checkoutTime=Date.now();const rm=RM(B.room);if(rm){rm.hk='dirty';rm.hkOcc='vac';rm.hkNote='Vacant dirty after check-out'}
+  histB(B,'Checked out (auto) - room vacant dirty (VD)');log('Checked out (auto) RSVN '+resOf(B).no+' room '+B.room,B.id)}
+function autoExtend(B,nd){const old=B.dep;B.extended=true;const fbx=nightRate(H,B);dates(B.arr,nd).forEach(d=>{if(B.nightly[d]===undefined)B.nightly[d]=fbx});B.dep=nd;
+  histB(B,'Extended '+fd(old)+' to '+fd(nd)+' (auto, balance due)');log('Extended (auto) RSVN '+resOf(B).no+' room '+B.room+' to '+fd(nd),B.id)}
+/* is it time to close this hotel's day? (the hotel's own clock and time zone, never the computer's) */
+function autoCloseDue(h,now){try{const cd=h&&h.set&&h.set.closeDay;if(!cd||cd.mode!=='auto'||h.active===false)return false;const bd=h.set.bd;if(!bd)return false;
+  const t=tzp(now||Date.now(),h.set.tz||'Asia/Bangkok'),today=t.y+'-'+t.m+'-'+t.d,mins=+t.h*60+ +t.mi,at=String(cd.time||'04:00').split(':'),T=(+at[0]||0)*60+(+at[1]||0),nx=addD(bd,1);
+  if(T>=720)return today>bd||(today===bd&&mins>=T);
+  return today>nx||(today===nx&&mins>=T)}catch(e){return false}}
+/* Close one day. live=false only reports what would happen (it works on a copy). A live run that fails is rolled back completely. */
+function autoCloseDay(h,opt){opt=opt||{};const live=opt.live!==false,prevH=H,prevS=DB.session;
+  const snap=live?JSON.stringify(h):null,w=live?h:JSON.parse(JSON.stringify(h));
+  const rep={bd:w.set.bd,at:Date.now(),dry:!live,ok:true,by:'System (auto)',did:{post:0,noshow:0,out:0,ext:0,shifts:0},issues:[]};
+  try{
+    H=w;shapeHotel(w);DB.session={sys:true,hotel:w.code,userId:'sys-auto',at:Date.now()};
+    const bd=w.set.bd,nd=addD(bd,1),nm=b=>'Room '+(b.room||'-')+' '+gName(G(b.guestId))+' (RSVN '+resOf(b).no+')';
+    allBookings().filter(b=>b.status==='inhouse'&&!skipOcc(b)&&b.dep<=bd).forEach(b=>{const x=bal(b);
+      if(Math.abs(x)<=0.004){autoCheckOut(b);rep.did.out++}
+      else if(x>0.004&&b.dep===bd&&b.room&&roomFree(b.room,bd,nd,b.id)){autoExtend(b,nd);rep.did.ext++;rep.issues.push({k:'ext',t:'Extended one night, balance '+m2(x),d:nm(b)})}
+      else rep.issues.push({k:'dep',t:x>0.004?'Overstay: the room cannot be extended':x<0?'Departure with a credit balance':'Overdue departure',d:nm(b)+(x?' - balance '+m2(x):'')})});
+    rep.did.post=postRoom();
+    allBookings().filter(b=>['confirmed','tentative'].includes(b.status)&&b.arr<=bd).forEach(b=>{autoNoShow(b);rep.did.noshow++});
+    if(rep.did.noshow)rep.issues.push({k:'ns',t:'No-show charge not posted',d:rep.did.noshow+' arrival(s) were marked no-show without a charge - review them'});
+    cdIssues().filter(i=>!['shift','shiftflex','post','arr','dep','dayshift'].includes(i.k)).forEach(i=>rep.issues.push({k:i.k,t:i.t,d:i.d}));
+    roomDiscrepancies().filter(d=>d.status==='open').forEach(d=>rep.issues.push({k:'disc',t:'Room discrepancy ('+d.type+')',d:'Room '+d.rm.no}));
+    rep.did.shifts=w.shifts.filter(x=>x.status==='open'&&!x.virtual).length;
+    closeDayWork(bd,nd,{auto:true}).forEach(fn=>fn());
+    rep.to=w.set.bd;
+  }catch(e){rep.ok=false;rep.error=(e&&e.message)||String(e);if(live){const o=JSON.parse(snap);Object.keys(h).forEach(k=>delete h[k]);Object.assign(h,o)}}
+  finally{H=prevH;DB.session=prevS}
+  h.autoClose=[rep].concat(h.autoClose||[]).slice(0,60);return rep}
+/* every close that is due now (one per day behind, at most 7); report-only mode writes one report per day and changes nothing else */
+function autoCloseRun(h,o){o=o||{};const live=!!(h.set.closeDay&&h.set.closeDay.live),out=[];
+  for(let i=0;i<(o.max||7);i++){if(!autoCloseDue(h,o.now))break;
+    if(!live&&(h.autoClose||[])[0]&&h.autoClose[0].dry&&h.autoClose[0].bd===h.set.bd)break;
+    const r=autoCloseDay(h,{live});out.push(r);if(!live||!r.ok)break}
+  return out}
 function runCloseDay(){const bd=H.set.bd,nd=addD(bd,1);
   const steps=['Checking data','Creating data log','Closing cashier shift','Locking business date '+fd(bd),'Closing entire system','Moving to business date '+fd(nd)];
   const K=Math.max(0,CD_DELAY)/380,wait=ms=>new Promise(r=>setTimeout(r,Math.round(ms*K)));
