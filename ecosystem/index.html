@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="a78039944b">
+<meta name="maha-build" content="b97f2827be">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -14105,7 +14105,7 @@ function ADMIN_BACKEND_MENU(){
   const people=BACKEND_MENU().find(g=>g.t==='People & access');
   /* Room totals is just a check against the Rooms list right above it, not a separate subtitle to go find - the merged
      hset.rooms page (just above) covers both, with its own subtitle for each. */
-  return [{t:'Hotel Setup',items:SET_SECTIONS.filter(([k])=>k!=='allot').map(([k,num,title])=>[title,'hset.'+k])},
+  return [{t:'Hotel Setup',items:SET_STEPS.map(st=>[st.t,'prov.su.'+st.k])},
     people,{t:'Billing',items:[['Hotel Billing','prov.billing']]},PROV_HOTEL_RECORDS_GROUP,PROV_HOTEL_BE_GROUP,PROV_HOTEL_GROUP]}
 /* Booking Engine on its own: someone who signed in through the Booking Engine's own sign-in (or opened Maha Booking) lands in the Booking Engine alone,
    whether or not the hotel also uses the PMS. Every Booking Engine page is a title of its own in the menu; no Frontend / Backend, no PMS menus. */
@@ -14127,7 +14127,7 @@ function areaMenu(src){
   if(!se)return src;
   if(H&&H.set&&!hubOn(H))return BOOKING_ONLY_MENU;
   return curArea()==='back'?BACKEND_MENU():src.filter(m=>m.t!=='Setup')}
-function firstBackendView(){if(DB.session&&DB.session.provider)return 'hset.profile';for(const g of BACKEND_MENU())for(const it of (g.items||[]))if(viewAllowed(it[1]))return it[1];return 'set.hotel'}
+function firstBackendView(){if(DB.session&&DB.session.provider)return 'prov.su.profile';for(const g of BACKEND_MENU())for(const it of (g.items||[]))if(viewAllowed(it[1]))return it[1];return 'set.hotel'}
 function areaSwitchHtml(){if(isBookStandalone())return '';if(!hasBackend()||(H&&H.set&&!hubOn(H)))return '';ensureFlowCss();const a=curArea();return `<div class="areasw" id="areaSw" role="group" aria-label="Frontend or Backend"><button type="button" data-area="front" class="${a==='front'?'on':''}">Frontend</button><button type="button" data-area="back" class="${a==='back'?'on':''}">Backend</button></div>`}
 async function switchAreaTo(a){if(!hasBackend()||(H&&H.set&&!hubOn(H))||a===curArea())return;NAVSTACK.length=0;
   await withLoading(a==='back'?'Opening Backend':'Opening Frontend',1600,async()=>{setArea(a);renderShell();go(a==='back'?firstBackendView():firstHotelView())})}
@@ -15888,7 +15888,7 @@ const BE={
     <h3 class="mt">Room type photos</h3>
     <p class="sub">${prov?'Click a room type to add, order, enable/disable or delete its photos - no limit on how many.':'How many photos each room type has.'}</p>
     <table class="grid"><tr><th>Room type</th><th>Photos</th>${prov?'<th></th>':''}</tr>${H.roomTypes.filter(t=>!t.dummy).map(t=>`<tr><td>${esc(t.code)} - ${esc(t.name)}</td><td>${roomPhotos(t).length}</td>${prov?`<td><button type="button" class="btn sm ghost" data-rpopen="${esc(t.code)}">Manage</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${prov?3:2}" class="empty">Add room types first (Hotel Setup).</td></tr>`}</table></div>`;
-   if($('#goLogo',box))$('#goLogo',box).onclick=()=>go(!hubOn(H)?'prov.be.profile':'hset.profile');
+   if($('#goLogo',box))$('#goLogo',box).onclick=()=>go(!hubOn(H)?'prov.be.profile':'prov.su.profile');
    $$('[data-covx]',box).forEach(b=>b.onclick=()=>{if(!provOnly())return;covers.splice(+b.dataset.covx,1);g.coverPhotos=covers;provLog(`Cover photo removed for ${H.code}`);saved()});
    if($('#g_covup',box))$('#g_covup',box).onchange=e=>{if(!provOnly())return;const file=e.target.files[0];if(!file)return;
      readImg(file,1600,url=>{covers.push(url);g.coverPhotos=covers;provLog(`Cover photo added for ${H.code}`);saved('Cover photo added')})};
@@ -16254,7 +16254,7 @@ VIEWS['prov.be.bookings']=el=>{
 
 /* kept as a redirect - every existing go('prov.google') (the activate checklist, Hotels-list shortcuts) lands on
    the first Booking Engine subtitle instead of a page that no longer exists */
-VIEWS['prov.google']=()=>go('hset.profile');
+VIEWS['prov.google']=()=>go('prov.su.profile');
 /* All chains with their hotels: create a chain and see who is in it (provider only, cloud) */
 function chainListPanel(el,after){
   if(!el)return;if(!MahaAuth.on()){el.innerHTML='';return}
