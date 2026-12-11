@@ -9,7 +9,8 @@
 (function () {
   'use strict';
   if (window.MahaLoader) return;
-  var LOGO = '/brand/maha/gate-gold.png', PMS_LOGO = '/brand/maha/hub-loader.png?v=hub1', logoFor = function (name) { return name === 'Maha PMS' ? PMS_LOGO : LOGO; }, SCENE = {light: '/brand/maha/scene-light-nosun.svg', dark: '/brand/maha/scene-dark-nosun.svg'};
+  var HUB = ["M339 204.5L204.5 339L204.6 427L264 486.4L265 486.7L267.7 484L326.5 425L300.6 399L282.6 381L282.4 380L380 282.5L381 282.4L425 326.2L486.6 265L486.5 264L427 204.6Z","M596 204.7L536.6 264L536.5 265L598 326.4L641.4 283L642 282.4L643 282.6L738 377.4L740.6 380L740.4 381L696.6 425L714.2 443L757 486L758 486.9L759 486.5L818.4 427L818.5 339L684 204.5Z","M264 536.6L204.7 596L204.4 679L204.9 685L339 818.6L427 818.4L471 774.4L486.5 759L486.5 758L425 696.8L381 740.4L380 740.6L282.4 643L282.5 642L326.4 598L267 538.3L265 536.4Z","M758 536.4L696.5 598L738 639.5L740.4 642L740.6 643L643 740.6L642 740.5L598 696.8L536.4 758L536.4 759L552.5 775L596 818.3L684 818.6L818 684.9L818.6 683L818.2 596L762 539.5L759 536.6Z","M511 288.8L299.7 500L288.8 511L288.6 512L508.8 732L511 734.1L512 734.3L727 519.3L734.2 512L734.2 511L524 300.7L512 288.8ZM511 405.3L405 511L405 512L506 613L511 617.9L512 617.7L617.9 512L617 510.2L515.7 409L512 405.3Z"], HUB_AT = [[-60, -60], [60, -60], [-60, 60], [60, 60]],
+      LOGO = '/brand/maha/gate-gold.png', PMS_LOGO = '/brand/maha/hub-loader.png?v=hub1', logoFor = function (name) { return name === 'Maha PMS' ? PMS_LOGO : LOGO; }, SCENE = {light: '/brand/maha/scene-light-nosun.svg', dark: '/brand/maha/scene-dark-nosun.svg'};
   var LW = 400, LH = 382, FS = 92, SPARK = '#f1c75a', GAP = 26, BUILD = 2600, TYPE_MS = 55, TYPE_START = 700, SEEN = 'maha.loader.seen', FIRST_BUILD = false, MIN_MS = 1600;
   var PRESET = {
     light: {g: ['#2E8B67', '#1B6B50', '#0B3D2E'], txt: '#0B3D2E', ring: '#0B3D2E', cap: '#3d5a50'},
@@ -19,6 +20,8 @@
     + '#mahaLoader.ml-dark{background:linear-gradient(180deg,#08140f 0%,#0e2a21 55%,#15402f 100%)}'
     + '#mahaLoader.ml-out{opacity:0;pointer-events:none}'
     + '#mahaLoader.ml-wait .ml-lockup{opacity:0}'
+    + '@keyframes mlhIn{0%{transform:translate(var(--x),var(--y));opacity:0}60%,100%{transform:none;opacity:1}}@keyframes mlhDm{0%{transform:scale(.3);opacity:0}45%,100%{transform:none;opacity:1}}'
+    + '#mahaLoader .ml-hub{position:absolute;left:8%;top:5%;width:84%;height:90%}#mahaLoader .ml-hub .hc{animation:mlhIn .75s cubic-bezier(.3,.9,.3,1) both}#mahaLoader .ml-hub .hd{transform-box:fill-box;transform-origin:center;animation:mlhDm .6s cubic-bezier(.3,1.3,.4,1) .12s both}'
     + '#mahaLoader .ml-scene{position:absolute;inset:0;background-position:50% 100%;background-size:100% auto;background-repeat:no-repeat;opacity:.7;pointer-events:none}'
     + '#mahaLoader.ml-dark .ml-scene{opacity:1}'
     + '#mahaLoader .ml-core{position:relative;display:flex;flex-direction:column;align-items:center;gap:34px;padding-top:30px;transform-origin:50% 50%}'
@@ -123,12 +126,21 @@
         st.raf = requestAnimationFrame(step); after(BUILD + 250, finish);
       } else {   /* 2 - every other loading: the logo pops up, slides to the left, the name is typed fast */
         logoC.style.display = 'none'; wordC.style.display = 'none'; span.textContent = '';
+        var hubAnim = name === 'Maha PMS';   /* the PMS hub assembles: four corners slide in, the diamond grows */
+        if (hubAnim) {
+          var NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'); sv.setAttribute('class', 'ml-hub'); sv.setAttribute('viewBox', '172 172 680 680');
+          var df = document.createElementNS(NS, 'defs'), lg = document.createElementNS(NS, 'linearGradient'); lg.setAttribute('id', 'mlhG'); lg.setAttribute('x1', '0'); lg.setAttribute('y1', '0'); lg.setAttribute('x2', '0'); lg.setAttribute('y2', '1');
+          P.g.forEach(function (c, i) { var s = document.createElementNS(NS, 'stop'); s.setAttribute('offset', i / 2); s.setAttribute('stop-color', c); lg.appendChild(s); }); df.appendChild(lg); sv.appendChild(df);
+          HUB.forEach(function (d, i) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', 'url(#mlhG)'); p.setAttribute('fill-rule', 'evenodd'); p.setAttribute('class', i < 4 ? 'hc' : 'hd'); if (i < 4) { p.style.setProperty('--x', HUB_AT[i][0] + 'px'); p.style.setProperty('--y', HUB_AT[i][1] + 'px'); } sv.appendChild(p); });
+          logoI.style.display = 'none'; logoI.parentNode.appendChild(sv);
+        }
         var off = (R.tw / 2 + GAP) / 2; logoI.style.opacity = 0; logoI.style.transform = 'scale(.55)'; lock.style.transform = 'translateX(' + off + 'px)';
         void lock.offsetWidth; el.classList.remove('ml-wait');   /* now the logo and the name show: the logo is hidden, the name empty, the pop-up starts */
-        after(60, function () { logoI.style.transition = 'transform .34s cubic-bezier(.2,1.5,.4,1),opacity .2s'; logoI.style.opacity = 1; logoI.style.transform = 'scale(1)'; });
-        after(480, function () { lock.style.transition = 'transform .42s cubic-bezier(.25,.8,.25,1)'; lock.style.transform = 'translateX(0)'; });
-        for (var c = 0; c < name.length; c++) (function (n) { after(TYPE_START + n * TYPE_MS, function () { span.textContent = name.slice(0, n + 1); }); })(c);
-        after(TYPE_START + name.length * TYPE_MS + 250, finish);
+        if (hubAnim) { lock.style.transform = 'translateX(' + off + 'px)'; }
+        else after(60, function () { logoI.style.transition = 'transform .34s cubic-bezier(.2,1.5,.4,1),opacity .2s'; logoI.style.opacity = 1; logoI.style.transform = 'scale(1)'; });
+        after(hubAnim ? 800 : 480, function () { lock.style.transition = 'transform .42s cubic-bezier(.25,.8,.25,1)'; lock.style.transform = 'translateX(0)'; });
+        for (var c = 0; c < name.length; c++) (function (n) { after(TYPE_START + (hubAnim ? 320 : 0) + n * TYPE_MS, function () { span.textContent = name.slice(0, n + 1); }); })(c);
+        after(TYPE_START + (hubAnim ? 320 : 0) + name.length * TYPE_MS + 250, finish);
       }
     }).catch(function () {   /* the picture could not load: the name and the dots still show */
       logoC.style.display = 'none'; logoI.style.display = 'none'; wordC.style.display = 'none'; word.style.width = 'auto'; span.textContent = name; el.classList.remove('ml-wait'); after(300, finish);
