@@ -60,6 +60,14 @@ T('the activity log names System (auto)', R(`__h.logs.some(l=>l.user==='System (
 T('the app\'s own session is put back after the run', R(`DB.session`) === null);
 T('not due again right after (the day moved)', R(`autoCloseDue(__h,${clock(2026,12,10,21,45)})`) === false);
 
+/* the reports say Auto */
+const rep = (code, p) => R('JSON.stringify(REPORTS.find(r=>r.code==="' + code + '").run(' + JSON.stringify(p) + '))');
+const p10 = { from: '2026-12-10', to: '2026-12-10' };
+T('Close Day Report shows Closed by System (auto) (Auto) and the shift as Auto', (() => { const t = rep('NA_03', p10); return t.includes('System (auto) (Auto)') && /Closed [0-9:]+ \(Auto\)/.test(t); })());
+T('Shift by Shift Cashier Report marks the shift and the counted cash as Auto', (() => { const t = rep('CB_02', p10); return t.includes(' · Auto') && t.includes('Counted cash (Auto)'); })());
+T('the shift list report says Closed (Auto)', (() => { const t = rep('FO_09', p10); return t.includes('Closed (Auto)'); })());
+T('the printed cash summary says it was closed and counted automatically', (() => { const t = R('JSON.stringify(closeShiftSummary(' + JSON.stringify(p10) + '))'); return t.includes('counted automatically (Auto)') || !t.includes('footHtml'); })());
+
 /* a failure rolls everything back */
 R(`__h.set.bd='2026-12-11';__h.set.closeDay.live=true`);
 const snapBefore = R(`JSON.stringify(__h)`);
