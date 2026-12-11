@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="98925b47e0">
+<meta name="maha-build" content="916342009b">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -14216,19 +14216,16 @@ function BACKEND_MENU(){
   const f=v=>{for(const m of MENU)for(const it of (m.items||[]))if(it[1]===v)return it;return null};
   const g=(t,ids)=>({t,items:ids.map(f).filter(Boolean)});
   return [g('Property set-up',['set.hotel','set.rooms','set.codes']),g('Rates & profiles',['profile.rates','res.rate','profile.companies']),HOTEL_BE_GROUP,g('People & access',['set.users','set.userlogs']),g('Finance & data',['ac.buy']),g('Billing',['sbill.home','sbill.quotes','sbill.subscriptions','sbill.invoices','sbill.payments','sbill.statements']),g('Help',['help.home']),{t:'Report',report:true}]}
-/* the admin's own Backend, inside a hotel: exactly the Live Hotel Backend (same groups, same titles, same pages as hotel staff see)
-   with the admin's extras added: Shifts & Close day, Direct booking and the full Booking Engine list, Channel Manager, Maha Pay,
-   the admin's own Billing (creating invoices/subscriptions for the hotel), Records, and 'Provider Console' as a title of its own at the end, where the Provider group was, titled Provider with the gear icon (the way back, no drop-down). */
+/* the admin's own Backend, inside a hotel (NOT the hotel staff's Backend above - the admin side and the staff side are different):
+   PMS (the setup steps and Shifts & Close day), then the other systems as titles of their own (Channel Manager, Booking Engine with
+   Direct booking and all its pages, Maha Pay), then People & access, Billing, Records, and Provider as one title (the way back, no drop-down). */
 function ADMIN_BACKEND_MENU(){
-  const live=BACKEND_MENU(),by=t=>live.find(g=>g.t===t);
-  const pset=by('Property set-up'),rates=by('Rates & profiles'),people=by('People & access'),fin=by('Finance & data'),help=by('Help'),rep=live.find(g=>g.report);
-  return [Object.assign({},pset,{items:(pset.items||[]).concat([['Shifts & Close day','prov.shifts']])}),
-    rates,
-    {t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items)},
+  const people=BACKEND_MENU().find(g=>g.t==='People & access');
+  return [{t:'PMS',items:(()=>{const a=SET_STEPS.map(st=>[st.t,'prov.su.'+st.k]);a.splice(a.length-1,0,['Shifts & Close day','prov.shifts']);return a})()},
     {t:'Channel Manager',items:[['Distribution (Google Hotels)','prov.distribution']]},
+    {t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items)},
     {t:'Maha Pay',items:[['Stripe payments (this hotel)','prov.stripe']]},
-    people,fin,{t:'Billing',items:[['Hotel Billing','prov.billing']]},
-    PROV_HOTEL_RECORDS_GROUP,help,rep,{t:'Provider',flat:'prov.exit'}].filter(g=>g&&(g.report||g.flat||(g.items&&g.items.length)))}
+    people,{t:'Billing',items:[['Hotel Billing','prov.billing']]},PROV_HOTEL_RECORDS_GROUP,{t:'Provider',flat:'prov.exit'}].filter(g=>g&&(g.report||g.flat||(g.items&&g.items.length)))}
 /* Booking Engine on its own: someone who signed in through the Booking Engine's own sign-in (or opened Maha Booking) lands in the Booking Engine alone,
    whether or not the hotel also uses the PMS. Every Booking Engine page is a title of its own in the menu; no Frontend / Backend, no PMS menus. */
 function isBookStandalone(){try{return !!(DB&&DB.session&&!DB.session.provider&&DB.session.standalone==='book')}catch(e){return false}}
@@ -14249,7 +14246,7 @@ function areaMenu(src){
   if(!se)return src;
   if(H&&H.set&&!hubOn(H))return BOOKING_ONLY_MENU;
   return curArea()==='back'?BACKEND_MENU():src.filter(m=>m.t!=='Setup')}
-function firstBackendView(){for(const g of BACKEND_MENU())for(const it of (g.items||[]))if(viewAllowed(it[1]))return it[1];return 'set.hotel'}
+function firstBackendView(){if(DB.session&&DB.session.provider)return 'prov.su.profile';for(const g of BACKEND_MENU())for(const it of (g.items||[]))if(viewAllowed(it[1]))return it[1];return 'set.hotel'}
 function areaSwitchHtml(){if(isBookStandalone())return '';if(!hasBackend()||(H&&H.set&&!hubOn(H)))return '';ensureFlowCss();const a=curArea();return `<div class="areasw" id="areaSw" role="group" aria-label="Frontend or Backend"><button type="button" data-area="front" class="${a==='front'?'on':''}">Frontend</button><button type="button" data-area="back" class="${a==='back'?'on':''}">Backend</button></div>`}
 async function switchAreaTo(a){if(!hasBackend()||(H&&H.set&&!hubOn(H))||a===curArea())return;NAVSTACK.length=0;
   await withLoading(a==='back'?'Opening Backend':'Opening Frontend',1600,async()=>{setArea(a);renderShell();go(a==='back'?firstBackendView():firstHotelView())})}

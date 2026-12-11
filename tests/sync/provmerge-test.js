@@ -20,7 +20,7 @@ T('Open hotel on an unfinished property goes straight to the first setup step no
 T('a provider inside a hotel gets the exact same Frontend/Backend split a manager gets, but admin\'s own Backend is built fresh from the Provider Console\'s own sections (Hotel Setup, one subtitle per section), not the hotel-staff\'s merged Backend menu; hasBackend only switches on for a provider while inside a hotel',
   src.includes("function hasBackend(){try{return !!(DB&&DB.session&&H&&can('setup')&&(!DB.session.provider||DB.session.inHotel))}catch(e){return false}}") &&
   src.includes("if(!se.inHotel)return base;") && src.includes("return curArea()==='back'?ADMIN_BACKEND_MENU():base.filter(m=>m.t!=='Setup')}") &&
-  src.includes("function ADMIN_BACKEND_MENU(){") && src.includes("const live=BACKEND_MENU(),by=t=>live.find(g=>g.t===t);") && src.includes("{t:'Channel Manager',items:[['Distribution (Google Hotels)','prov.distribution']]}") && src.includes("{t:'Maha Pay',items:[['Stripe payments (this hotel)','prov.stripe']]}") &&
+  src.includes("function ADMIN_BACKEND_MENU(){") && src.includes("{t:'PMS',items:(()=>{const a=SET_STEPS.map(st=>[st.t,'prov.su.'+st.k]);a.splice(a.length-1,0,['Shifts & Close day','prov.shifts']);return a})()}") && src.includes("{t:'Channel Manager',items:[['Distribution (Google Hotels)','prov.distribution']]}") && src.includes("{t:'Maha Pay',items:[['Stripe payments (this hotel)','prov.stripe']]}") &&
   src.includes("function enterHotelBackend(code){if(!provOnly())return;openHotel(code);DB.session.inHotel=true;DB.session.at=Date.now();setArea('back');provLog(`Entered hotel ${code} (Backend)`);saveDB();applySysPath('hub');renderShell();go(firstBackendView());"));
 T('the raw menu computation and the sidebar nav both stopped hard-coding the provider\'s extra items onto every area - areaMenu alone decides when they show',
   src.includes("const raw=DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?PROV_WS_MENU:PROV_MENU)):MENU;") &&
@@ -116,7 +116,7 @@ T('the Non-VAT toggle (Charge codes) gets a real dark-mode colour instead of sta
 
 T('Rooms and Room totals are one Hotel Setup page now (hset.rooms covers both, each with its own subtitle), not two separate subtitles - Room totals is no longer listed on its own in the Backend sidebar',
   src.includes("VIEWS['hset.rooms']=el=>{") && src.includes("box.insertAdjacentHTML('beforeend','<h3 style=\"margin-top:0\">Room list</h3>');") && src.includes("box.insertAdjacentHTML('beforeend','<h3 class=\"mt\">Room totals</h3>');") &&
-  src.includes("return [Object.assign({},pset,{items:(pset.items||[]).concat([['Shifts & Close day','prov.shifts']])}),"));
+  src.includes("return [{t:'PMS',items:(()=>{const a=SET_STEPS.map(st=>[st.t,'prov.su.'+st.k]);a.splice(a.length-1,0,['Shifts & Close day','prov.shifts']);return a})()},"));
 
 T('the Setup Floor plan editor\'s room/facility tiles are rounded with a shadow, matching the Frontend Housekeeping Status floor plan look, instead of the old flat sharp-edged boxes',
   src.includes('.fpi{position:absolute;box-sizing:border-box;border:2px solid #eceff1;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.3);'));
@@ -198,8 +198,8 @@ T('Hotel Settings (hotel-staff Backend) and Hotel profile (provider\'s Hotel Set
   src.includes("fld('Check-in time',`<input id=\"p_ci\"") && src.includes("fld('Country',`<input id=\"p_country\"") &&
   src.includes('<h3>Hotel settings</h3>') && src.includes('id="chBox"'));
 
-T('switching to Backend lands everyone, the admin too, on the first Live Backend page (Hotel Settings)',
-  src.includes("function firstBackendView(){for(const g of BACKEND_MENU())")&&!src.includes("return 'prov.su.profile';for"));
+T('switching to Backend lands the provider (inside a hotel) on Hotel profile, and hotel staff on Hotel Settings',
+  src.includes("function firstBackendView(){if(DB.session&&DB.session.provider)return 'prov.su.profile';for(const g of BACKEND_MENU())"));
 
 T('native form controls (text inputs, scrollbars) default to light even when the browser/OS itself is set to Dark - without this, the lock screen, sign-in and Select Property pages looked part-Dark (dark input boxes) even after their own data-skin/data-mode/data-pal were stripped off <html>, because nothing had told the browser the page itself is light',
   /html\{color-scheme:light\}/.test(src) &&
@@ -226,7 +226,7 @@ T('Direct booking & Google is renamed Direct Booking Engine everywhere (menus an
 
 T('the hotel\'s own Backend reaches the Booking Engine subtitles as a real sidebar group, not a single crowded page',
   src.includes("const PROV_HOTEL_BE_GROUP={t:'Booking Engine',items:[['Amenities','prov.be.amenities'],['Policies & Notices','prov.be.policies'],['Photos','prov.be.photos'],['Booking Engine Bookings','prov.be.pending'],['Channel Rates','prov.be.channels'],['Promotions & Discount Codes','prov.be.promotions'],['Central Allotment','prov.be.allotment'],['Guest Country Set Up','prov.be.guestCountry'],['Reports','prov.be.reports'],['Email Alerts','prov.be.emailAlerts'],['Booking Theme','prov.be.theme'],['Booking Button Code','prov.be.bookButton']]};") &&
-  src.includes("{t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items)}") && src.includes("people,fin,{t:'Billing',items:[['Hotel Billing','prov.billing']]},") && src.includes("PROV_HOTEL_RECORDS_GROUP,help,rep,{t:'Provider',flat:'prov.exit'}].filter("));
+  src.includes("{t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items)}") && src.includes("people,{t:'Billing',items:[['Hotel Billing','prov.billing']]},PROV_HOTEL_RECORDS_GROUP,{t:'Provider',flat:'prov.exit'}]"));
 
 T('Amendment Records and Amendment Log are their own Records group inside a hotel\'s Provider menu, not bundled in with Direct Booking Engine / Stripe payments / Back to provider console; both names are now parallel (Amendment Records, Amendment Log) everywhere, not the old mismatched "Amend records"',
   src.includes("const PROV_HOTEL_RECORDS_GROUP={t:'Records',items:[['Amendment Records','prov.amend'],['Amendment Log','prov.log']]};") &&
