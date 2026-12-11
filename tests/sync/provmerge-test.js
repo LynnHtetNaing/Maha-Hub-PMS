@@ -226,7 +226,7 @@ T('Direct booking & Google is renamed Direct Booking Engine everywhere (menus an
 
 T('the hotel\'s own Backend reaches the Booking Engine subtitles as a real sidebar group, not a single crowded page',
   src.includes("const PROV_HOTEL_BE_GROUP={t:'Booking Engine',items:[['Amenities','prov.be.amenities'],['Policies & Notices','prov.be.policies'],['Photos','prov.be.photos'],['Booking Engine Bookings','prov.be.pending'],['Channel Rates','prov.be.channels'],['Promotions & Discount Codes','prov.be.promotions'],['Central Allotment','prov.be.allotment'],['Guest Country Set Up','prov.be.guestCountry'],['Reports','prov.be.reports'],['Email Alerts','prov.be.emailAlerts'],['Booking Theme','prov.be.theme'],['Booking Button Code','prov.be.bookButton']]};") &&
-  src.includes("{t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items)}") && src.includes("people,fin,{t:'Billing',items:[['Hotel Billing','prov.billing']]},") && src.includes("PROV_HOTEL_RECORDS_GROUP,help,rep,"));
+  src.includes("{t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items)}") && src.includes("people,fin,{t:'Billing',items:[['Hotel Billing','prov.billing']]},") && src.includes("PROV_HOTEL_RECORDS_GROUP,help,rep,{t:'Provider',flat:'prov.exit'}].filter("));
 
 T('Amendment Records and Amendment Log are their own Records group inside a hotel\'s Provider menu, not bundled in with Direct Booking Engine / Stripe payments / Back to provider console; both names are now parallel (Amendment Records, Amendment Log) everywhere, not the old mismatched "Amend records"',
   src.includes("const PROV_HOTEL_RECORDS_GROUP={t:'Records',items:[['Amendment Records','prov.amend'],['Amendment Log','prov.log']]};") &&
