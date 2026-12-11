@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="81dd19b417">
+<meta name="maha-build" content="fc1ab2e73a">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -15445,7 +15445,7 @@ VIEWS['hset.rooms']=el=>{
 };
 /* Property setup = the menu group "PMS": one page per step (prov.su.<step>) + "Setup progress" (prov.setup). Each step stacks the old sections (same fields, same saves). */
 const suStepOk=(h,x)=>{const ck=propertyChecks(h),c=x.parts.map(k=>ck.find(y=>y.k===k)).filter(Boolean);return c.length?c.every(y=>y.ok):null};
-const suMissing=(h,x)=>{const s=h.set,out=[];const ck=propertyChecks(h);x.parts.forEach(k=>{const c=ck.find(y=>y.k===k);if(!c||c.ok)return;if(k==='profile'){[['name','Hotel name'],['legal','Legal name'],['addr','Address'],['taxId','Tax ID'],['phone','Phone']].forEach(([f,l])=>{if(!s[f])out.push(l)})}else if(k==='bd'){if(!s.bd)out.push('Business date');if(!s.checkIn)out.push('Check-in time');if(!s.checkOut)out.push('Check-out time')}else out.push(c.t)});return out};
+const suMissing=(h,x)=>{const s=h.set,out=[];const ck=propertyChecks(h);x.parts.forEach(k=>{const c=ck.find(y=>y.k===k);if(!c||c.ok)return;if(k==='profile'){[['name','Hotel name'],['legal','Legal name'],['addr','Address'],['taxId','Tax ID'],['phone','Phone']].forEach(([f,l])=>{if(!s[f])out.push(l)})}else if(k==='bd'){if(!s.bd)out.push('Business date');if(!s.checkIn)out.push('Check-in time');if(!s.checkOut)out.push('Check-out time')}else if(k==='tax'){if(!s.cur)out.push('Currency');if(!s.curWord)out.push('Currency in words');if(s.taxName==null)out.push('Tax name')}else out.push(c.t)});return out};
 const suNextView=h=>{const x=SET_STEPS.find(z=>suStepOk(h,z)===false);return x?'prov.su.'+x.k:'prov.su.activate'};
 function suMarkMenu(){try{if(!(DB.session&&DB.session.provider&&!DB.session.inHotel)||!H)return;const nav=$('#msbnav');if(!nav)return;$$('.mit[data-go^="prov.su."]',nav).forEach(b=>{const x=SET_STEPS.find(z=>'prov.su.'+z.k===b.dataset.go);if(!x)return;const o=suStepOk(H,x),old=b.querySelector('.sudot');if(old)old.remove();b.removeAttribute('title');if(o===null)return;if(o===false){const m=suMissing(H,x);if(m.length)b.title='Still needed: '+m.join(', ')}b.insertAdjacentHTML('beforeend','<i class="sudot '+(o?'ok':'no')+'">'+(o?'✓':'•')+'</i>')})}catch(e){}}
 function suPage(el,key){const st=SET_STEPS.find(x=>x.k===key)||SET_STEPS[0],si=SET_STEPS.indexOf(st);SET_SEC=st.k;SEC_BARE=false;applyHotelCodes();
@@ -15464,8 +15464,8 @@ function suProfileOne(box){
   box.insertAdjacentHTML('beforeend','<div class="btns suall"><button class="btn gold" id="suSave" type="button">Save</button></div>');
   $('#suSave',box).onclick=async()=>{const ids=['#pS','#tS','#bS'].filter(id=>$(id,box));if(!ids.length)return;
     if($('#b_ci',box)&&$('#p_ci',box)){$('#p_ci',box).value=$('#b_ci',box).value;$('#p_co',box).value=$('#b_co',box).value}
-    SU_BATCH={n:0};let n=0;try{for(const id of ids){await $(id,box).onclick()}}finally{n=SU_BATCH.n;SU_BATCH=null}
-    if(n===ids.length){saveDB();render();toast('Saved')}else if(n>0)saveDB()}}
+    SU_BATCH={n:0};let n=0,bad='';try{for(const id of ids){try{await $(id,box).onclick()}catch(e){bad=e&&e.message||'error'}}}finally{n=SU_BATCH.n;SU_BATCH=null}
+    if(n===ids.length){saveDB();render();toast('Saved')}else{if(n>0)saveDB();toast(bad?'Not saved: '+bad:'Not everything was saved. Check the message above and the fields.')}}}
 SET_STEPS.forEach(st=>{VIEWS['prov.su.'+st.k]=el=>{if(!H){go('prov.home');return}suPage(el,st.k)}});
 VIEWS['prov.setup']=()=>go(H?suNextView(H):'prov.home');
 /* SEC_BARE: true when a Hotel Setup section is its own standalone page (hset.*) - the page's own title already
@@ -15581,7 +15581,7 @@ const SEC={
    if($('#p_logo',box))$('#p_logo',box).onchange=e=>{if(prov){if(!provOnly())return}else if(!need('setup'))return;applyLogoFile(e.target.files[0],()=>{if(prov)provLog('Hotel logo saved for '+H.code);saved('Logo saved')})};
    if($('#p_logoX',box))$('#p_logoX',box).onclick=()=>{if(prov){if(!provOnly())return}else if(!need('setup'))return;clearHotelLogo(()=>{if(prov)provLog('Hotel logo removed for '+H.code);saved('Logo removed')})}}},
  tax(box){const s=H.set;box.innerHTML=secHead('2. Currency, tax & service','All rates are inclusive. Service is worked out on the net amount; tax on net plus service.')+`<div class="panel pad"><div class="form3">
-   ${fld('Currency',`<select id="t_cur">${Object.keys(CUR_WORDS).map(c=>opt(c,c,s.cur)).join('')}</select>`)}${fld('Currency in words (invoice)',`<input id="t_cw" value="${esc(s.curWord)}">`)}${fld('Sub-unit in words',`<input id="t_sw" value="${esc(s.subWord)}">`)}
+   ${fld('Currency',`<select id="t_cur">${Object.keys(CUR_WORDS).map(c=>opt(c,c,s.cur)).join('')}</select>`)}${fld('Currency in words (invoice)',`<input id="t_cw" value="${esc(s.curWord||(CUR_WORDS[s.cur]||[])[0]||'')}">`)}${fld('Sub-unit in words',`<input id="t_sw" value="${esc(s.subWord||(CUR_WORDS[s.cur]||[])[1]||'')}">`)}
    ${fld('Service charge %',`<input type="number" step="0.01" id="t_svc" value="${s.svc}">`)}${fld('Tax name (e.g. VAT, Commercial tax)',`<input id="t_tn" value="${esc(s.taxName)}">`)}${fld('Tax %',`<input type="number" step="0.01" id="t_vat" value="${s.vat}">`)}</div>
    ${taxLangPanel(s)}<div class="quote" id="t_q"></div><div class="btns"><button class="btn gold" id="tS">Save</button></div></div>`;
    const q=()=>{const sv=+$('#t_svc',box).value||0,v=+$('#t_vat',box).value||0,net=1000/(1+sv/100)/(1+v/100);$('#t_q',box).innerHTML=`Example: 1,000.00 inclusive = net ${m2(net)} + service ${m2(net*sv/100)} + ${esc($('#t_tn',box).value)} ${m2((net*(1+sv/100))*v/100)}`};
