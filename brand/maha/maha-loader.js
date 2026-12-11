@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   if (window.MahaLoader) return;
-  var LOGO = '/brand/maha/gate-gold.png', SCENE = {light: '/brand/maha/scene-light-nosun.svg', dark: '/brand/maha/scene-dark-nosun.svg'};
+  var LOGO = '/brand/maha/gate-gold.png', PMS_LOGO = '/brand/maha/hub-loader.png?v=hub1', logoFor = function (name) { return name === 'Maha PMS' ? PMS_LOGO : LOGO; }, SCENE = {light: '/brand/maha/scene-light-nosun.svg', dark: '/brand/maha/scene-dark-nosun.svg'};
   var LW = 400, LH = 382, FS = 92, SPARK = '#f1c75a', GAP = 26, BUILD = 2600, TYPE_MS = 55, TYPE_START = 700, SEEN = 'maha.loader.seen', FIRST_BUILD = false, MIN_MS = 1600;
   var PRESET = {
     light: {g: ['#2E8B67', '#1B6B50', '#0B3D2E'], txt: '#0B3D2E', ring: '#0B3D2E', cap: '#3d5a50'},
@@ -41,20 +41,21 @@
     + '#mahaMini.ml-dark{background:rgba(14,42,33,.93);color:#cfe3d9}'
     + '#mahaMini .ml-ring{transform:scale(.8);margin:-8px 0}'
     + '@media (prefers-reduced-motion:reduce){.ml-ring i{animation:none;opacity:.8;transform:scale(.8)}}';
-  var img = null, imgP = null, cache = {}, cur = null;
+  var imgs = {}, cache = {}, cur = null;
 
   function css() { if (document.getElementById('mahaLoaderCss')) return; var s = document.createElement('style'); s.id = 'mahaLoaderCss'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); }
-  function loadImg() {
-    if (imgP) return imgP;
-    imgP = new Promise(function (res, rej) { var i = new Image(); i.onload = function () { img = i; res(i); }; i.onerror = function () { rej(new Error('logo')); }; i.src = LOGO; });
-    return imgP;
+  function loadImg(src) {
+    src = src || LOGO;
+    if (imgs[src]) return imgs[src];
+    imgs[src] = new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { delete imgs[src]; rej(new Error('logo')); }; i.src = src; });
+    return imgs[src];
   }
   var keyOf = function (x, y, W, H) { return (1 - y / H) * 0.78 + (1 - Math.abs(x - W / 2) / (W / 2)) * 0.22; };   /* the base on both sides first, the spire last */
   function prep(data, W, H) { var key = new Float32Array(W * H); for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) key[y * W + x] = keyOf(x, y, W, H); return {data: data, W: W, H: H, key: key, out: new ImageData(W, H)}; }
   function prepare(mode, name) {
-    var k = mode + '|' + name; if (cache[k]) return cache[k];
+    var src = logoFor(name), k = mode + '|' + name + '|' + src; if (cache[k]) return cache[k];
     var P = PRESET[mode];
-    cache[k] = loadImg().then(function (im) {
+    cache[k] = loadImg(src).then(function (im) {
       var o = document.createElement('canvas'); o.width = LW; o.height = LH; var c = o.getContext('2d'); c.drawImage(im, 0, 0, LW, LH); c.globalCompositeOperation = 'source-in';
       var gr = c.createLinearGradient(0, 0, 0, LH); gr.addColorStop(0, P.g[0]); gr.addColorStop(0.55, P.g[1]); gr.addColorStop(1, P.g[2]); c.fillStyle = gr; c.fillRect(0, 0, LW, LH);
       var logo = prep(c.getImageData(0, 0, LW, LH).data, LW, LH), tint = o.toDataURL('image/png');
