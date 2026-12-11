@@ -23,8 +23,8 @@ T('a provider inside a hotel gets the exact same Frontend/Backend split a manage
   src.includes("function ADMIN_BACKEND_MENU(){") && src.includes("{t:'Hotel Setup',items:SET_SECTIONS.filter(([k])=>k!=='allot').map(([k,num,title])=>[title,'hset.'+k])}") &&
   src.includes("function enterHotelBackend(code){if(!provOnly())return;openHotel(code);DB.session.inHotel=true;DB.session.at=Date.now();setArea('back');provLog(`Entered hotel ${code} (Backend)`);saveDB();applySysPath('hub');renderShell();go(firstBackendView());"));
 T('the raw menu computation and the sidebar nav both stopped hard-coding the provider\'s extra items onto every area - areaMenu alone decides when they show',
-  src.includes("const raw=DB.session.provider?(DB.session.inHotel?MENU:PROV_MENU):MENU;") &&
-  src.includes("const src=areaMenu(DB.session.provider?(DB.session.inHotel?MENU:PROV_MENU):MENU);"));
+  src.includes("const raw=DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?PROV_WS_MENU:PROV_MENU)):MENU;") &&
+  src.includes("const src=areaMenu(DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?PROV_WS_MENU:PROV_MENU)):MENU);"));
 
 T('Rate Codes: the hotel\'s own read-only table is unchanged; the provider additionally gets the real rate-code editor (SEC.rates) on the same page',
   src.includes("VIEWS['profile.rates']=el=>{\n  const prov=!!(user().provider||user().isProv);") && src.includes("${prov?'<div class=\"panel pad mt\" id=\"rcProv\"></div>':''}") && src.includes("if(prov){SEC_BARE=false;SEC.rates($('#rcProv',el))}"));
@@ -231,7 +231,7 @@ T('the hotel\'s own Backend reaches the Booking Engine subtitles as a real sideb
 T('Amendment Records and Amendment Log are their own Records group inside a hotel\'s Provider menu, not bundled in with Direct Booking Engine / Stripe payments / Back to provider console; both names are now parallel (Amendment Records, Amendment Log) everywhere, not the old mismatched "Amend records"',
   src.includes("const PROV_HOTEL_RECORDS_GROUP={t:'Records',items:[['Amendment Records','prov.amend'],['Amendment Log','prov.log']]};") &&
   src.includes("el.innerHTML=pageHead('Amendment Records',") &&
-  (src.match(/\['Amendment Records','prov\.amend'\]/g) || []).length === 2);
+  (src.match(/\['Amendment Records','prov\.amend'\]/g) || []).length === 3);
 
 T('Booking Engine > Photos: the hotel logo is never re-uploaded here - it follows Hotel Setup\'s own logo automatically; cover photos (up to 8) are the hero\'s rotating gallery; room type photos are managed right here (no limit, order + enable/disable + delete, a Save button) instead of linking out to Room types',
   src.includes(" photos(box){const g=H.set.google,s=H.set,covers=g.coverPhotos||[],prov=!!(user().provider||user().isProv);let managing=null;") &&
