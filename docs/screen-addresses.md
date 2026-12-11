@@ -77,7 +77,17 @@ Every screen has its own address, written after `#/`. For example the folio scre
 | Group | Screen | Address | Needs permission |
 |---|---|---|---|
 | Properties | All properties | `#/prov.home` | — |
-| Properties | Property setup | `#/prov.setup` | — |
+| Properties | Property setup: Setup progress | `#/prov.setup` | — |
+| PMS (hotel workspace) | 1. Hotel profile | `#/prov.su.profile` | — |
+| PMS (hotel workspace) | 2. Floors & floor plan | `#/prov.su.floors` | — |
+| PMS (hotel workspace) | 3. Room types & rooms | `#/prov.su.types` | — |
+| PMS (hotel workspace) | 4. Rate codes | `#/prov.su.rates` | — |
+| PMS (hotel workspace) | 5. Charge codes | `#/prov.su.charges` | — |
+| PMS (hotel workspace) | 6. Payment methods | `#/prov.su.pay` | — |
+| PMS (hotel workspace) | 7. Companies & agents | `#/prov.su.companies` | — |
+| PMS (hotel workspace) | 8. Registration card, invoice & terms | `#/prov.su.docs` | — |
+| PMS (hotel workspace) | 9. Booking confirmation mail | `#/prov.su.mailpol` | — |
+| PMS (hotel workspace) | 10. Review & activate | `#/prov.su.activate` | — |
 | Setup | Staff & permissions | `#/prov.perms` | — |
 | Setup | Functions & plan | `#/prov.functions` | — |
 | Setup | Systems | `#/prov.systems` | — |

@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="bc7698b009">
+<meta name="maha-build" content="abddf85d83">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -1884,6 +1884,7 @@ table.cfx td.bl{padding:6px 8px 6px 22px;position:relative}table.cfx td.bl div{m
 .su .sunav button.on{background:var(--green);border-color:var(--green);color:#fff}
 .su .sunav .suprog{grid-column:1/-1;border:0;margin:0;padding:0 0 2px;display:flex;align-items:center;gap:10px}.su .sunav .subar{flex:1;margin:0}
 .sunext .sustep{font-size:12.5px;color:var(--mut)}
+.sudot{margin-left:auto;font-style:normal;font-weight:700;font-size:12px}.sudot.ok{color:#2e9a62}.sudot.no{color:#d6534b}
 .sut2{margin:18px 0 6px;font-size:14px;color:var(--green)}.stp+.stp{margin-top:4px}.suprog{padding:8px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;font-size:12px}.subar{height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.subar i{display:block;height:100%;background:#2e9a62}
 .rcsplit{display:grid;grid-template-columns:240px 1fr;gap:12px;align-items:start;margin-bottom:10px}.rclist{display:flex;flex-direction:column;gap:6px}.rcitem{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit}.rcitem small{display:block;color:var(--mut);font-size:11.5px}.rcitem.on{border:2px solid var(--gold);padding:7px 9px}.rctag{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:#dff5e3;color:#1c7c3a}.rctag.b{background:#fff1d6;color:#7a5410}.rcblk{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}.rcblk h4{margin:0 0 8px;font-size:12.5px;color:var(--green)}
 .swrow{display:inline-flex;align-items:center;gap:6px;font-size:12px}.swt{position:relative;width:34px;height:18px;border-radius:9px;background:#c9d3d9;border:0;cursor:pointer;padding:0}.swt::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s}.swt.on{background:#2e9a62}.swt.on::after{left:18px}tr.cdoff td{color:var(--mut)}
@@ -6242,7 +6243,7 @@ function needNight(){if(!need())return false;if(ruleOn(H,'closeDayNightOnly')&&!
 function need(perm){
   if(!DB.session){showLogin();return false}
   if(user().provider){toast('Provider accounts change records from the Provider console only.');return false}
-  if(H&&H.active===false){toast('This hotel is not active. Please contact Maha Hub support.');signOut(true);return false}
+  if(H&&H.active===false&&!user().isProv){toast('This hotel is not active. Please contact Maha Hub support.');signOut(true);return false}   /* the provider inside a not-yet-active hotel (testing the front office before activation) is never signed out */
   if(!curShift()){toast('Your shift is closed. Sign in again to open a new shift.');signOut(true);return false}
   if(perm&&!can(perm)){ulDenied(perm);toast('You do not have permission for this. The provider can open it for your account.');return false}
   return true}
@@ -6264,7 +6265,7 @@ function centerNote(text,kind,ms){
 const msgKind=m=>/could not|couldn'?t|cannot|can'?t|failed|error|not allowed|not available|not found|not free|no permission|do not have|don'?t have|must |required|invalid|denied|unable|already|expired|is closed|not sent|not saved|wrong|enter |please |select |choose |only /i.test(m)?'warn'
   :/\b(sent|created|added|deleted|removed|updated|copied|approved|restored|posted|completed|assigned|moved|applied|cancell?ed|voided|checked.?in|checked.?out|confirmed|transferred|merged|split|reset|opened|closed|done|ready|downloaded|exported|imported|started|finished|paid|refunded|printed)\b/i.test(m)?'saved':'info';
 const msgMs=m=>Math.max(1500,Math.min(6500,1100+String(m).length*45));
-function savedViewLabel(){try{if(VIEW==='prov.setup'){const x=stepOf(SET_SEC);if(x)return x.t}
+function savedViewLabel(){try{if(/^prov\.su\./.test(VIEW)){const x=SET_STEPS.find(z=>'prov.su.'+z.k===VIEW);if(x)return x.t}
   for(const m of MENU.concat(typeof PROV_MENU!=='undefined'?PROV_MENU:[]))for(const it of (m.items||[]))if(it[1]===VIEW)return it[0]}catch(e){}return 'Your changes'}
 function savedTextOf(m,btn){const s0=String(m||'').trim();let base='';
   const mm=/^(.+?)\s+saved\b/i.exec(s0);if(mm&&!/^saved/i.test(s0))base=mm[1].replace(/^platform\s+/i,'').trim();
@@ -8689,13 +8690,14 @@ const PROV_MENU=[
  {t:'Whole system',items:[['Systems & Access','prov.systems'],['Booking Engine','prov.be.console'],['Chains / Groups','prov.chains'],['Code catalog (all hotels)','prov.catalog'],['System rules','prov.rules'],['Security Center','prov.security'],['Backup & migration','prov.backup'],['Maha Pay — Billing','prov.mahapay']]},
  {t:'Team & records',items:[['Admin team','prov.team'],['CRM team','prov.crmteam'],['CRM','prov.crm'],['Announcements','prov.announce'],['Help & Support','prov.help'],['Non-VAT Setting','prov.nonvat'],['Admin logs','prov.adminlogs'],['Recycle bin','prov.recycle']]},
  {t:'Account',items:[[MahaAuth.on()?'My profile':'My account & security','prov.account']]}];
-const PROV_WS_VIEWS=['prov.setup','prov.perms','prov.shifts','prov.functions','prov.google','prov.be.profile','prov.be.inventory','prov.be.rates','prov.be.bookings','prov.be.amenities','prov.be.policies','prov.be.photos','prov.be.pending','prov.be.channels','prov.be.promotions','prov.be.allotment','prov.be.guestCountry','prov.be.reports','prov.be.emailAlerts','prov.be.theme','prov.be.bookButton','prov.distribution','prov.stripe','prov.billing','prov.approvals','prov.amend','prov.log','prov.userlogs','prov.terms'];
+const PROV_WS_VIEWS=['prov.setup','prov.su.profile','prov.su.floors','prov.su.types','prov.su.rates','prov.su.charges','prov.su.pay','prov.su.companies','prov.su.docs','prov.su.mailpol','prov.su.activate','prov.perms','prov.shifts','prov.functions','prov.google','prov.be.profile','prov.be.inventory','prov.be.rates','prov.be.bookings','prov.be.amenities','prov.be.policies','prov.be.photos','prov.be.pending','prov.be.channels','prov.be.promotions','prov.be.allotment','prov.be.guestCountry','prov.be.reports','prov.be.emailAlerts','prov.be.theme','prov.be.bookButton','prov.distribution','prov.stripe','prov.billing','prov.approvals','prov.amend','prov.log','prov.userlogs','prov.terms'];
+/* the hotel workspace, by service: PMS (property setup steps + hotel settings), Channel Manager, Booking Engine, Maha Pay (Channel Manager and Maha Pay hold the items that exist today) */
 const PROV_WS_MENU=[
- {t:'Hotel',items:[['Hotel Setup','prov.setup'],['Staff & permissions','prov.perms'],['Shifts','prov.shifts'],['Functions & plan','prov.functions']]},
+ {t:'PMS',items:[['Setup progress','prov.setup'],['Hotel profile','prov.su.profile'],['Floors & floor plan','prov.su.floors'],['Room types & rooms','prov.su.types'],['Rate codes','prov.su.rates'],['Charge codes','prov.su.charges'],['Payment methods','prov.su.pay'],['Companies & agents','prov.su.companies'],['Registration card, invoice & terms','prov.su.docs'],['Booking confirmation mail','prov.su.mailpol'],['Review & activate','prov.su.activate'],['Staff & permissions','prov.perms'],['Shifts','prov.shifts'],['Functions & plan','prov.functions']]},
+ {t:'Channel Manager',items:[['Distribution (Google Hotels)','prov.distribution']]},
  {t:'Booking Engine',items:[['Booking Engine Profile','prov.be.profile'],['Room Types & Inventory','prov.be.inventory'],['Rate Plans','prov.be.rates'],['Amenities','prov.be.amenities'],['Policies & Notices','prov.be.policies'],['Photos','prov.be.photos'],['Booking Engine Bookings','prov.be.bookings'],['Channel Rates','prov.be.channels'],['Promotions & Discount Codes','prov.be.promotions'],['Central Allotment','prov.be.allotment'],['Guest Country Set Up','prov.be.guestCountry'],['Reports','prov.be.reports'],['Email Alerts','prov.be.emailAlerts'],['Booking Theme','prov.be.theme'],['Booking Button Code','prov.be.bookButton']]},
- {t:'Connections',items:[['Distribution (Google Hotels)','prov.distribution'],['Stripe payments (this hotel)','prov.stripe']]},
- {t:'Billing',items:[['Hotel Billing','prov.billing']]},
- {t:'Records',items:[['Amendment Records','prov.amend'],['Amendment Log','prov.log'],['User Logs','prov.userlogs']]},
+ {t:'Maha Pay',items:[['Stripe payments (this hotel)','prov.stripe']]},
+ {t:'Billing & records',items:[['Hotel Billing','prov.billing'],['Amendment Records','prov.amend'],['Amendment Log','prov.log'],['User Logs','prov.userlogs']]},
  {t:'Hotels',items:[['Open PMS','prov.enter'],['All hotels','prov.home']]}];
 function provWsOn(){const se=typeof DB!=='undefined'&&DB&&DB.session;return !!(se&&se.provider&&!se.inHotel&&typeof H!=='undefined'&&H&&PROV_WS_VIEWS.includes(VIEW))}
 function provHotels(){return provWsOn()&&H?[H]:Object.values(DB.hotels)}
@@ -9351,7 +9353,7 @@ const MI={
 };
 function mIc(n,cls){return '<svg class="mi'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(MI[n]||MI.folder)+'"/></svg>'}
 const MG_ICON={'Dashboard':'board','Profile':'user','Reservation':'calplus','Front Office':'desk','Billing / Folio':'receipt','Room Management':'bed','Inquiry':'search','Close Day':'moon','Help':'help','Report':'chart','Setup':'gear','Provider':'gear','Property set-up':'building','Rates & profiles':'tag','People & access':'users','Finance & data':'db','Billing':'receipt',
- 'Hotels':'building','Whole system':'layers','Team & records':'users','Account':'user','Hotel':'building','Connections':'swap','Records':'clip','Hotel Setup':'building','Booking Engine':'search'};
+ 'Hotels':'building','PMS':'building','Channel Manager':'swap','Maha Pay':'wallet','Billing & records':'receipt','Whole system':'layers','Team & records':'users','Account':'user','Hotel':'building','Connections':'swap','Records':'clip','Hotel Setup':'building','Booking Engine':'search'};
 const MV_ICON={'profile.guests':'user','profile.companies':'building','profile.rates':'tag','res.new':'calplus','res.walkin':'login','res.list':'list','res.group':'users','res.rate':'sliders','fo.grid':'grid',
  'fo.arrivals':'arrin','fo.departures':'arrout','fo.inhouse':'bed','fo.roster':'clip','bill.folio':'receipt','bill.inquiry':'filesearch','bill.trans':'swap','bill.city':'book','bill.master':'layers','set.approve':'check',
  'rm.hkstatus':'spark','rm.roomstatus':'grid','rm.hkfolio':'receipt','rm.ooo':'ban','fo.status':'board','inq.guest':'user','inq.history':'history','inq.forecast':'trend','cd.close':'moon','cd.shift':'clock','cd.petty':'wallet','cd.handover':'swap','help.home':'help',
@@ -9444,7 +9446,7 @@ function modernNavInit(){
   if($('#modeTog')){paintModeBtn();$('#modeTog').onclick=()=>setUserMode(userMode()==='dark'?'light':'dark')}
   msbMark()}
 function msbMark(){
-  const nav=$('#msbnav');if(!nav)return;
+  const nav=$('#msbnav');if(!nav)return;suMarkMenu();
   let grp='',title='';
   if(ENTRY_QUIET&&ENTRY_QUIET.v===VIEW)$$('.mg.open',nav).forEach(g=>g.classList.remove('open'));   /* the first page opens no menu group */
   $$('.mit',nav).forEach(b=>{const on=b.dataset.go===VIEW,quiet=!!(ENTRY_QUIET&&ENTRY_QUIET.v===VIEW);b.classList.toggle('on',on&&!quiet);if(on&&!grp){grp=b.closest('.mg').dataset.gt||'';title=b.dataset.t||'';if(!quiet){MSB_OPEN[grp]=true;b.closest('.mg').classList.add('open')}}});
@@ -9859,7 +9861,7 @@ function render(){
   const f=VIEWS[VIEW]||VIEWS[user().provider?'prov.home':'fo.status'];
   try{applyFxCss()}catch(e){}
   const el=$('#view');if(!el)return;const rkey=VIEW+'|'+(typeof VARG==='object'?JSON.stringify(VARG):String(VARG)),keep=rkey===RENDER_KEY?scrollSnap():null;RENDER_KEY=rkey;
-  el.innerHTML='';el.classList.remove('full');f(el,VARG);try{if(provWsOn()&&VIEW!=='prov.setup')provWsBar(el)}catch(e){}try{msbMark()}catch(e){}try{navFit();mobNavMount();mobPrep(el)}catch(e){}if(keep)scrollKeep(keep,rkey);else window.scrollTo(0,0);if(typeof armIdle==='function')armIdle();try{routeSync()}catch(e){}
+  el.innerHTML='';el.classList.remove('full');f(el,VARG);try{if(provWsOn())provWsBar(el)}catch(e){}try{msbMark()}catch(e){}try{navFit();mobNavMount();mobPrep(el)}catch(e){}if(keep)scrollKeep(keep,rkey);else window.scrollTo(0,0);if(typeof armIdle==='function')armIdle();try{routeSync()}catch(e){}
 }
 /* A table heading sits right above its numbers: when every filled cell of a column is a number cell (class n), the heading is right-aligned too, on every table and every page. */
 function alignNumHeads(root){try{(root||document).querySelectorAll('table.grid').forEach(t=>{const rows=[...t.rows],head=rows.find(r=>r.querySelector('th'));if(!head)return;const body=rows.filter(r=>r!==head&&r.querySelector('td'));if(!body.length||body.some(r=>[...r.cells].some(c=>c.colSpan>1)))return;
@@ -14047,7 +14049,7 @@ function areaMenu(src){
   if(se&&se.provider){
     let pm=true;try{provMasterLoad();pm=provMaster()}catch(e){}
     const base=pm?src:src.map(g=>g.items?Object.assign({},g,{items:g.items.filter(it=>!MASTER_VIEWS.includes(it[1]))}):g);
-    if(provWsOn()&&H&&H.set&&!hubOn(H))return base.map(g=>g.items?Object.assign({},g,{items:g.items.filter(it=>!['prov.setup','prov.functions','prov.shifts','prov.enter'].includes(it[1]))}):g);
+    if(provWsOn()&&H&&H.set&&!hubOn(H))return base.map(g=>g.items?Object.assign({},g,{items:g.items.filter(it=>!['prov.setup','prov.functions','prov.shifts','prov.enter'].includes(it[1])&&!/^prov\.su\./.test(it[1]))}):g);
     if(!se.inHotel)return base;
     return curArea()==='back'?ADMIN_BACKEND_MENU():base.filter(m=>m.t!=='Setup')}
   if(!se)return src;
@@ -15185,7 +15187,7 @@ VIEWS['prov.home']=el=>{const hs=Object.values(DB.hotels);
       <td class="nowrap"><button class="btn sm gold" data-open="${h.code}">Open hotel</button> <button type="button" class="btn sm ghost" data-pvact="${h.code}" aria-haspopup="menu">Action ▾</button><span class="pvacts" hidden><button class="btn sm ${h.active!==false?'ghost':'gold'}" data-act="${h.code}">${h.active!==false?'Deactivate':'Activate'}</button> <button class="btn sm ghost" data-sub="${h.code}">Subscription</button> <button class="btn sm ghost" data-bill="${h.code}">Billing</button> <button class="btn sm ghost" data-uacc="${h.code}">Users' access</button> <button class="btn sm ghost" data-unlock="${h.code}">Unlock last closed day</button>${MahaAuth.on()?` <button class="btn sm red" data-del="${h.code}">Delete...</button>`:''}</span></td></tr>`).join(''):'<tr><td colspan="12" class="empty">No property matches.</td></tr>';
     $$('[data-open]',el).forEach(b=>b.onclick=async()=>{const h=DB.hotels[b.dataset.open];if(!h)return;openHotel(h.code);if(!hubOn(h)){DB.session.hotel=h.code;go('prov.be.profile');return}
       const ck=propertyChecks(h);
-      if(ck.length&&!ck.every(c=>c.ok)){SET_SEC='profile';go('prov.setup');return}   /* not set up yet: straight to the Backend wizard, one step at a time */
+      if(ck.length&&!ck.every(c=>c.ok)){go(suNextView(h));return}   /* not set up yet: straight to the first setup step that is not done */
       DB.session.inHotel=true;DB.session.at=Date.now();setArea('front');saveDB();
       const a=await selectSystemPage(h,false);SEL_ON=false;   /* the exact same Select System layer a hotel user sees at sign-in */
       setArea(a);provLog(`Entered hotel ${h.code} (${a==='back'?'Backend':'front office'})`);saveDB();
@@ -15331,10 +15333,10 @@ function newPropertyForm(){if(!provOnly())return;
     if(!noOwner&&!/^[a-z0-9._-]{3,20}$/.test(u)){e.textContent='Username: 3 to 20 letters, numbers, dot, dash or underscore.';return}
     if(!noOwner&&usernameTaken(u)){e.textContent='This username is already used in another hotel.';return}if(MahaAuth.on()){if(!noOwner&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p)){e.textContent='Enter a valid email address for the owner / manager.';return}
       e.textContent='Creating the hotel and its login...';
-      ProvAdmin.createHotel({code:c,name:n,user:noOwner?'':u,email:noOwner?'':p.trim().toLowerCase(),cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value,chain:($('#npCh',m)&&$('#npCh',m).value)||''}).then(d=>{openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.setup');if(noOwner){toast(c+' created, no users yet. Add the first one under Staff & permissions.');return}if(d&&d.invitation_sent===false){toast(c+' created, but the email could not be sent now. Use Reset password on the owner login in a few minutes.');return}toast(`${c} created. A set-password email was sent to the owner / manager.`)},err=>{e.textContent=ProvAdmin.msg(err)});return}
+      ProvAdmin.createHotel({code:c,name:n,user:noOwner?'':u,email:noOwner?'':p.trim().toLowerCase(),cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value,chain:($('#npCh',m)&&$('#npCh',m).value)||''}).then(d=>{openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.su.profile');if(noOwner){toast(c+' created, no users yet. Add the first one under Staff & permissions.');return}if(d&&d.invitation_sent===false){toast(c+' created, but the email could not be sent now. Use Reset password on the owner login in a few minutes.');return}toast(`${c} created. A set-password email was sent to the owner / manager.`)},err=>{e.textContent=ProvAdmin.msg(err)});return}
     if(!noOwner&&p.length<8){e.textContent='The password needs at least 8 characters.';return}
     const h=emptyHotel({code:c,name:n,cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value});if(!noOwner)h.users.push(mkUser('u'+uid(),u,'Owner','Manager',p));shapeHotel(h);DB.hotels[c]=h;
-    openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.setup');toast(`${c} created. Fill in property setup title by title. Access and other systems are under Setup.`)}}
+    openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.su.profile');toast(`${c} created. Fill in property setup title by title. Access and other systems are under Setup.`)}}
 
 /* ---------- Setup checks (activation) ---------- */
 /* Room totals: every room type has a total number of rooms (its allotment, set by the provider); the rooms listed must add up to it for each type */
@@ -15393,19 +15395,24 @@ VIEWS['hset.rooms']=el=>{
   box.insertAdjacentHTML('beforeend','<h3 class="mt">Room totals</h3>');
   const allotBox=document.createElement('div');box.appendChild(allotBox);SEC.allot(allotBox);
 };
-VIEWS['prov.setup']=el=>{if(!H){go('prov.home');return}const st=stepOf(SET_SEC);SET_SEC=SET_SEC&&SET_SECTIONS.some(s=>s[0]===SET_SEC)?SET_SEC:'profile';applyHotelCodes();const ck=propertyChecks(H),stOk=x=>{const c=x.parts.map(k=>ck.find(y=>y.k===k)).filter(Boolean);return c.length?c.every(y=>y.ok):null};SEC_BARE=false;
-  const si=SET_STEPS.indexOf(st),done=SET_STEPS.filter(x=>stOk(x)===true).length;
-  el.innerHTML=`<div class="suhead"><button class="btn ghost" id="suBack">${ic('left',15)} Properties</button><button class="btn gold" id="suEnter">Enter hotel (front office)</button><div><h1>${esc(H.set.name)}</h1><div class="sub">${esc(H.code)} · ${H.active!==false?'<span class="pst on">Active</span>':'<span class="pst off">Not active</span>'} · property setup ${ck.filter(c=>c.ok).length} of ${ck.length} complete</div></div></div>
-   <div class="su"><nav class="sunav"><div class="suprog"><b>${done} of ${SET_STEPS.length} steps done</b><div class="subar"><i style="width:${Math.round(done/SET_STEPS.length*100)}%"></i></div></div>${SET_STEPS.map((x,n)=>{const o=stOk(x);return `<button class="${st===x?'on':''}" data-sec="${x.k}"><span class="sun">${n+1}</span>${esc(x.t)}${o===true?'<i class="ok">✓</i>':o===false?'<i class="no">•</i>':''}</button>`}).join('')}</nav>
-   <section class="subody" id="suBody"></section></div>`;
-  $('#suBack',el).onclick=()=>go('prov.home');$('#suEnter',el).onclick=()=>enterHotel(H.code);
-  $$('[data-sec]',el).forEach(b=>b.onclick=()=>{SET_SEC=b.dataset.sec;render()});
-  const box=$('#suBody',el);box.innerHTML=`<h2 class="sut">${si+1}. ${esc(st.t)}</h2>`;
+/* Property setup = the menu group "PMS": one page per step (prov.su.<step>) + "Setup progress" (prov.setup). Each step stacks the old sections (same fields, same saves). */
+const suStepOk=(h,x)=>{const ck=propertyChecks(h),c=x.parts.map(k=>ck.find(y=>y.k===k)).filter(Boolean);return c.length?c.every(y=>y.ok):null};
+const suNextView=h=>{const x=SET_STEPS.find(z=>suStepOk(h,z)===false);return x?'prov.su.'+x.k:(h.active===false?'prov.su.activate':'prov.setup')};
+function suMarkMenu(){try{if(!provWsOn()||!H)return;const nav=$('#msbnav');if(!nav)return;$$('.mit[data-go^="prov.su."]',nav).forEach(b=>{const x=SET_STEPS.find(z=>'prov.su.'+z.k===b.dataset.go);if(!x)return;const o=suStepOk(H,x),old=b.querySelector('.sudot');if(old)old.remove();if(o===null)return;b.insertAdjacentHTML('beforeend','<i class="sudot '+(o?'ok':'no')+'">'+(o?'✓':'•')+'</i>')})}catch(e){}}
+function suPage(el,key){const st=SET_STEPS.find(x=>x.k===key)||SET_STEPS[0],si=SET_STEPS.indexOf(st);SET_SEC=st.k;SEC_BARE=false;applyHotelCodes();
+  el.innerHTML=pageHead(si+1+'. '+esc(st.t),'',undefined,true)+'<div id="suBody"></div>';
+  const box=$('#suBody',el);
   if(st.k==='types'&&!roomTotalsOk(H))box.insertAdjacentHTML('beforeend',roomTotalsBanner());
   st.parts.forEach(k=>{const d=document.createElement('div');d.className='stp';box.appendChild(d);SEC_BARE=st.parts.length===1;SEC_PART=st.parts.length>1;try{SEC[k](d)}finally{SEC_PART=false;SEC_BARE=false}});
-  box.insertAdjacentHTML('beforeend',`<div class="sunext">${si>0?`<button class="btn ghost" data-go2="${SET_STEPS[si-1].k}">‹ ${esc(SET_STEPS[si-1].t)}</button>`:'<span></span>'}<span class="sustep"><b>Step ${si+1} of ${SET_STEPS.length}</b> · ${esc(st.t)}</span>${si<SET_STEPS.length-1?`<button class="btn" data-go2="${SET_STEPS[si+1].k}">${esc(SET_STEPS[si+1].t)} ›</button>`:''}</div>`);
-  $$('[data-go2]',box).forEach(b=>b.onclick=()=>{SET_SEC=b.dataset.go2;render()});
-};
+  box.insertAdjacentHTML('beforeend',`<div class="sunext">${si>0?`<button class="btn ghost" data-go2="prov.su.${SET_STEPS[si-1].k}">‹ ${esc(SET_STEPS[si-1].t)}</button>`:'<span></span>'}<span class="sustep"><b>Step ${si+1} of ${SET_STEPS.length}</b> · ${esc(st.t)}</span>${si<SET_STEPS.length-1?`<button class="btn" data-go2="prov.su.${SET_STEPS[si+1].k}">${esc(SET_STEPS[si+1].t)} ›</button>`:'<span></span>'}</div>`);
+  $$('[data-go2]',box).forEach(b=>b.onclick=()=>go(b.dataset.go2))}
+SET_STEPS.forEach(st=>{VIEWS['prov.su.'+st.k]=el=>{if(!H){go('prov.home');return}suPage(el,st.k)}});
+VIEWS['prov.setup']=el=>{if(!H){go('prov.home');return}applyHotelCodes();SEC_BARE=false;
+  const done=SET_STEPS.filter(x=>suStepOk(H,x)===true).length,n=SET_STEPS.length,nx=SET_STEPS.find(x=>suStepOk(H,x)!==true);
+  el.innerHTML=pageHead('Setup progress','',undefined,true)+`<div class="panel pad"><div class="suprog"><b>${done} of ${n} steps done</b><div class="subar"><i style="width:${Math.round(done/n*100)}%"></i></div></div>
+   <table class="grid mt"><tr><th>#</th><th>Step</th><th>Status</th><th></th></tr>${SET_STEPS.map((x,i)=>{const o=suStepOk(H,x);return `<tr><td>${i+1}</td><td><b>${esc(x.t)}</b></td><td>${o===true?'<span class="pill g">Done</span>':o===false?'<span class="pill r">To do</span>':'<span class="sub">Optional</span>'}</td><td><button class="btn sm ghost" data-su="${x.k}">Open</button></td></tr>`}).join('')}</table>
+   <div class="btns">${nx?`<button class="btn gold" data-su="${nx.k}">Continue: ${esc(nx.t)}</button>`:'<span class="sub">Every step is done.</span>'}</div></div>`;
+  $$('[data-su]',el).forEach(b=>b.onclick=()=>go('prov.su.'+b.dataset.su))};
 /* SEC_BARE: true when a Hotel Setup section is its own standalone page (hset.*) - the page's own title already
    shows it, so secHead's repeated numbered heading and blurb would just be a second title. False in the
    step-by-step wizard (prov.setup), where secHead IS the page's only heading. */
@@ -15687,7 +15694,7 @@ const SEC={
  activate(box){const ck=setupChecks(H),all=ck.every(c=>c.ok);
    box.innerHTML=secHead('17. Review & activate','Staff of this hotel can sign in only when it is active. Staff access and direct booking are under Setup, not in this hotel file.')+`<div class="panel pad"><table class="grid kv">${ck.map(c=>`<tr><td>${esc(c.t)}</td><td class="n">${c.ok?'<span class="pill g">Ready</span>':`<button class="btn sm" data-fix="${c.k}">Fix</button>`}</td></tr>`).join('')}</table>
    <div class="btns">${H.active!==false?`<button class="btn red" id="acOff">Deactivate hotel</button>`:`<button class="btn gold" id="acOn" ${all?'':'disabled'}>Activate hotel</button>`}</div>${all||H.active!==false?'':'<p class="sub">Finish every item to activate. Staff and direct booking open under Setup.</p>'}${(H.users||[]).length?'':'<p class="sub">No staff yet. Add at least one under Staff &amp; permissions before the hotel starts.</p>'}</div>`;
-   $$('[data-fix]',box).forEach(b=>b.onclick=()=>{const k=b.dataset.fix;if(k==='staff'){go('prov.perms');return}if(k==='google'){go('prov.google');return}SET_SEC=k;render()});
+   $$('[data-fix]',box).forEach(b=>b.onclick=()=>{const k=b.dataset.fix;if(k==='staff'){go('prov.perms');return}if(k==='google'){go('prov.google');return}go('prov.su.'+stepOf(k).k)});
    if($('#acOn',box))$('#acOn',box).onclick=()=>{if(!provOnly())return;H.active=true;H.activatedAt=Date.now();provLog(`Activated ${H.code}`);saved(`${H.code} is active. Its staff can now sign in.`)};
    if($('#acOff',box))$('#acOff',box).onclick=async ()=>{if(!provOnly())return;if(!await dlgConfirm('Deactivate this hotel? Its staff will not be able to sign in.'))return;H.active=false;provLog(`Deactivated ${H.code}`);saved()}}
 };

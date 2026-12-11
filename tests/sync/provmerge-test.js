@@ -12,8 +12,8 @@ T('Hotels home (now the one and only Hotels page - Hotels list was merged into i
   src.includes('id="phQ"') && src.includes("<button class=\"btn sm gold\" data-open=\"${h.code}\">Open hotel</button> <button type=\"button\" class=\"btn sm ghost\" data-pvact=\"${h.code}\"") &&
   !src.includes('data-cd=') && !src.includes('<th>Setup</th>') && !src.includes('<th class="n">Open shifts</th>') &&
   src.includes(" {t:'Hotels List',flat:'prov.home'},") && !src.includes("VIEWS['prov.hotels']"));
-T('Open hotel on an unfinished property goes straight to the Backend wizard (one step at a time, as before); a fully set-up property instead shows the exact same Select System (Frontend/Backend) layer a hotel user sees at sign-in, landing straight into that area',
-  src.includes('const ck=propertyChecks(h);') && src.includes("if(ck.length&&!ck.every(c=>c.ok)){SET_SEC='profile';go('prov.setup');return}") &&
+T('Open hotel on an unfinished property goes straight to the first setup step not done; a fully set-up property instead shows the exact same Select System (Frontend/Backend) layer a hotel user sees at sign-in, landing straight into that area',
+  src.includes('const ck=propertyChecks(h);') && src.includes("if(ck.length&&!ck.every(c=>c.ok)){go(suNextView(h));return}") &&
   src.includes("const a=await selectSystemPage(h,false);SEL_ON=false;") &&
   src.includes("setArea(a);provLog(`Entered hotel ${h.code} (${a==='back'?'Backend':'front office'})`);saveDB();") &&
   src.includes("await withLoading(a==='back'?'Opening Backend':'Opening Frontend',1800,async()=>{applySysPath('hub');renderShell();go(a==='back'?firstBackendView():firstHotelView())});"));
