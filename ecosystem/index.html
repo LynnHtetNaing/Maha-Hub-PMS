@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="e47a17dcc2">
+<meta name="maha-build" content="143bc4aa99">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -6167,7 +6167,8 @@ const RULE_META=[
   {k:'postRoomAfterChecks',title:'Post room only after every other check',blurb:'The Post room button opens only when every other Close Day check is green; Close Day opens last, after Post room. Off: Post room can be pressed at any time on the Night shift.'},
   {k:'guestFolioHidesRemark',title:'Printed guest folio hides remarks and card details',blurb:'A printed guest folio never shows a remark or card details; receipts and tax invoices still show them for their own payment. Off: payment remarks and card details print on the guest folio.'},
   {k:'flexibleShiftLogin',title:'Flexible shift sign-in',blurb:'Off: a person who did not close a shift continues it at the next sign-in. On: they choose any shift (Morning, Afternoon, Night) each time, continue an unclosed one or open another, and Close Day closes the shifts left open at their expected cash. Not linked to the opening cash rule. People who sign in without a shift are not affected.',off:true},
-  {k:'requireDayShiftsForCloseDay',title:'Morning and Afternoon shifts before Close Day',blurb:'Close Day is refused unless the Morning and Afternoon shifts of the business day were both opened and closed. Off by default.',off:true}
+  {k:'requireDayShiftsForCloseDay',title:'Morning and Afternoon shifts before Close Day',blurb:'Close Day is refused unless the Morning and Afternoon shifts of the business day were both opened and closed. Off by default.',off:true},
+  {k:'shiftTimeAlert',title:'Wrong-time shift alert',blurb:'Every sign-in to a shift outside its time asks "Check your shift" and is written in the user log, even when the shift is already open. Off: no question, and the times are not shown beside the shifts at sign-in.'}
 ];
 /* Simple shifts decides these rules whatever is stored for them (anybody may open any shift, nothing blocks Close Day or a reopen); their saved values wait for the day a hotel is switched back to strict */
 const SIMPLE_FORCED={flexibleShiftLogin:true,blockClosedShiftReopen:false,requireOtherCashiersClosedForCloseDay:false,requireDayShiftsForCloseDay:false,nightShiftRestrictedRoles:false};
@@ -9950,7 +9951,7 @@ function sh1(n){const d=SHIFT_DEFS.find(x=>x[0]===n);if(d)return d[1];try{const 
 /* the shifts a hotel added in the Provider console (Morning, Afternoon and Night are always there) */
 const extraShifts=h=>((h&&h.shiftCodes)||[]).filter(c=>c&&c.name&&c.name!=='Off'&&c.from&&c.to&&!SHIFT_DEFS.some(d=>d[0]===c.name));
 const SHIFT_DEFS=[['Morning','M','06:00','14:00'],['Afternoon','A','14:00','22:00'],['Night','N','22:00','06:00']];
-const shiftLabel=(d,p)=>d[0]+' Shift ('+d[1]+') - '+(p?p.from:d[2])+' - '+(p?p.to:d[3]);
+const shiftLabel=(d,p,noTime)=>d[0]+' Shift ('+d[1]+')'+(noTime?'':' - '+(p?p.from:d[2])+' - '+(p?p.to:d[3]));
 function shiftPeriod(h,name){const c=((h&&h.shiftCodes)||[]).find(x=>x.name===name&&x.from&&x.to),d=SHIFT_DEFS.find(x=>x[0]===name);return c?{from:c.from,to:c.to}:(d?{from:d[2],to:d[3]}:null)}
 /* Is it inside the period of this shift now? (the Night period crosses midnight) */
 function shiftFitsNow(h,name){const p=shiftPeriod(h,name);if(!p)return true;const t=tzp(Date.now(),dispZone()),now=+t.h*60+ +t.mi,mm=x=>{const a=String(x).split(':');return +a[0]*60+ +a[1]},f=mm(p.from),e=mm(p.to);if(f<=e?(now>=f&&now<e):(now>=f||now<e))return true;
@@ -9966,9 +9967,11 @@ function nightBlockedNow(h){if(!h||!h.set||!h.set.bd)return false;const t=tzp(Da
   if(bd<ty)return false;
   if(bd===ty&&now>=22*60)return false;
   return true}
-async function shiftCheckOk(h,name){if(shiftFitsNow(h,name))return true;
+var _shiftWrong=null;
+async function shiftCheckOk(h,name){_shiftWrong=null;if(!ruleOn(h,'shiftTimeAlert'))return true;if(shiftFitsNow(h,name))return true;
   if(name==='Morning'&&ruleOn(h,'morningFirstAfterCloseDay')&&morningFirstLocked(h))return true;   /* Morning is the only shift allowed now (after the Close Day): no question */
-  const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone()),cc=((h.shiftCodes||[]).find(x=>x.name===name)||{}).code;return !!(await shiftAsk(name,p,t,cc))}
+  const p=shiftPeriod(h,name),t=tzp(Date.now(),dispZone()),cc=((h.shiftCodes||[]).find(x=>x.name===name)||{}).code;const ok=!!(await shiftAsk(name,p,t,cc));if(ok)_shiftWrong={name,p,t};return ok}
+function shiftWrongLog(){if(!_shiftWrong)return;const w=_shiftWrong;_shiftWrong=null;try{log('Signed in outside the shift time: '+w.name+' Shift ('+(w.p?w.p.from+' - '+w.p.to:'')+'), time now '+w.t.h+':'+w.t.mi)}catch(e){}}
 /* The Shift drop-down on the sign-in page is our own list (the browser draws its own list in its own colours and ignores Dark). The real <select id="lgShiftSel">
    stays (hidden) as the place that keeps the value, so everything that reads it keeps working. */
 function shddSync(){const sel=$('#lgShiftSel'),lb=$('#shLbl');if(!sel||!lb)return;const ph=!sel.value,o=sel.options[sel.selectedIndex];lb.textContent=ph||!o?'Select your shift':o.textContent.replace(/\s+/g,' ').trim();lb.classList.toggle('shph',ph)}
@@ -10089,8 +10092,8 @@ function showLogin(msg){
   const nowShift=suggestShift();
   const paintShiftOptions=()=>{const sel=$('#lgShiftSel');if(!sel)return;const f=findStaff($('#lgUser').value.trim().toLowerCase()),night=!!(f&&nightOkFor(f.u,f.h)),mf=!!(f&&ruleOn(f.h,'morningFirstAfterCloseDay')&&morningFirstLocked(f.h));
     sel.querySelectorAll('option[data-x]').forEach(o=>o.parentNode.removeChild(o));
-    if(f&&f.h)extraShifts(f.h).forEach(c=>{const o=document.createElement('option');o.value=c.name;o.dataset.x='1';o.textContent=c.name+' Shift ('+c.code+') - '+c.from+' - '+c.to;o.disabled=mf;sel.appendChild(o)});
-    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null)+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(mf&&d[0]!=='Morning')||(d[0]==='Night'&&f&&(!night||(ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h))))});
+    if(f&&f.h)extraShifts(f.h).forEach(c=>{const o=document.createElement('option');o.value=c.name;o.dataset.x='1';o.textContent=c.name+' Shift ('+c.code+')'+(ruleOn(f.h,'shiftTimeAlert')?' - '+c.from+' - '+c.to:'');o.disabled=mf;sel.appendChild(o)});
+    [...sel.options].forEach(o=>{const d=SHIFT_DEFS.find(x=>x[0]===o.value);if(!d)return;o.textContent=shiftLabel(d,f?shiftPeriod(f.h,d[0]):null,!!(f&&f.h&&!ruleOn(f.h,'shiftTimeAlert')))+(d[0]===nowShift?'  \u00b7 now':'');o.disabled=(mf&&d[0]!=='Morning')||(d[0]==='Night'&&f&&(!night||(ruleOn(f.h,'blockNightAfterCloseDay')&&nightBlockedNow(f.h))))});
     if(mf)lgShift='Morning';   /* the only choice: it is chosen for the person */
     {const nt=$('#shNote');if(nt){nt.hidden=!mf;nt.textContent=mf?'Close Day was done. Sign in as Morning first.':''}}
     if(lgShift&&[...sel.options].some(o=>o.value===lgShift&&!o.disabled))sel.value=lgShift;else{lgShift=null;sel.value=''}shddSync()};
@@ -10319,7 +10322,7 @@ function doLogin(){
   if(!s&&lgShift==='Night'&&!nightOkFor(u,h)){err.textContent='The Night shift is only for Front Office and HOD.';return}
   if(!s&&lgShift==='Night'&&ruleOn(h,'blockNightAfterCloseDay')&&nightBlockedNow(h)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Close Day was done. The Night shift of '+fd(h.set.bd)+' opens when the Afternoon shift is open, or from 22:00. Sign in as Morning until then.';return}
   /* a shift chosen outside its period (and the person is not just continuing it): ask once to check it is the right one. It is only a question - Confirm goes on, so a past shift can be opened again to fix something */
-  if(!s&&!await shiftCheckOk(h,lgShift)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Choose your shift again.';return}
+  if(!await shiftCheckOk(h,lgShift)){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Choose your shift again.';return}
   if(!s){
     const closed=h.shifts.filter(x=>x.userId===u.id&&x.name===lgShift&&x.bd===h.set.bd&&x.status==='closed').sort((a,b)=>(b.closeAt||0)-(a.closeAt||0))[0];
     if(closed&&simple){   /* Simple shifts: the same shift opens again - on the same business date only. After Close Day nothing of an older date is touched: a new shift opens for the new date */
@@ -10336,7 +10339,7 @@ function doLogin(){
       h.shifts.push(s);log(simple&&!gOpen&&gLast?`Opened ${sh1(s.name)} shift again`:`Opened ${sh1(s.name)} shift`)}
     DB.session=stampSession({hotel:hc,userId:u.id,shiftId:s.id})}
   else{DB.session=stampSession({hotel:hc,userId:u.id,shiftId:s.id});log(`Signed in, ${sh1(s.name)} shift`)}
-  writeLiveSession(DB.session);saveDB();enterStaffSystem(h)}}
+  shiftWrongLog();writeLiveSession(DB.session);saveDB();enterStaffSystem(h)}}
 /* "Still choosing": after sign-in, the pages before the system (property, subscription notice, Frontend / Backend) must stay if the page is reloaded.
    This tab-only marker is set when sign-in succeeds and removed the moment the system opens or the person signs out. */
 const PEND_KEY='maha.pending.entry';
