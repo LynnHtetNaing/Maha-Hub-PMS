@@ -20,7 +20,7 @@ T('Open hotel on an unfinished property goes straight to the first setup step no
 T('a provider inside a hotel gets the exact same Frontend/Backend split a manager gets, but admin\'s own Backend is built fresh from the Provider Console\'s own sections (Hotel Setup, one subtitle per section), not the hotel-staff\'s merged Backend menu; hasBackend only switches on for a provider while inside a hotel',
   src.includes("function hasBackend(){try{return !!(DB&&DB.session&&H&&can('setup')&&(!DB.session.provider||DB.session.inHotel))}catch(e){return false}}") &&
   src.includes("if(!se.inHotel)return base;") && src.includes("return curArea()==='back'?ADMIN_BACKEND_MENU():base.filter(m=>m.t!=='Setup')}") &&
-  src.includes("function ADMIN_BACKEND_MENU(){") && src.includes("{t:'Hotel Setup',items:SET_STEPS.map(st=>[st.t,'prov.su.'+st.k])}") &&
+  src.includes("function ADMIN_BACKEND_MENU(){") && src.includes("{t:'PMS',items:(()=>{const a=SET_STEPS.map(st=>[st.t,'prov.su.'+st.k]);a.splice(a.length-1,0,['Shifts & Close day','prov.shifts']);return a})()}") &&
   src.includes("function enterHotelBackend(code){if(!provOnly())return;openHotel(code);DB.session.inHotel=true;DB.session.at=Date.now();setArea('back');provLog(`Entered hotel ${code} (Backend)`);saveDB();applySysPath('hub');renderShell();go(firstBackendView());"));
 T('the raw menu computation and the sidebar nav both stopped hard-coding the provider\'s extra items onto every area - areaMenu alone decides when they show',
   src.includes("const raw=DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?PROV_WS_MENU:PROV_MENU)):MENU;") &&
@@ -116,7 +116,7 @@ T('the Non-VAT toggle (Charge codes) gets a real dark-mode colour instead of sta
 
 T('Rooms and Room totals are one Hotel Setup page now (hset.rooms covers both, each with its own subtitle), not two separate subtitles - Room totals is no longer listed on its own in the Backend sidebar',
   src.includes("VIEWS['hset.rooms']=el=>{") && src.includes("box.insertAdjacentHTML('beforeend','<h3 style=\"margin-top:0\">Room list</h3>');") && src.includes("box.insertAdjacentHTML('beforeend','<h3 class=\"mt\">Room totals</h3>');") &&
-  src.includes("return [{t:'Hotel Setup',items:SET_STEPS.map(st=>[st.t,'prov.su.'+st.k])},"));
+  src.includes("return [{t:'PMS',items:(()=>{const a=SET_STEPS.map(st=>[st.t,'prov.su.'+st.k]);a.splice(a.length-1,0,['Shifts & Close day','prov.shifts']);return a})()},"));
 
 T('the Setup Floor plan editor\'s room/facility tiles are rounded with a shadow, matching the Frontend Housekeeping Status floor plan look, instead of the old flat sharp-edged boxes',
   src.includes('.fpi{position:absolute;box-sizing:border-box;border:2px solid #eceff1;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.3);'));
