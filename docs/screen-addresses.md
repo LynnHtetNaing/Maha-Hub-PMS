@@ -86,7 +86,7 @@ Every screen has its own address, written after `#/`. For example the folio scre
 | PMS (hotel workspace) | 6. Charge codes | `#/prov.su.charges` | — |
 | PMS (hotel workspace) | 7. Payment methods | `#/prov.su.pay` | — |
 | PMS (hotel workspace) | 8. Companies & agents | `#/prov.su.companies` | — |
-| PMS (hotel workspace) | 9. Registration card, invoice & terms | `#/prov.su.docs` | — |
+| PMS (hotel workspace) | 9. Invoice & terms | `#/prov.su.docs` | — |
 | PMS (hotel workspace) | 10. Booking confirmation mail | `#/prov.su.mailpol` | — |
 | PMS (hotel workspace) | 11. Review & activate | `#/prov.su.activate` | — |
 | Setup | Staff & permissions | `#/prov.perms` | — |
