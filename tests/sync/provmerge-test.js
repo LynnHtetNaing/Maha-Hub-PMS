@@ -20,11 +20,11 @@ T('Open hotel on an unfinished property goes straight to the first setup step no
 T('a provider inside a hotel gets the exact same Frontend/Backend split a manager gets, but admin\'s own Backend is built fresh from the Provider Console\'s own sections (Hotel Setup, one subtitle per section), not the hotel-staff\'s merged Backend menu; hasBackend only switches on for a provider while inside a hotel',
   src.includes("function hasBackend(){try{return !!(DB&&DB.session&&H&&can('setup')&&(!DB.session.provider||DB.session.inHotel))}catch(e){return false}}") &&
   src.includes("if(!se.inHotel)return base;") && src.includes("return curArea()==='back'?ADMIN_BACKEND_MENU():base.filter(m=>m.t!=='Setup')}") &&
-  src.includes("function ADMIN_BACKEND_MENU(){") && src.includes("{t:'PMS',items:(()=>{const a=SET_STEPS.map(st=>[st.t,'prov.su.'+st.k]);a.splice(a.length-1,0,['Shifts & Close day','prov.shifts']);return a})()}") && src.includes("{t:'Channel Manager',items:[['Distribution (Google Hotels)','prov.distribution']]}") && src.includes("{t:'Maha Pay',items:[['Stripe payments (this hotel)','prov.stripe']]}") &&
+  src.includes("function ADMIN_BACKEND_MENU(){") && src.includes("return [{t:'Property Set Up',items:steps},") && src.includes("steps.splice(steps.length-1,0,['Shifts & Close day','prov.shifts'],['Functions & plan','prov.functions']);") && src.includes("{t:'Channel Manager',items:[['Google Hotels','prov.distribution']]}") && src.includes("{t:'Maha Pay',items:[['Stripe payments','prov.stripe']]}") && src.includes("{t:'People & access',items:[['Staff & Permissions','prov.perms'],['User Logs','prov.userlogs']]}") &&
   src.includes("function enterHotelBackend(code){if(!provOnly())return;openHotel(code);DB.session.inHotel=true;DB.session.at=Date.now();setArea('back');provLog(`Entered hotel ${code} (Backend)`);saveDB();applySysPath('hub');renderShell();go(firstBackendView());"));
 T('the raw menu computation and the sidebar nav both stopped hard-coding the provider\'s extra items onto every area - areaMenu alone decides when they show',
-  src.includes("const raw=DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?PROV_WS_MENU:PROV_MENU)):MENU;") &&
-  src.includes("const src=areaMenu(DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?PROV_WS_MENU:PROV_MENU)):MENU);"));
+  src.includes("const raw=DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?provWsMenu():PROV_MENU)):MENU;") &&
+  src.includes("const src=areaMenu(DB.session.provider?(DB.session.inHotel?MENU:(provWsOn()?provWsMenu():PROV_MENU)):MENU);"));
 
 T('Rate Codes: the hotel\'s own read-only table is unchanged; the provider additionally gets the real rate-code editor (SEC.rates) on the same page',
   src.includes("VIEWS['profile.rates']=el=>{\n  const prov=!!(user().provider||user().isProv);") && src.includes("${prov?'<div class=\"panel pad mt\" id=\"rcProv\"></div>':''}") && src.includes("if(prov){SEC_BARE=false;SEC.rates($('#rcProv',el))}"));
@@ -46,8 +46,8 @@ T('Functions: hotel staff (without provider access) see the exact same read-only
   src.includes("el.innerHTML=pageHead('Functions')+`<div class=\"panel pad\">${planEditorHtml(false)}") &&
   src.includes("$('#ftSave',el).onclick=()=>{if(!need('setup'))return;H.set.signature=$('#ftSig',el).value.trim();log('Booking confirmation signature saved');saveDB();toast('Saved')};"));
 
-T('prov.functions (outside any hotel, with a hotel picker) is untouched - it still refuses to run while inside a hotel, since set.features now covers that case',
-  src.includes("if(DB.session.inHotel){el.innerHTML=pageHead('Functions & plan')+`<div class=\"panel pad\"><p>Leave the hotel first."));
+T('prov.functions (Functions & plan) runs inside a hotel and while setting one up: no more "leave the hotel first"',
+  !src.includes("pageHead('Functions & plan')+`<div class=\"panel pad\"><p>Leave the hotel first.") && src.includes("el.innerHTML=pageHead('Functions & plan',provHotelPicker())"));
 
 T('Direct Booking Engine has no hotel-staff equivalent, so it is a genuinely new, provider-only addition: reachable now from inside the hotel (the trimmed Provider menu group - Hotel Setup and EDC Card Link moved out/removed), no longer forced to "leave the hotel first"; Amendment Records and Amendment Log split out into their own Records group, not bundled in with it',
   src.includes("const PROV_HOTEL_GROUP={t:'Provider',items:[['Back to provider console','prov.exit'],['Stripe payments (this hotel)','prov.stripe']]};") &&
@@ -56,7 +56,7 @@ T('Direct Booking Engine has no hotel-staff equivalent, so it is a genuinely new
 T('This hotel\'s own Stripe keys (guest/OTA card payments) are reachable from the Provider menu while inside the hotel too, since they are set up one hotel at a time', src.includes("['Stripe payments (this hotel)','prov.stripe']"));
 T('prov.systems stays provider-console-only; prov.distribution lists every hotel from the console and just the open hotel inside a hotel (Channel Manager in the admin Backend)',
   src.includes("if(!(DB.session&&DB.session.provider)||DB.session.inHotel){el.innerHTML=pageHead('Systems & Access')+'<div class=\"empty\">Open this from the provider console (leave the hotel first).</div>';return}") &&
-  src.includes("rows=provHotels().filter(h=>!DB.session.inHotel||h===H)") && !src.includes("pageHead('Distribution')+'<div class=\"empty\">Open this from the provider console (leave the hotel first)"));
+  src.includes("rows=provHotels().filter(h=>!(DB.session.inHotel||(DB.session.wsIn&&H))||h===H)") && !src.includes("pageHead('Distribution')+'<div class=\"empty\">Open this from the provider console (leave the hotel first)"));
 
 T('each Hotel Setup subtitle page has its own icon in the title (not the same folder icon for every one)',
   ['hotel profile','currency, tax & service','business date & times','floors','room types','rooms','floor plan','charge codes','payment methods','companies & agents','room totals','registration card & invoice','tax invoice reference','booking confirmation mail','review & activate']
@@ -116,7 +116,7 @@ T('the Non-VAT toggle (Charge codes) gets a real dark-mode colour instead of sta
 
 T('Rooms and Room totals are one Hotel Setup page now (hset.rooms covers both, each with its own subtitle), not two separate subtitles - Room totals is no longer listed on its own in the Backend sidebar',
   src.includes("VIEWS['hset.rooms']=el=>{") && src.includes("box.insertAdjacentHTML('beforeend','<h3 style=\"margin-top:0\">Room list</h3>');") && src.includes("box.insertAdjacentHTML('beforeend','<h3 class=\"mt\">Room totals</h3>');") &&
-  src.includes("return [{t:'PMS',items:(()=>{const a=SET_STEPS.map(st=>[st.t,'prov.su.'+st.k]);a.splice(a.length-1,0,['Shifts & Close day','prov.shifts']);return a})()},"));
+  src.includes("const steps=SET_STEPS.map(st=>[nm(st.t),'prov.su.'+st.k]);"));
 
 T('the Setup Floor plan editor\'s room/facility tiles are rounded with a shadow, matching the Frontend Housekeeping Status floor plan look, instead of the old flat sharp-edged boxes',
   src.includes('.fpi{position:absolute;box-sizing:border-box;border:2px solid #eceff1;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.3);'));
@@ -226,12 +226,12 @@ T('Direct booking & Google is renamed Direct Booking Engine everywhere (menus an
 
 T('the hotel\'s own Backend reaches the Booking Engine subtitles as a real sidebar group, not a single crowded page',
   src.includes("const PROV_HOTEL_BE_GROUP={t:'Booking Engine',items:[['Amenities','prov.be.amenities'],['Policies & Notices','prov.be.policies'],['Photos','prov.be.photos'],['Booking Engine Bookings','prov.be.pending'],['Channel Rates','prov.be.channels'],['Promotions & Discount Codes','prov.be.promotions'],['Central Allotment','prov.be.allotment'],['Guest Country Set Up','prov.be.guestCountry'],['Reports','prov.be.reports'],['Email Alerts','prov.be.emailAlerts'],['Booking Theme','prov.be.theme'],['Booking Button Code','prov.be.bookButton']]};") &&
-  src.includes("{t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items)}") && src.includes("people,{t:'Billing',items:[['Hotel Billing','prov.billing']]},PROV_HOTEL_RECORDS_GROUP,{t:'Provider',flat:'prov.exit'}]"));
+  src.includes("{t:'Booking Engine',items:[['Direct booking','prov.be.direct']].concat(PROV_HOTEL_BE_GROUP.items.map(([t,v])=>[nm(t),v]))}") && src.includes("{t:'Billing',items:[['Hotel Billing','prov.billing']]},") && src.includes("{t:'Records',items:PROV_HOTEL_RECORDS_GROUP.items},") && src.includes("{t:'Provider',flat:'prov.exit'}]}"));
 
 T('Amendment Records and Amendment Log are their own Records group inside a hotel\'s Provider menu, not bundled in with Direct Booking Engine / Stripe payments / Back to provider console; both names are now parallel (Amendment Records, Amendment Log) everywhere, not the old mismatched "Amend records"',
   src.includes("const PROV_HOTEL_RECORDS_GROUP={t:'Records',items:[['Amendment Records','prov.amend'],['Amendment Log','prov.log']]};") &&
   src.includes("el.innerHTML=pageHead('Amendment Records',") &&
-  (src.match(/\['Amendment Records','prov\.amend'\]/g) || []).length === 3);
+  (src.match(/\['Amendment Records','prov\.amend'\]/g) || []).length === 2);
 
 T('Booking Engine > Photos: the hotel logo is never re-uploaded here - it follows Hotel Setup\'s own logo automatically; cover photos (up to 8) are the hero\'s rotating gallery; room type photos are managed right here (no limit, order + enable/disable + delete, a Save button) instead of linking out to Room types',
   src.includes(" photos(box){const g=H.set.google,s=H.set,covers=g.coverPhotos||[],prov=!!(user().provider||user().isProv);let managing=null;") &&
