@@ -32,9 +32,9 @@ T('an invoice without dates counts the hotel billing period from its date (1 mon
 T('unpaid invoices are listed oldest first',/\.sort\(\(a,b\)=>a\.s<b\.s\?-1/.test(src));
 T('only invoices of the hotel tax mode are listed',/d\.status==='open'&&\(d\.tax_mode\|\|'vat'\)===mode/.test(src));
 T('the VAT total comes from the server quote',src.includes("subFn({action:'quote',doc_ids:ids})"));
-T('Stripe slides in on the right pane (no pop-up)',src.includes("Pay now &middot; Renew by Maha Pay")&&src.includes('Back to invoices')&&src.includes("subFn({action:'embed',doc_ids:ids})"));
+T('Pay by Maha Pay opens our own method page on the right pane (no pop-up)',src.includes('Pay by Maha Pay</button>')&&src.includes('Back to invoices')&&src.includes("subFn({action:'intent',method:m,doc_ids:ids})")&&!src.includes('initEmbeddedCheckout'));
 T('Non-VAT page has the transfer remark row from the property code, no long note',/Transfer remark',h\.code\|\|''/.test(src)&&!/Remark of the transfer, so we can/.test(src));
-T('Non-VAT page: no cover line, no Non-VAT tag line, no PromptPay caption',/mode==='nvat'\?'':`/.test(src)&&!/PromptPay &middot; scan with any banking app/.test(src));
+T('Non-VAT page: VAT and Non-VAT pages alike: no cover line, no tax tag line, no PromptPay caption',/const subHead=\(list,h,mode\)=>`<div class="sub-sum">/.test(src)&&!/class="sp2-per"|class="sp2-tax"/.test(src.slice(src.indexOf('const subHead='),src.indexOf('const BANK_LOGOS=')))&&!/PromptPay &middot; scan with any banking app/.test(src));
 T('Non-VAT page: real bank logo from the bank name (SCB, KBank, BBL, Krungsri, ttb, UOB, CIMB), text when unknown',/const bankLogoOf=/.test(src)&&/sp2-lg/.test(src)&&/B\.bank\|\|'Bank'/.test(src));
 T('Non-VAT page: bank box, big QR, then PromptPay ID line (only when filled)',/class="sp2-bank"[\s\S]*class="sp2-qr"[\s\S]*class="sp2-pp"/.test(src)&&/B\.promptpay\?`<div class="sp2-pp"/.test(src));
 T('the transfer slip goes to the billing-slips bucket and the slips table',src.includes("/storage/v1/object/billing-slips/")&&src.includes("/rest/v1/maha_billing_slips"));
