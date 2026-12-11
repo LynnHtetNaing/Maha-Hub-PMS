@@ -16,4 +16,5 @@ T('staff posting list hides closed codes', src.includes("const codes=()=>TCODES.
 T('charge codes page: Open/Closed switch per code, Open all, Close all, logged', src.includes('data-cdo=') && src.includes('id="cdAllOn"') && src.includes('id="cdAllOff"') && src.includes("Closed':'Opened'"));
 T('rate codes: list on the left, blocks Code / Price / Meals / Special use and dates, same validation and save', src.includes('id="rcL"') && ['<h4>Code</h4>', '<h4>Price</h4>', '<h4>Meals</h4>', '<h4>Special use and dates</h4>'].every(x => src.includes(x)) && src.includes('A zero rate must be Complimentary or House use.') && src.includes('Rate codes saved for'));
 T('the new look has a Light/Dark safe sticky footer and progress bar', src.includes('.suprog{') && src.includes('.sunext{display:flex;') && src.includes('position:sticky;bottom:0'));
+T('the provider inside a not-yet-active hotel is not signed out by need(); staff still are', src.includes("if(H&&H.active===false&&!user().isProv){toast('This hotel is not active. Please contact Maha Hub support.');signOut(true);return false}"));
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
