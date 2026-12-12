@@ -44,7 +44,10 @@ const sha256Hex = async (text: string): Promise<string> => {
 // a@b.com -> a***@b.com, so the page can say where the code went without showing the whole address
 const maskEmail = (email: string): string => {
   const at = email.indexOf("@");
-  return at < 1 ? "your email" : email.slice(0, 1) + "***" + email.slice(at);
+  if (at < 1) return "your email";
+  // up to 4 letters of the name, never more than half of it (1 letter for a very short name); the stars have a fixed length so the length stays hidden
+  const show = Math.max(1, Math.min(4, Math.floor(at / 2)));
+  return email.slice(0, show) + "****" + email.slice(at);
 };
 
 // The browser sends the address of the page it came from. Only the addresses listed here are answered with that address;
