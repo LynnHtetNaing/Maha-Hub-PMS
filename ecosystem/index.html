@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="d83e9aa42e">
+<meta name="maha-build" content="36eae99be1">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -5389,6 +5389,16 @@ function signinEmailDialog(code,username,after){
     if(r.error){err.textContent=r.error;btn.disabled=false;return}
     provLog('Email changed for '+username);saveDB();closeModal(m);toast('Email changed. Codes now go to '+(r.masked||'the new address')+'.');if(after)after()}
 }
+/* A login that exists in the cloud for this hotel but has no staff record in the hotel file (the record never reached the cloud, or was lost): it is put back,
+   so it shows in the list, can sign in and is no longer "already used" with nobody to open. Returns how many were put back. */
+function staffRepairMissing(h,list){
+  if(!h||!Array.isArray(list))return 0;let n=0;
+  list.forEach(r=>{const un=String(r&&r.username||'').toLowerCase();if(!/^[a-z0-9._-]{3,20}$/.test(un))return;
+    if((h.users||[]).some(u=>String(u.username).toLowerCase()===un))return;
+    const nu=mkUser('u'+uid(),un,un,'Front desk',randomSecret());nu.position='Staff';nu.repaired=true;h.users.push(nu);n++;provLog('Put back staff '+un+' (the login existed, the hotel record was missing)')});
+  if(n)saveDB();return n}
+/* Saves the hotel's new staff record to the cloud copy now and says whether it reached it */
+async function staffSavedToCloud(h){try{const sy=syncOfHotel(h.code);if(!sy)return false;const r=await sy.syncOnce();return r==='ok'||r==='busy'}catch(e){return false}}
 /* Security Center panel: who must type a code, and the two support buttons. */
 function signinPanel(box,code){
   if(!box)return;
@@ -14615,13 +14625,13 @@ function usersPage(el,prov){
     $('#ppD',el).onchange=e=>{PP.dept=e.target.value;paintList()};
     $('#ppS',el).onchange=e=>{PP.status=e.target.value;paintList()};
     if(prov)hotelAccessPanel($('#chAcc',el));
-    if(prov&&MahaAuth.on()){const hc=H.code;SignInSec.load(ProvAdmin.call.bind(ProvAdmin),hc,true).then(()=>{$$('[data-em]',el).forEach(x=>{const r=SignInSec.find(hc,x.dataset.em);x.textContent=(r&&(r.email||r.masked_email))||'not added yet';x.style.wordBreak='break-all'})}).catch(err=>{$$('[data-em]',el).forEach(x=>{x.textContent='could not load ('+String((err&&(err.message||err.error))||'error').slice(0,50)+')'})})}
+    if(prov&&MahaAuth.on()){const hc=H.code;SignInSec.load(ProvAdmin.call.bind(ProvAdmin),hc,true).then(list=>{if(H&&H.code===hc&&staffRepairMissing(H,list)){toast('A login that was missing from the list was put back.');render();return}$$('[data-em]',el).forEach(x=>{const r=SignInSec.find(hc,x.dataset.em);x.textContent=(r&&(r.email||r.masked_email))||'not added yet';x.style.wordBreak='break-all'})}).catch(err=>{$$('[data-em]',el).forEach(x=>{x.textContent='could not load ('+String((err&&(err.message||err.error))||'error').slice(0,50)+')'})})}
   }
   if(prov){
   ($('#pvU',el)||{}).onclick=()=>{const m=modal('Add staff – '+H.code,`<div class="form2">${fld('Full name',`<input id="auN" autofocus>`)}${fld('Username',`<input id="auU" autocapitalize="none">`)}${fld('Position (type any title)',`<input id="auPos" list="posList" placeholder="e.g. Revenue Manager">`)}${fld('Permission preset',`<select id="auR">${Object.keys(PRESET).map(k=>opt(k)).join('')}</select>`)}${MahaAuth.on()?fld('Email (a set-password link is emailed)',`<input id="auP" type="email" autocapitalize="none">`):fld('Password',`<input id="auP">`)}</div><div class="err" id="auE"></div><div class="btns"><button class="btn gold" id="auS">Add staff</button></div>`,{w:560});
     $('#auS',m).onclick=()=>{const n=$('#auN',m).value.trim(),u=$('#auU',m).value.trim().toLowerCase(),p=$('#auP',m).value;if(!n||!/^[a-z0-9._-]{3,20}$/.test(u)){$('#auE',m).textContent='Enter a name and a username of 3–20 letters or numbers.';return}if(usernameTaken(u)){$('#auE',m).textContent='This username is already used. Usernames must be unique across all hotels.';return}if(MahaAuth.on()){const em=p.trim().toLowerCase(),hh=H;if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){$('#auE',m).textContent='Enter a valid email address for this person.';return}
       $('#auE',m).textContent='';const auBtn=$('#auS',m),auLbl=auBtn.innerHTML;auBtn.disabled=true;auBtn.innerHTML='<span class="spin"></span> Creating the login...';
-      ProvAdmin.call({action:'add_staff',property_code:hh.code,username:u,email:em,role:'staff',system:!hubOn(hh)?'book':'pms'}).then(d=>{const nu=mkUser('u'+uid(),u,n,$('#auR',m).value,randomSecret());nu.position=$('#auPos',m).value.trim()||$('#auR',m).value;if(!hubOn(hh))nu.systems.hub=false;hh.users.push(nu);provLog(`Added staff ${u} (${nu.position})`);saveDB();closeModal(m);render();toast(d&&d.invitation_sent===false?'Login created, but the email could not be sent now. Use Reset password in a few minutes.':'Login created. A set-password email was sent.')},err=>{auBtn.disabled=false;auBtn.innerHTML=auLbl;$('#auE',m).textContent=ProvAdmin.msg(err)});return}
+      ProvAdmin.call({action:'add_staff',property_code:hh.code,username:u,email:em,role:'staff',system:!hubOn(hh)?'book':'pms'}).then(d=>{const nu=mkUser('u'+uid(),u,n,$('#auR',m).value,randomSecret());nu.position=$('#auPos',m).value.trim()||$('#auR',m).value;if(!hubOn(hh))nu.systems.hub=false;hh.users.push(nu);provLog(`Added staff ${u} (${nu.position})`);saveDB();closeModal(m);render();staffSavedToCloud(hh).then(ok=>toast(!ok?'Login created, but the hotel copy is not saved to the cloud yet. Keep this page open, then check the list again.':d&&d.invitation_sent===false?'Login created, but the email could not be sent now. Use Reset password in a few minutes.':'Login created. A set-password email was sent.'))},err=>{auBtn.disabled=false;auBtn.innerHTML=auLbl;$('#auE',m).textContent=ProvAdmin.msg(err)});return}
     if(p.length<8){$('#auE',m).textContent='The password needs at least 8 characters.';return}
       const nu=mkUser('u'+uid(),u,n,$('#auR',m).value,p);nu.position=$('#auPos',m).value.trim()||$('#auR',m).value;H.users.push(nu);provLog(`Added staff ${u} (${nu.position})`);saveDB();closeModal(m);render()}};
   }
@@ -14722,7 +14732,7 @@ function peopleAccessModal(h){
       const am=modal('Add staff – '+h.code,`<div class="form2">${fld('Full name',`<input id="auN" autofocus>`)}${fld('Username',`<input id="auU" autocapitalize="none">`)}${fld('Position (type any title)',`<input id="auPos" list="posList" placeholder="e.g. Revenue Manager">`)}${fld('Permission preset',`<select id="auR">${Object.keys(PRESET).map(k=>opt(k)).join('')}</select>`)}${MahaAuth.on()?fld('Email (a set-password link is emailed)',`<input id="auP" type="email" autocapitalize="none">`):fld('Password',`<input id="auP">`)}</div><div class="err" id="auE"></div><div class="btns"><button class="btn gold" id="auS">Add staff</button></div>`,{w:560});
       $('#auS',am).onclick=()=>{const n=$('#auN',am).value.trim(),uu=$('#auU',am).value.trim().toLowerCase(),p=$('#auP',am).value;if(!n||!/^[a-z0-9._-]{3,20}$/.test(uu)){$('#auE',am).textContent='Enter a name and a username of 3–20 letters or numbers.';return}if(usernameTaken(uu)){$('#auE',am).textContent='This username is already used. Usernames must be unique across all hotels.';return}if(MahaAuth.on()){const em=p.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){$('#auE',am).textContent='Enter a valid email address for this person.';return}
         $('#auE',am).textContent='';const auBtn=$('#auS',am),auLbl=auBtn.innerHTML;auBtn.disabled=true;auBtn.innerHTML='<span class="spin"></span> Creating the login...';
-        ProvAdmin.call({action:'add_staff',property_code:h.code,username:uu,email:em,role:'staff',system:!hubOn(h)?'book':'pms'}).then(d=>{const nu=mkUser('u'+uid(),uu,n,$('#auR',am).value,randomSecret());nu.position=$('#auPos',am).value.trim()||$('#auR',am).value;if(!hubOn(h))nu.systems.hub=false;h.users.push(nu);provLog(`Added staff ${uu} (${nu.position})`);saveDB();closeModal(am);paint();toast(d&&d.invitation_sent===false?'Login created, but the email could not be sent now. Use Reset password in a few minutes.':'Login created. A set-password email was sent.')},err=>{auBtn.disabled=false;auBtn.innerHTML=auLbl;$('#auE',am).textContent=ProvAdmin.msg(err)});return}
+        ProvAdmin.call({action:'add_staff',property_code:h.code,username:uu,email:em,role:'staff',system:!hubOn(h)?'book':'pms'}).then(d=>{const nu=mkUser('u'+uid(),uu,n,$('#auR',am).value,randomSecret());nu.position=$('#auPos',am).value.trim()||$('#auR',am).value;if(!hubOn(h))nu.systems.hub=false;h.users.push(nu);provLog(`Added staff ${uu} (${nu.position})`);saveDB();closeModal(am);paint();staffSavedToCloud(h).then(ok=>toast(!ok?'Login created, but the hotel copy is not saved to the cloud yet. Keep this page open, then check the list again.':d&&d.invitation_sent===false?'Login created, but the email could not be sent now. Use Reset password in a few minutes.':'Login created. A set-password email was sent.'))},err=>{auBtn.disabled=false;auBtn.innerHTML=auLbl;$('#auE',am).textContent=ProvAdmin.msg(err)});return}
       if(p.length<8){$('#auE',am).textContent='The password needs at least 8 characters.';return}
         const nu=mkUser('u'+uid(),uu,n,$('#auR',am).value,p);nu.position=$('#auPos',am).value.trim()||$('#auR',am).value;h.users.push(nu);provLog(`Added staff ${uu} (${nu.position})`);saveDB();closeModal(am);paint()}};
   };
