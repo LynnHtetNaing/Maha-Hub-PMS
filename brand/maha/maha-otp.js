@@ -28,7 +28,7 @@
     '.mo-msg{min-height:22px;margin:8px 0 0;text-align:center;font:600 14px ' + F + '}.mo-msg.mo-e{color:#B4432F}.mo-msg.mo-o{color:#1F8A4C}',
     '.mo-fx{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483000}',
     '@media(max-width:420px){.mo-row{gap:6px}.mo-row input{width:42px;height:52px;font-size:22px}}',
-    '.mo-line .mo-row{gap:10px}.mo-line .mo-row input{width:38px;height:50px;border:0;border-bottom:2.5px solid #b9cfc0;border-radius:0;background:transparent;box-shadow:none;color:inherit;caret-color:#0e8a82;padding:0}',
+    '.mo-line .mo-row{gap:10px}.mo-line .mo-row input{width:38px;height:50px;border:0;border-bottom:2.5px solid #8fae9b;border-radius:0;background:transparent;box-shadow:none;color:inherit;caret-color:#0e8a82;padding:0}',
     '.mo-line .mo-row input:nth-child(3){margin-right:12px}.mo-line .mo-row input:focus{border-bottom-color:#0e8a82;box-shadow:none}.mo-line .mo-row input.mo-fill{border-bottom-color:#143d19;background:transparent}',
     '.mo-line .mo-row.mo-bad input{border-bottom-color:#B4432F}.mo-line .mo-row.mo-win input{border-bottom-color:#1F8A4C;background:transparent}',
     'html[data-mode=dark] .mo-line .mo-row input{border-bottom-color:#4b6558;caret-color:#6fd3c8}html[data-mode=dark] .mo-line .mo-row input:focus{border-bottom-color:#6fd3c8}html[data-mode=dark] .mo-line .mo-row input.mo-fill{border-bottom-color:#e8f3ec}',
