@@ -32,8 +32,8 @@ T('Registration Card keeps opening the staff mail program (a signature page, not
 T('Credit note, the folio invoice/receipt, and the reservation deposit are not changed at their own call sites: printPages now auto-sends them because they already pass the guest email',
   /printPages\(built\.html,'Credit note '\+cn\.no,\{to:r\.email\|\|g\.email\|\|''/.test(pms) && /printPages\(built\.html,title,\{to:r\.email\|\|g\.email\|\|''/.test(pms));
 T('the booking confirmation preview opened from the panel also sends for real now, to the guest on the booking', pms.includes("printPages(p.html,'Reservation confirmation '+p.r.no,{to:p.email"));
-T('internal reports keep the old Mail (no guest to send to): Hotel Status, Shift report, Forecast, Terms preview are untouched',
-  ["printPages(hxPrintHtml(S,", "printPages(res.html,'Shift report", "printPages(fcPrint(tbl,to,days),'Forecast')"].every(s => pms.includes(s)));
+T('internal lists and reports (dashboard boxes, Hotel Status, Shift report, Forecast, Revenue insights) print straight to the real print page: no preview step, no Mail',
+  ["printPages(hxPrintHtml(S,", "printPages(res.html,'Shift report", "printPages(fcPrint(tbl,to,days),'Forecast',{noMail:true,direct:true})", "'Revenue insights',{noMail:true,direct:true}", "TT[k],{noMail:true,direct:true})"].every(s => pms.includes(s)) && pms.includes('if(mail&&mail.direct){'));
 T('the City Ledger consolidated tax invoice sends the same way, to the company\'s own email (set on Company / Agency)',
   pms.includes("printPages(clInvoiceHtml(items,inv,bt),title,{to:(co&&co.email)||''") && pms.includes("const title='Tax invoice '+invRef(inv);"));
 T('Company / Agency has its own Email field (for City Ledger invoices), editable by setup, saved with validation',
