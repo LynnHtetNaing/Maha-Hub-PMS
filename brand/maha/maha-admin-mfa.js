@@ -31,22 +31,28 @@
     '.mamf{display:flex;flex-direction:column;gap:8px}.mamg{border:0;border-radius:14px;background:#0A3020;color:#fff;font:700 16px Inter,"Noto Sans",system-ui,sans-serif;padding:14px;cursor:pointer}.mamg:hover{background:#184D3A}.mamg[disabled]{background:#dfe5e8;color:#9aa6ae;cursor:default}',
     '.mamx{border:0;background:transparent;color:#556470;font:600 14px Inter,"Noto Sans",system-ui,sans-serif;padding:8px;cursor:pointer}.mamx:hover{color:#1f2d36}',
     '@media(max-width:420px){.mamb{padding:20px 16px 16px;border-radius:20px}}',
+    '.mam-glass .mamb{background:rgba(247,251,248,.78);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.75);border-radius:26px;box-shadow:0 24px 60px rgba(20,61,25,.22),inset 0 1px 0 rgba(255,255,255,.6);color:#143d19;text-align:center;width:min(520px,100%)}',
+    '.mam-glass .gstk{width:170px;margin:0 auto 10px}.mam-glass h2{font-size:20px;line-height:1.25;color:inherit}.mam-glass p{color:#52705F;font-size:13px}.mam-glass .mamlbl{font-size:13px;font-weight:700;margin:12px 0 4px;color:inherit}.mam-glass ol{text-align:left;font-size:13px}',
+    '.mam-glass .mamg{background:linear-gradient(180deg,#139a91,#0c7f78);box-shadow:0 6px 16px rgba(12,127,120,.3)}.mam-glass .mamg:hover{filter:brightness(1.05)}.mam-glass .mamg[disabled]{background:#dfe5e2;box-shadow:none}.mam-glass .mamx{color:#0b6b66}',
+    'html[data-mode=dark] .mam-glass .mamb{background:rgba(18,30,26,.78);border-color:rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);color:#e8f3ec}html[data-mode=dark] .mam-glass p{color:#a9c4b4}html[data-mode=dark] .mam-glass .mamx{color:#6fd3c8}html[data-mode=dark] .mam-glass ol,html[data-mode=dark] .mam-glass ol b{color:#a9c4b4}',
   ].join('');
   /* the pop-up: it checks the code itself (verify(code) answers { ok, value } or { ok:false, msg }), so a right code can play the fireworks and a wrong one shakes the boxes */
-  var ask = function (kind, info, verify) {
+  var ask = function (kind, info, verify, o) {
+    o = o || {}; var glass = !!o.glass;
     return new Promise(function (resolve) {
       var enrol = kind === 'enrol';
       if (!document.getElementById(STYLE_ID)) { var st = document.createElement('style'); st.id = STYLE_ID; st.textContent = css; document.head.appendChild(st); }
-      var w = document.createElement('div'); w.className = 'mam'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
-      w.innerHTML = '<div class="mamb"><div class="mamh"><img src="/brand/maha/gate-gold.png" alt=""><b>MAHA HUB</b></div>'
-        + '<h2>' + (enrol ? 'Set up two-step sign-in' : 'Two-step sign-in') + '</h2>'
+      var w = document.createElement('div'); w.className = 'mam' + (glass ? ' mam-glass' : ''); w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+      w.innerHTML = '<div class="mamb">' + (glass && o.logoHtml ? o.logoHtml : '<div class="mamh"><img src="/brand/maha/gate-gold.png" alt=""><b>MAHA HUB</b></div>')
+        + '<h2>' + (enrol ? 'Set up two-step sign-in' : glass ? 'Identity verification code required' : 'Two-step sign-in') + '</h2>'
         + (enrol
           ? '<p>Your account needs an Authenticator app. You do this once.</p><ol><li>Open an authenticator app: <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> or <b>Authy</b>.</li><li><b>Scan</b> this QR code.</li><li>Type the <b>6-digit code</b> the app shows.</li></ol>'
             + '<div class="mamqr"><img alt="QR code" src="' + esc(info.qr) + '"></div>'
             + '<div class="mamkey"><code id="mamKey">' + esc(info.secret) + '</code><button type="button" id="mamCp">Copy</button></div><p style="margin-top:-4px;font-size:12.5px">Cannot scan? Type this key into the app instead.</p>'
-          : '<p>Type the 6-digit code from your authenticator app. This browser is then trusted for 14 days.</p>')
+          : glass ? '<p>To keep your account secure, open your authenticator app and type the current 6-digit code it shows. This browser is then trusted for 14 days.</p>' : '<p>Type the 6-digit code from your authenticator app. This browser is then trusted for 14 days.</p>')
+        + (glass ? '<div class="mamlbl">' + (enrol ? 'Then type the 6-digit code the app shows:' : 'When you have the code, please enter it here:') + '</div>' : '')
         + '<input id="mamC" value="">'
-        + '<div class="mamf"><button type="button" class="mamg" id="mamG" disabled>' + (enrol ? 'Turn on and continue' : 'Continue') + '</button><button type="button" class="mamx" id="mamX">Cancel</button></div></div>';
+        + '<div class="mamf"><button type="button" class="mamg" id="mamG" disabled>' + (enrol ? 'Turn on and continue' : glass ? 'Yes, this is me' : 'Continue') + '</button><button type="button" class="mamx" id="mamX">Cancel</button></div></div>';
       document.body.appendChild(w);
       var done = false, input = w.querySelector('#mamC'), go = w.querySelector('#mamG'), otp = null, working = false;
       var finish = function (v) { if (done) return; done = true; document.removeEventListener('keydown', onKey, true); try { w.remove(); } catch (e) { } resolve(v); };
@@ -63,7 +69,7 @@
       var onKey = function (e) { if (e.key === 'Escape') { e.preventDefault(); finish(null); } };
       document.addEventListener('keydown', onKey, true);
       input.addEventListener('input', function () { go.disabled = !/^\d{6}$/.test(input.value); });
-      if (window.MahaOtp) otp = window.MahaOtp.attach(input, { onComplete: submit });
+      if (window.MahaOtp) otp = window.MahaOtp.attach(input, { line: glass, onComplete: submit });
       go.onclick = function () { submit(input.value); };
       w.querySelector('#mamX').onclick = function () { finish(null); };
       var cp = w.querySelector('#mamCp'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(info.secret); cp.textContent = 'Copied'; } catch (e) { } };
@@ -98,7 +104,7 @@
                 return { ok: false, msg: 'The two-step sign-in service did not answer. Try again in a moment.' };
               });
           };
-          return ask(pending ? 'enrol' : 'verify', pending && pending.totp ? { qr: pending.totp.qr_code, secret: pending.totp.secret } : null, verify).then(function (t) {
+          return ask(pending ? 'enrol' : 'verify', pending && pending.totp ? { qr: pending.totp.qr_code, secret: pending.totp.secret } : null, verify, o).then(function (t) {
             if (!t) { if (pending) api(cfg, 'DELETE', '/factors/' + factorId, null, tok).catch(function () { }); return null; }
             return t;
           });

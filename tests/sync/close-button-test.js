@@ -7,7 +7,7 @@ const T = (n, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fails
 T('one shared cross icon', src.includes('function xIcon(){return \'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>\'}'));
 T('the pop-up box uses it', src.includes('<button class="mx" aria-label="Close">${xIcon()}</button></div><div class="mbody">'));
 T('the booking confirmation uses it', src.includes("id=\"bkpX\" aria-label=\"Close\">'+xIcon()+'</button>"));
-T('the Authenticator card uses it', src.includes('<button type="button" class="mfa2-x" aria-label="Close">${xIcon()}</button>'));
+T('the Authenticator card is a glass box with a Cancel link instead of the cross', src.includes('id="mfa2No">Cancel</button>') && !src.includes('class="mfa2-x"'));
 T('the Subscription warning page uses it', src.includes('class="sp-expx" id="spExpX" aria-label="Close">${xIcon()}</button>'));
 T('no text cross (x, times, check) is left as a close button', !src.includes('class="mx" aria-label="Close">×') && !src.includes('id="bkpX" aria-label="Close">&times;') && !src.includes('class="mfa2-x" aria-label="Close">✕') && !src.includes('id="spExpX" aria-label="Close">&times;'));
 const css = src.slice(src.indexOf('<style id="maha-close-button">'), src.indexOf('</style>', src.indexOf('<style id="maha-close-button">')));
