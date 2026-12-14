@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="9c264cf2e4">
+<meta name="maha-build" content="8667673c81">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3963,7 +3963,6 @@ const PERMS=[
  ['notif','Create notifications'],['profile','Edit guest profiles'],['docs','View guest documents and ID numbers'],
  ['reports','Open reports'],['ai.guest','AI guest reply & translation'],['ai.revenue','AI revenue & forecast insights'],['hkpost','Post housekeeping charges (Mini Bar, Missing / Damage, Laundry, Misc.) from HK Folio'],['closeothers','Close other staff members\' shifts'],['refund','Refund money to a guest after check-out'],['rebate','Rebate (reduce) a charge after check-out'],['adjust','Adjust (+) an overpayment after check-out'],['currency','Choose a reservation currency (only when the provider opened more currencies)'],['approve','Approve requests (rebate, refund, void) made by others'],['announce','Post announcements to staff'],['setup','Hotel setup']];
 PERMS.push(['userlogs','View user logs (User Logs page)']);
-PERMS.push(['subpay','See the subscription price and pay it']);
 const PRESET={
  Manager:PERMS.map(p=>p[0]).filter(p=>p!=='userlogs'),
  'Front desk':['res.create','res.edit','res.cancel','checkin','checkout','post','pay','corrpost','move','rate','print','hk','roomstatus','notif','profile','docs','reports','ai.guest'],
@@ -5948,7 +5947,7 @@ function user(){const se=DB&&DB.session;if(!se)return {name:'Signed out',perms:[
   const u=H&&H.users.find(u=>u.id===se.userId);if(!u)return {name:'Unknown',perms:[]};
   /* records, reports and invoices always show the username created by the provider – never the personal name the user types in their profile */
   return {...u,name:u.username,accountName:u.name,position:u.position||u.role}}
-const can=p=>{const u=user();return !!u.provider||(u.perms||[]).includes(p)||(p==='userlogs'&&!!u.owner)||(p==='roomstatus'&&!!(u.owner||u.protected||u.role==='Manager'))||(p==='subpay'&&!!(u.owner||u.protected||u.role==='Manager'))};   /* the subscription price and the payment window: the owner and managers; any other person only when it is given to them */
+const can=p=>{const u=user();return !!u.provider||(u.perms||[]).includes(p)||(p==='userlogs'&&!!u.owner)||(p==='roomstatus'&&!!(u.owner||u.protected||u.role==='Manager'))};
 /* ---- No shift: people the provider ticked sign in without opening a shift ---- */
 function noShiftVirtual(se,u,bd){return {id:'ns-'+((se&&se.userId)||''),userId:se&&se.userId,userName:u?u.username:'',name:'No shift',bd,openAt:(se&&se.at)||Date.now(),openCash:0,status:'open',virtual:true,noShift:true}}
 const openCashierShifts=h=>((h&&h.shifts)||[]).filter(s=>s.status==='open');
@@ -6208,6 +6207,7 @@ const onNightShift=()=>{const s=curShift();return !!(user().isProv||(s&&s.name==
 function nightOkFor(u,h){if(!u)return false;h=h||H;if(h&&!ruleOn(h,'nightShiftRestrictedRoles'))return true;const blob=((u.role||'')+' '+(u.position||'')).toLowerCase();if(/housekeep/.test(blob))return false;return /front|hod|head of|manager|owner|night|duty|provider/.test(blob)}
 /* Hotel operational rules — defaults; provider can toggle per hotel under Systems → Rules */
 const DEFAULT_RULES={
+  subPriceManagersOnly:true,   /* the subscription price and payment window: owner and managers only (the warning itself shows to everybody) */
   allowCheckBackSameDay:true,
   requireZeroBalanceCheckout:true,
   nightShiftRestrictedRoles:true,
@@ -6226,6 +6226,7 @@ const DEFAULT_RULES={
   flexibleShiftLogin:false   /* off: a person with an unclosed shift always continues it. On: they choose any shift at sign-in */
 };
 const RULE_META=[
+  {k:'subPriceManagersOnly',title:'Subscription price: owner and managers only',blurb:'Every user sees the subscription warning, but only the owner and the managers see the price and the payment window. Off: every user sees them.'},
   {k:'morningFirstAfterCloseDay',title:'Morning first after Close Day',blurb:'After Close Day, the first shift of the new business date is Morning: Morning is chosen for the person and the other shifts cannot be chosen until a Morning shift of that date has been opened. Switch it off for a hotel that has no Morning shift.'},
   {k:'blockNightAfterCloseDay',title:'Night shift after Close Day',blurb:'After Close Day, the Night shift of the new business date cannot be opened until an Afternoon shift of that date is open, or the Night period (from 22:00) has come. The night person goes on as Morning.'},
   {k:'simpleShifts',title:'Simple shifts',blurb:'On: a shift is only a label chosen at sign-in; opening and closing cash are optional personal records; a closed shift can be opened again on the same business date; Close Day never waits for shifts. Off: the strict cash control below (shared opening float, count at close, no reopen).'},
@@ -9084,8 +9085,8 @@ function subWholeMonths(f,t){const a=P(f),b=P(t),n=(b.getFullYear()-a.getFullYea
 /* all the listed invoices together: "3 months" when every one is whole months, otherwise the exact number of days on the real calendar */
 function subCover(list,h){const sp=list.map(d=>subDocSpan(d,h)),wm=sp.map(x=>subWholeMonths(x.f,x.t)),days=sp.reduce((t,x)=>t+diff(x.f,x.t)+1,0),mo=wm.reduce((a,b)=>a+b,0);
   return {from:sp.map(x=>x.f).sort()[0],to:sp.map(x=>x.t).sort().slice(-1)[0],spans:sp,months:wm.every(m=>m>0)?mo:0,days,text:wm.every(m=>m>0)?mo+' month'+(mo===1?'':'s'):days+' day'+(days===1?'':'s')}}
-/* only a person who may see the subscription price (owner, manager, or anyone it was given to) gets the price and the payment; everybody else gets the notice and is told to ask the owner or manager */
-function subCanPay(){try{return can('subpay')}catch(e){return false}}
+/* System rule 'subPriceManagersOnly' (on by default, no staff permission): every user gets the subscription warning, but only the owner and the managers see the price and the payment window; everybody else is told to ask them */
+function subCanPay(){try{const u=user();if(!u)return false;if(u.provider||u.isProv)return true;if(!ruleOn(H,'subPriceManagersOnly'))return true;return !!(u.owner||u.protected||u.role==='Manager')}catch(e){return false}}
 function pmsSubHtml(c,h,noClose){
   const ended=/expired/i.test(c.title),nm=(h&&h.set&&h.set.name)||c.code,view=!subCanPay();
   const msg=view?'Please tell your owner or manager. Only they can see the price and make the payment.':ended?'Please make the payment to continue using Maha PMS.':'Avoid any disruption to your guests and operations, please make the payment before the due date.';
@@ -14532,7 +14533,7 @@ function PU_preset(u,name){u.perms=[...PRESET[name]];u.role=name;provLog(`Applie
 /* ---------- Staff & permissions (provider): a slim list of people, one person's page, and a frozen compare table ---------- */
 const PP={q:'',dept:'',status:'active',tab:'people',sub:'perms',sel:null};
 const POS_LIST=['General Manager','Hotel Manager','Owner','Revenue Manager','Front Office Manager','Duty Manager','Front Desk Agent','Guest Service Agent','Night Auditor','Reservation Agent','Cashier','Housekeeping Supervisor','Room Attendant','Accountant','Sales Manager'];
-const PERM_GROUPS=[['Reservations',['res.create','res.edit','res.cancel','checkin','checkout','rate','currency']],['Folio and payments',['post','pay','corrpost','corrpay','move','refund','rebate','adjust','hkpost']],['Printing, guests and rooms',['print','profile','docs','notif','hk','roomstatus']],['Reports and logs',['reports','userlogs']],['Subscription',['subpay']],['Cashier and approvals',['closeothers','approve','announce']],['Hotel setup',['setup']]];
+const PERM_GROUPS=[['Reservations',['res.create','res.edit','res.cancel','checkin','checkout','rate','currency']],['Folio and payments',['post','pay','corrpost','corrpay','move','refund','rebate','adjust','hkpost']],['Printing, guests and rooms',['print','profile','docs','notif','hk','roomstatus']],['Reports and logs',['reports','userlogs']],['Cashier and approvals',['closeothers','approve','announce']],['Hotel setup',['setup']]];
 const ppInitials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'?';
 const ppState=u=>u.cancelled?'cancelled':u.active===false?'inactive':'active';
 function ppMatches(u){
