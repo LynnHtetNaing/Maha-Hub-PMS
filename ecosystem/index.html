@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="8667673c81">
+<meta name="maha-build" content="9163f14d35">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -9779,12 +9779,13 @@ function paintAvatar(){const b=$('#tbProf');if(b){const a=b.querySelector('.tbav
 function openAccountMenu(btn){
   const provider=!!(DB.session&&DB.session.provider);
   const info=(MOB_Q.matches&&H)?`<div class="tbinfo"><b>${provider&&!DB.session.inHotel?'Provider console':esc(H.set.name)}</b><span>${esc(user().name)}${curShift()?' · '+esc(curShift().name):''}</span><span>${fd(iso(new Date()))}</span></div>`:'';
-  const p=tbPop(btn,info+themeMenuHtml()+`${provider?'<button type="button" data-act="account">'+(MahaAuth.on()?'My profile':'My account &amp; security')+'</button>':'<button type="button" data-act="profile">My profile</button>'}<button type="button" class="msignout" data-act="out">Sign out</button>`);
+  const p=tbPop(btn,info+themeMenuHtml()+`${provider?'<button type="button" data-act="account">'+(MahaAuth.on()?'My profile':'My account &amp; security')+'</button>':'<button type="button" data-act="profile">My profile</button>'}${areaSwitchHtml()!==''?'<button type="button" data-act="area">'+(curArea()==='front'?'Switch to Backend':'Switch to Frontend')+'</button>':''}<button type="button" class="msignout" data-act="out">Sign out</button>`);
   $$('[data-theme]',p).forEach(b=>b.onclick=e=>{e.stopPropagation();setUserTheme(b.dataset.theme);p.hidden=true});
   $$('[data-mode-pick]',p).forEach(b=>b.onclick=e=>{e.stopPropagation();setUserMode(b.dataset.modePick);p.hidden=true});
   $$('[data-act]',p).forEach(b=>b.onclick=()=>{p.hidden=true;const a=b.dataset.act;
     if(a==='account'){go('prov.account');return}
     if(a==='profile'){if(VIEW!=='me.profile')PREV={v:VIEW,a:VARG};go('me.profile');return}
+    if(a==='area'){switchAreaTo(curArea()==='front'?'back':'front');return}
     if(a==='out')signOut(false)});
 }
 /* ---- Announcements and personal messages ----
@@ -9973,10 +9974,11 @@ function renderShell(){
   $$('[data-go]',nav).forEach(b=>b.onclick=()=>{closeMenus();const mi=$('#mitems');if(mi)mi.classList.remove('open');go(b.dataset.go)});
   const rb=$('[data-report]',nav);if(rb)rb.onclick=openReportsTab;
   /* the swap icon is the Frontend / Backend switch for hotel staff (no system switch for them); the provider outside a hotel keeps the system list */
-  if($('#sysPick')){const sp=$('#sysPick'),area=areaSwitchHtml()!=='';
-    if(area){const lab=()=>curArea()==='front'?'Switch to Backend':'Switch to Frontend';sp.title=lab();sp.setAttribute('aria-label',lab());sp.onclick=e=>{e.stopPropagation();switchAreaTo(curArea()==='front'?'back':'front')}}
-    else if((DB.session&&DB.session.provider)||isBookStandalone())sp.onclick=e=>{e.stopPropagation();openSystemsArrow(sp)};
-    else sp.style.display='none'}
+  /* the top-bar icon: the provider console (and the stand-alone booking system) keep the systems list; inside a hotel it is the Switch hotel button, shown only for a hotel of a chain
+     (Frontend / Backend is now one line in the profile menu) */
+  if($('#sysPick')){const sp=$('#sysPick');
+    if((DB.session&&DB.session.provider&&!DB.session.inHotel)||isBookStandalone())sp.onclick=e=>{e.stopPropagation();openSystemsArrow(sp)};
+    else{sp.title='Switch hotel';sp.setAttribute('aria-label','Switch hotel');sp.innerHTML=mIc('building').replace('<svg ','<svg width="20" height="20" ');sp.style.display='none';sp.onclick=e=>{e.stopPropagation();openChainHotels()};hotelIconPaint()}}
   if($('#tbHelp'))$('#tbHelp').onclick=e=>{e.stopPropagation();if(scHelpClick())return;openHelpMenu($('#tbHelp'))};
   if($('#tbBell'))$('#tbBell').onclick=()=>{closeMenus();if(DB.session&&DB.session.provider&&!DB.session.inHotel){if(VIEW==='prov.support'&&window.__scLeave){window.__scLeave();return}go('prov.support');return}openNotifyCenter()};
   $('#mtoggle').onclick=e=>{e.stopPropagation();$('#mitems').classList.toggle('open')};
@@ -14478,7 +14480,9 @@ async function openChainHotels(){
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.msb-chain,.tbchainb');if(b){e.preventDefault();openChainHotels()}});
 /* the button shows only for a hotel that belongs to a chain; a stand-alone hotel keeps the plain box */
 let _chainOf={};
-function chainBtnPaint(){const b=$('#msbChain');if(b&&H)b.hidden=true;const t=$('#tbChain');if(t&&H)t.hidden=true}
+function chainBtnPaint(){const b=$('#msbChain');if(b&&H)b.hidden=true;const t=$('#tbChain');if(t&&H)t.hidden=true;hotelIconPaint()}
+/* the Switch hotel icon: only for a hotel that belongs to a chain, and only for a person who may switch (the provider, or a person who signs in without a shift) */
+function hotelIconPaint(){try{const sp=$('#sysPick');if(!sp||!H||!DB||!DB.session)return;if((DB.session.provider&&!DB.session.inHotel)||isBookStandalone())return;sp.style.display=(_chainOf[H.code]===true&&(DB.session.provider||DB.session.noShift))?'':'none'}catch(e){}}
 async function chainBtnSync(){
   if(!H)return;const code=H.code;chainBtnPaint();if(_chainOf[code]!==undefined||!MahaAuth.on())return;
   let v=false;
