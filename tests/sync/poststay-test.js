@@ -13,7 +13,7 @@ const TCODES = [
   { code: '900', desc: 'Cash', type: 'p', ptab: 'CASH' }, { code: '904', desc: 'Refund - Cash', type: 'p', ptab: 'CASH', refund: true, refFor: '900' },
   { code: '850', desc: 'Bank Transfer', type: 'p', ptab: 'BANK / QR' }, { code: '850R', desc: 'Refund - Bank Transfer', type: 'p', ptab: 'BANK / QR', refund: true, refFor: '850' }];
 let seq = 0; const uid = () => 'u' + (++seq); const chargeVat = (c) => { const t = TCODES.find(x => x.code === (c.code || c)) || {}; return !!t.vat; };
-const code = cut('const r2=', '\n') + '\n' + cut('const sum=', '\n') + '\n' + cut('const isCharge=', '\n') + '\n' + cut('function paymentsIn(', 'function payCodeOf') + '\n' + cut('function addLine(', '/* Advance and deposit keep three lines') + '\n' + cut('/* ---- Post-stay:', '/* ---- end Post-stay ---- */') + '\nreturn {PS_MSG,psPaid,psPools,psCredit,psCheck,psAmountError,psRefund,psRebate,psAdjust,psIssue,psCNo,addLine,paymentsIn,r2,sum};';
+const code = cut('const r2=', '\n') + '\n' + cut('const sum=', '\n') + '\n' + cut('const isCharge=', '\n') + '\n' + cut('function paymentsIn(', 'function payCodeOf') + '\n' + cut('function addLine(', '/* Every payment, advance, deposit and refund is ONE line') + '\n' + cut('/* ---- Post-stay:', '/* ---- end Post-stay ---- */') + '\nreturn {PS_MSG,psPaid,psPools,psCredit,psCheck,psAmountError,psRefund,psRebate,psAdjust,psIssue,psCNo,addLine,paymentsIn,r2,sum};';
 const X = new Function('TCODES', 'uid', 'chargeVat', code)(TCODES, uid, chargeVat);
 const h = () => ({ set: { nextSys: 1, nextCN: 1 }, creditNotes: [] });
 const ctx = { bd: '2026-10-13', shift: { id: 's1', name: 'Morning' }, user: 'Mgr' };

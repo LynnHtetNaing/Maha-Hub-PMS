@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="7a1a52293d">
+<meta name="maha-build" content="2b812a7938">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -5859,24 +5859,16 @@ function addLine(h,B,o){
   if(o.fx){const sg=l.amt<0?-1:1;l.fc=o.fx.fc;l.fa=r2(sg*Math.abs(o.fx.fa));l.fr=o.fx.fr;l.eq=r2(sg*Math.abs(o.fx.eq))}
   B.lines.push(l);return l;
 }
-/* Advance and deposit keep three lines.
-   Folio being paid: one credit (−). That line is not the tax invoice.
-   Folio 4: a grey moveable (+) first, then a red fixed (−). Those two net to 0. The red line is the receipt / tax invoice.
-   A normal payment or refund is one red line on the folio being paid. */
+/* Every payment, advance, deposit and refund is ONE line on the folio being paid. */
 function postPayment(h,B,code,amt,o={}){
   const tc=TCODES.find(c=>c.code===code),g='pg'+uid(),codeDesc=tc?tc.desc:'Payment';
   const typed=String(o.desc||codeDesc).replace(/\s*-\s*Advance (Payment|Deposit)$/i,'').replace(/^(Advance (Payment|Deposit)|Reservation Deposit)\s*-\s*/i,'').trim()||codeDesc;
   const base={code,method:typed,group:g,bd:o.bd,shift:o.shift,user:o.user,ref:o.ref||'',deposit:!!o.deposit,remark:o.remark||'',vat:false,time:o.time,fx:o.fx};
   const s=tc&&tc.refund?-1:1,label=o.label||(o.adv?'Advance Payment':o.deposit?'Advance Deposit':tc&&tc.refund?'Refund':'Payment');
-  const three=!!(o.adv&&!o.deposit);      /* a reservation deposit is one line on Folio 1; its receipt / tax invoice comes from Print deposit invoice in the Deposit pop-up of the reservation */
+  const three=!!(o.adv&&!o.deposit);      /* only the wording of an advance line: the line is still ONE line */
   const guestDesc=o.deposit?'Reservation Deposit - '+typed:three?typed+' - '+label:(o.desc||codeDesc);   /* the deposit line reads Reservation Deposit - (payment type) */
   const A=addLine(h,B,{...base,folio:o.folio||1,desc:guestDesc,amt:-s*Math.abs(amt),kind:'pay',adv:!!o.adv});
-  let R=null,C=null;
-  if(three){
-    const t0=o.time||Date.now();
-    C=addLine(h,B,{...base,time:t0,folio:4,desc:o.deposit?'Reservation Deposit - '+typed:label+' - '+typed,amt:s*Math.abs(amt),kind:'payoff',adv:!!o.adv});
-    R=addLine(h,B,{...base,time:t0+1,folio:4,desc:o.deposit?'Reservation Deposit - '+typed:typed+' - '+label,amt:-s*Math.abs(amt),kind:'payrec',fixed:true,adv:!!o.adv});
-  }
+  const R=null,C=null;
   if(tc&&tc.ptab==='CITY LEDGER'&&!tc.refund&&typeof refreshCityItems==='function')refreshCityItems(h);
   return {A,R,C,g};
 }
@@ -5886,7 +5878,7 @@ function postPayment(h,B,code,amt,o={}){
    Folio 4 red (−): "Visa Card - Advance Payment"
    Codes stay ours. Only the description is rewritten. */
 function retitleAdvanceLines(h){
-  (h.reservations||[]).forEach(r=>(r.bookings||[]).forEach(b=>{const gs=new Set((b.lines||[]).filter(l=>l.deposit&&l.group).map(l=>l.group));
+  (h.reservations||[]).forEach(r=>(r.bookings||[]).forEach(b=>{const gs=new Set((b.lines||[]).filter(l=>(l.deposit||l.adv)&&l.group).map(l=>l.group));
     gs.forEach(g=>{const ls=b.lines.filter(l=>l.group===g);const pay=ls.filter(l=>l.kind==='pay'),off=ls.filter(l=>l.kind==='payoff'),rec=ls.filter(l=>l.kind==='payrec');
       if(pay.length===1&&off.length===1&&rec.length===1&&ls.length===3&&!ls.some(l=>l.corr||l.cn||l.settled)&&r2(off[0].amt+rec[0].amt)===0){if(!pay[0].card&&rec[0].card)pay[0].card=rec[0].card;b.lines=b.lines.filter(l=>l!==off[0]&&l!==rec[0])}})}));
   (h.reservations||[]).forEach(r=>(r.bookings||[]).forEach(b=>(b.lines||[]).forEach(l=>{
@@ -12351,8 +12343,7 @@ function newReservation(el,pre,walkin,o){
     ${fld('Arrival',`<input type="date" id="nA" value="${arr}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${dep}">`)}${fld('Room type',`<select id="nRt">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
     ${fld('Rate code',`<select id="nRc">${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
     ${fld('Room',`<select id="nRm"></select>`)}${fld('Adults / children',`<div class="two"><input type="number" id="nAd" value="2" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}${fld('Breakfast pax: adult / child',`<div class="two"><input type="number" id="nAbA" value="2" min="0"><input type="number" id="nAbC" value="0" min="0"></div>`,'nabf')}
-    ${walkin?'':`${fld('<span class="depi">$</span> <span id="nDepL">Deposit amount</span>',`<input id="nDep" class="n" inputmode="decimal" value="0">`)}${fld('Deposit paid by',`<select id="nPay">${TCODES.filter(c=>c.type==='p'&&!c.refund&&!c.auto&&payEnabled(c)).map(c=>opt(c.code,c.code+' – '+c.desc,'900')).join('')}</select>`)}${fld('Deposit reference',`<input id="nPref" maxlength="60" placeholder="Optional">`,'span2')}
-    <p class="sub rfull">Leave the amount at 0 to post the deposit later from the reservation. A deposit is posted as one line in Folio 1: Reservation Deposit - (payment type). For its receipt / tax invoice, open the reservation, click Deposit and then Print deposit invoice.</p>`}
+    ${walkin?'':`${fld('<span class="depi">$</span> <span id="nDepL">Deposit amount</span>',`<input id="nDep" class="n" inputmode="decimal" value="0">`)}${fld('Deposit paid by',`<select id="nPay">${TCODES.filter(c=>c.type==='p'&&!c.refund&&!c.auto&&payEnabled(c)).map(c=>opt(c.code,c.code+' – '+c.desc,'900')).join('')}</select>`)}${fld('Deposit reference',`<input id="nPref" maxlength="60" placeholder="Optional">`,'span2')}`}
     ${fld('Remark',`<input id="nRem">`,'rfull')}</div></div>
    <div class="pn"><div class="pnh orange">Billing Address</div><div class="pnb g4">
     ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}
@@ -13028,7 +13019,6 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
   if(adv&&B.status==='out'){toast('The guest has checked out. Use Payment instead.');return}
   if(!adv&&!['inhouse','out'].includes(B.status)&&psPaid(B)<=0.004){toast('There is no bill yet. Use Advance Payment for a reservation deposit.');return}
   if(!adv&&!B.lines.some(l=>l.folio===folio&&isCharge(l)&&!l.settled&&!l.offset)&&psPaid(B)<=0.004){toast(`There is no open bill in Folio ${folio}, and no payment to give back. A payment needs a bill.`);return}
-  if(adv&&folLocked(B,4)){toast('Folio 4 is locked. An advance writes its red receipt there, so unlock it first.');return}
   showNotifs(resOf(B),'Cashier');
   const g=G(B.guestId);let cur=null;const deposit=adv&&B.status!=='inhouse';
   const noBill0=!adv&&!B.lines.some(l=>l.folio===folio&&isCharge(l)&&!l.settled&&!l.offset);
@@ -13057,7 +13047,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
       <div class="err" id="mpErr"></div>
       <div class="btns end"><button class="btn red" id="mpClose">Close</button><button class="btn ghost" id="mpLinkGo" disabled>Send Payment Link</button><button class="btn purple" id="mpGo" disabled>Charge card</button></div>
       <div class="sub" id="mpBusy"></div>`:`<div class="defpay"><div class="dph">DEFAULT PAYMENT</div>${card?`<button class="dpc" id="pyDef">${ic('cardp',30)}<span>Credit card# •••• ${esc(card.last4)} · Exp. ${esc(card.exp||'')}</span></button>`:'<div class="sub pad">No card on file in the guest profile.</div>'}</div>
-      <div class="sub pynote"><b>${adv?(deposit?'Reservation deposit':'Advance payment'):'Folio '+folio+': outstanding '+m2(folioBal(B,folio))}</b><button type="button" class="infob" id="pyI" title="How this works" aria-label="How this works">i</button></div>
+      <div class="sub pynote"><b>${adv?(deposit?'Reservation deposit':'Advance payment'):'Folio '+folio+': outstanding '+m2(folioBal(B,folio))}</b></div>
       ${fld('Tran code',`<div class="row gap"><input id="pyC" value="${cur?cur.code:''}" placeholder="Type code or name" autocomplete="off"><button class="btn ghost sm" id="pySr" title="Search">${ic('search',15)}</button></div><div id="pyHits"></div>`,'pyh')}
       ${fld('Description',`<input id="pyD" value="${cur?esc(cur.desc):''}">`,'pyh')}${cur&&cur.ptab==='CREDIT CARD'&&!cur.refund?`<div class="cardbox"><div class="cbh">${ic('cardp',16)} Card details <span class="sub">– only the last 4 digits are shown after saving</span></div><div class="form2">${fld('Card number',`<input id="cdN" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="23">`)}${fld('Expiry (MM/YY)',`<input id="cdE" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5">`)}</div></div>`:''}
       ${fld('Reference#',`<input id="pyR" maxlength="60" placeholder="Reference info (max 60 characters)">`,'pyh')}
@@ -13075,7 +13065,6 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
       initMahaPayPanel();
       return;
     }
-    if($('#pyI',m))$('#pyI',m).onclick=()=>dlgAlert(adv?(deposit?'Reservation deposit. One line on this folio: Reservation Deposit - (payment type). For its receipt / tax invoice, open the reservation, click Deposit and then Print deposit invoice.':'Advance payment. Same three lines. Printing the credit or the red line makes the receipt / tax invoice, with the card and remark. If this folio still has an amount to pay, the amount below is that balance, so the folio comes back to 0.'):`Payment on Folio ${folio}: outstanding ${m2(folioBal(B,folio))}. Every post and advance line already on this folio freezes until a correct payment, and stays frozen after Close Day. One red line is posted. Print that line for the receipt / tax invoice. A charge remark is not printed. The advance credit keeps its card and remark on that invoice. A refund can be made for any payment (advance, normal or reservation deposit): choose Refund types, then the type to pay back by.`,'How this payment works');
     if($('#pyDef',m))$('#pyDef',m).onclick=()=>{if(cardCode)pick(cardCode.code);else{const first=codes().find(c=>c.ptab==='CREDIT CARD'&&!c.refund);if(first)pick(first.code)}};
     $('#pyC',m).oninput=()=>{const q=$('#pyC',m).value.trim().toLowerCase();const ex=codes().find(c=>c.code===q);if(ex){pick(ex.code);return}
       const hits=q?codes().filter(c=>c.code.startsWith(q)||c.desc.toLowerCase().includes(q)).slice(0,8):[];
@@ -13151,7 +13140,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
     if(!refIn)[P_.A,P_.R,P_.C].filter(Boolean).forEach(x=>x.ref=refNo);
     if(card)[P_.A,P_.R,P_.C].filter(Boolean).forEach(x=>{x.card={brand:card.brand,first4:card.first4,last4:card.last4,exp:card.exp,holder:card.holder,vault:card.vault}});
     if(!adv&&!cur.refund){P_.A.fixed=true;B.lines.forEach(l=>{if(l.id===P_.A.id||l.folio!==folio||l.offset||l.settled)return;l.settled=true;l.settledBy=P_.A.group;l.hist.push({at:Date.now(),user:user().name,shift:curShift()?curShift().name:'',a:'Frozen by payment '+P_.A.sys+' until a correct payment. After Close Day it stays frozen.'})})}
-    log(`${adv?'Advance payment':cur.refund?'Refund':'Payment'} ${m2(a)} ${cur.desc} RSVN ${resOf(B).no} folio ${folio}`,B.id);closeModal(m);after();toast(adv?(deposit?'Reservation deposit posted in Folio 1.':'Advance payment recorded. Folio 4 nets to 0.'):cur.refund?'Refund recorded':'Payment recorded. This folio is frozen, with one red receipt line.')};
+    log(`${adv?'Advance payment':cur.refund?'Refund':'Payment'} ${m2(a)} ${cur.desc} RSVN ${resOf(B).no} folio ${folio}`,B.id);closeModal(m);after();toast(adv?(deposit?'Reservation deposit saved.':'Advance payment recorded.'):cur.refund?'Refund recorded':'Payment recorded.')};
   paint();setTimeout(()=>$('#pyC',m).focus(),50);
 }
 function luhn(n){if(!/^\d{12,19}$/.test(n))return false;let s=0,alt=false;for(let i=n.length-1;i>=0;i--){let d=+n[i];if(alt){d*=2;if(d>9)d-=9}s+=d;alt=!alt}return s%10===0}
@@ -13272,7 +13261,7 @@ function transactionPopup(B,l,after){if(!l)return;
      ${tab==='post'?`<div class="pinfo"><div><p>User Name: <b class="c1">*${esc(l.user)}</b></p><p>Date: <b class="c1">${fd(l.bd)}</b> Time: <b class="c1">${tm(l.time)}</b></p><p>Org. Date: <b class="c1">${fd(l.orgDate)}</b></p><p>Shift No.: <b class="c1">${esc(l.shiftName||'')}</b></p><p>System Ref#: <b class="c2">${l.sys} / ${B.internal}</b></p><p>Folio No: <span class="pillg">${l.folio}</span></p>${l.card?`<p>Card: <b>${esc(l.card.brand)} **** **** **** ${esc(l.card.last4)}</b> · exp ${esc(l.card.exp)} · ${esc(l.card.holder)}${user().isProv&&l.card.vault?' <button class="btn sm ghost" id="tCardFull">Show full number</button>':''}</p>`:'<p>Utility No.:</p>'}</div>
        <div>${mcx&&l.fc?`<p>Posted in: <b class="c2">${esc(curSym(l.fc))}${m2(Math.abs(l.fa))}</b> (${esc(l.fc)})${l.fc!==curMain()?` at 1 ${esc(l.fc)} = ${l.fr} ${esc(curMain())}`:''}</p>`:''}<p>Original Amount: <b class="c2">${cc(l.amt)}</b> <span class="c3">(${m2(sign*t.net)})</span></p><p>Service Charge: <b class="c4">${cc(sign*t.svc)}</b></p><p>${esc(H.set.taxName)} Amount: <b class="c4">${cc(sign*t.vat)}</b></p><p>Additional Tax: <b class="c4">0.00</b></p><p>Tax Code: ${l.vat?esc(H.set.taxName)+' '+H.set.vat+'%':'NON VAT'}</p><p>Tax Type: ${l.vat?'Inclusive':'—'}</p>
        <p>Tax Inv.: <span class="pillg">${inv?invRef(inv):0}</span> CR. note: <span class="pillg">0</span> <span class="c1">Folio Seq#:</span> <span class="pillg">${B.lines.filter(x=>x.folio===l.folio).indexOf(l)+1}</span></p></div></div>`:
-      `<div class="pinfo one"><p>Posted to Folio ${l.folio}${l.origBooking&&l.origBooking!==B.id?' · transferred from another room':''}. ${l.deposit?'Taken as a reservation deposit.':''}</p><p>Billing setup: default folios (charges to Folio 1; payment record pair to Folio 4).</p></div>`}
+      `<div class="pinfo one"><p>Posted to Folio ${l.folio}${l.origBooking&&l.origBooking!==B.id?' · transferred from another room':''}. ${l.deposit?'Taken as a reservation deposit.':''}</p></div>`}
      ${blk?`<div class="lockbar sm">${esc(blk)}</div>`:locked?'<div class="sub">This line belongs to a closed day. Reference, amount and remark are locked. It can still be moved between folios and rooms; only the provider can change it.</div>':'<div class="sub">Posted wrong? Reference, amount and remark can be changed until Close Day. A wrong code or description needs a Correct post.</div>'}
      <div class="txbtns">${acts.join('')}${canAmt||canRef||canRem?'<button class="btn gold" id="tSave">Save changes</button>':''}${user().isProv?'<button class="btn purple" id="tPE">Provider: edit anything</button><button class="btn red" id="tPD">Provider: delete line</button>':''}<button class="btn txclose" id="tX">Close</button><button class="btn txlog" id="tUL">${ic('log',15)} User Logs</button><button class="btn txlog" id="tPL">${ic('detail',15)} POS LOG</button></div></div>`;
     $$('[data-tt]',m).forEach(b=>b.onclick=()=>{tab=b.dataset.tt;paint()});
@@ -17392,7 +17381,7 @@ const REPORTS=[
  {g:'Reservation',code:'RS_03',title:'Amended Reservation Report',mode:'upTo',run:p=>{const rows=[];allBookings().forEach(b=>b.hist.filter(h=>h.bd===p.to&&/Changed|Rate|rates|Provider|No-show recalled|Reinstated/.test(h.what)).forEach(h=>rows.push({b,h})));
    return {cols:[C('Time',6),C('RSVN#',7),C('Guest Name',16),C('Room#',6),C('Change',45),C('User',12),C('Shift',8)],
     rows:rows.map(x=>({t:'r',c:[tm(x.h.at),resOf(x.b).no,gName(G(x.b.guestId)),x.b.room||'',x.h.what,x.h.user,sh1(x.h.shift)]})).concat(rows.length?[]:[{t:'n',text:'No amendments on this date.'}])}}},
- {g:'Reservation',code:'RS_04',title:'Deposit Made Today Report',mode:'upTo',run:p=>{const ls=allLinesH(H).filter(l=>l.kind==='payrec'&&l.deposit&&l.bd===p.to);
+ {g:'Reservation',code:'RS_04',title:'Deposit Made Today Report',mode:'upTo',run:p=>{const ls=allLinesH(H).filter(l=>(l.kind==='payrec'||l.kind==='pay')&&l.deposit&&!l.refund&&l.bd===p.to);
    return {cols:[C('Time',7),C('RSVN#',8),C('Guest Name',20),C('Arr Date',10),C('Payment Type',16),C('Reference',16),C('Amount',11,'r'),C('User',12)],
     rows:ls.map(l=>{const x=bline(l);return {t:'r',c:[tm(l.time),x.r.no,gName(x.g),fd(x.b.arr),l.method,l.ref,m2(-l.amt),l.user]}}).concat([{t:'g',c:['GrandTotal','','','','','',m2(sum(ls,l=>-l.amt)),'']}])}}},
  {g:'Reservation',code:'RS_05',title:'Reservation Forecast with Actual Stay',mode:'range',run:p=>{const end=addD(p.to,1),items=allBookings().filter(b=>['confirmed','tentative','inhouse','out'].includes(b.status)&&overlaps(p.from,end,b.arr,b.dep)).sort((a,b)=>a.arr.localeCompare(b.arr));
@@ -18362,9 +18351,9 @@ VIEWS['tax.copies']=el=>{
   if($('#txPurge',el))$('#txPurge',el).onclick=async ()=>{if(!await dlgConfirm(`Remove ${old.length} tax ${old.length===1?'copy':'copies'} older than 5 years?`))return;const keep=new Set(old);H.taxCopies=H.taxCopies.filter(x=>!keep.has(x));log('Purged tax copies older than 5 years');refresh();toast('Old tax copies removed')};
 };
 const HELP=[
- {id:'pay',en:{t:'Payments',b:'An advance or a deposit is three lines. The red receipt stays in Folio 4. A normal payment is one red line on the folio you are settling. The card number is not written in Reference. The invoice shows the card brand and the last 4 digits under that payment. A remark typed on a room or other charge does not print. A remark on a payment does.'},
-  th:{t:'การรับชำระ',b:'เงินมัดจำล่วงหน้ามี 3 บรรทัด ใบเสร็จสีแดงอยู่ที่ Folio 4 การชำระปกติมีบรรทัดสีแดงเดียวบนโฟลิโอที่ปิดบิล เลขบัตรไม่ถูกเก็บในช่อง Reference ใบแจ้งหนี้แสดงประเภทบัตรและเลข 4 ตัวท้ายใต้รายการนั้น หมายเหตุของค่าห้องหรือค่าใช้จ่ายอื่นไม่พิมพ์บนใบแจ้งหนี้ หมายเหตุของการชำระพิมพ์ได้'},
-  my:{t:'ငွေပေးချေမှု',b:'ကြိုတင်ငွေနှင့် အပ်ငွေသည် ၃ ကြောင်းဖြစ်သည်။ အနီရောင်ပြေစာသည် Folio 4 တွင်ရှိသည်။ ပုံမှန်ပေးချေမှုသည် ပိတ်နေသော folio ပေါ်တွင် အနီရောင်တစ်ကြောင်းဖြစ်သည်။ ကတ်နံပါတ်ကို Reference တွင်မသိမ်းပါ။ ပြေစာတွင် ကတ်အမျိုးအစားနှင့် နောက်ဆုံးဂဏန်း ၄ လုံးကို ပြသည်။ အခန်းခမှတ်ချက်ကို ပြေစာတွင်မပုံနှိပ်ပါ။ ငွေပေးချေမှုမှတ်ချက်ကို ပုံနှိပ်သည်။'}},
+ {id:'pay',en:{t:'Payments',b:'A payment, an advance or a deposit is one line on the folio. The card number is not written in Reference. The invoice shows the card brand and the last 4 digits under that payment. A remark typed on a room or other charge does not print. A remark on a payment does.'},
+  th:{t:'การรับชำระ',b:'การชำระ เงินมัดจำล่วงหน้า และเงินมัดจำ มีบรรทัดเดียวบนโฟลิโอ เลขบัตรไม่ถูกเก็บในช่อง Reference ใบแจ้งหนี้แสดงประเภทบัตรและเลข 4 ตัวท้ายใต้รายการนั้น หมายเหตุของค่าห้องหรือค่าใช้จ่ายอื่นไม่พิมพ์บนใบแจ้งหนี้ หมายเหตุของการชำระพิมพ์ได้'},
+  my:{t:'ငွေပေးချေမှု',b:'ငွေပေးချေမှု၊ ကြိုတင်ငွေနှင့် အပ်ငွေတို့သည် folio ပေါ်တွင် တစ်ကြောင်းစီဖြစ်သည်။ ကတ်နံပါတ်ကို Reference တွင်မသိမ်းပါ။ ပြေစာတွင် ကတ်အမျိုးအစားနှင့် နောက်ဆုံးဂဏန်း ၄ လုံးကို ပြသည်။ အခန်းခမှတ်ချက်ကို ပြေစာတွင်မပုံနှိပ်ပါ။ ငွေပေးချေမှုမှတ်ချက်ကို ပုံနှိပ်သည်။'}},
  {id:'co',en:{t:'Check-out and vacant dirty',b:'Check-out (O) sets the room to vacant dirty (VD). Check-in (I) is only for a vacant clean (VC) room. Inspected, dirty, occupied and out-of-order rooms stay locked. After check-out the Auto button checks the guest back in once the room is VC, until Close Day. After Close Day the folio is read-only in Folio Inquiry. In-house from an earlier day shows as IH.'},
   th:{t:'เช็คเอาท์และห้องว่างสกปรก',b:'เช็คเอาท์ (O) ทำให้ห้องเป็นว่างสกปรก (VD) เช็คอิน (I) ได้เฉพาะห้องว่างสะอาด (VC) ห้องที่ตรวจแล้ว สกปรก มีแขก หรือปิดซ่อม เช็คอินไม่ได้ หลังเช็คเอาท์ ปุ่ม Auto เช็คกลับเข้าได้เมื่อห้องเป็น VC และก่อนปิดวัน หลังปิดวัน โฟลิโออ่านได้อย่างเดียว แขกที่เข้าพักจากวันก่อนแสดงเป็น IH'},
   my:{t:'ချက်အောက်နှင့် အခန်းညစ်ပတ်',b:'ချက်အောက် (O) သည် အခန်းကို နေသူမရှိ ညစ်ပတ် (VD) ဖြစ်စေသည်။ ချက်အင် (I) သည် နေသူမရှိ သန့်ရှင်း (VC) အခန်းတွင်သာရသည်။ စစ်ဆေးပြီး၊ ညစ်ပတ်၊ နေသူရှိ၊ ပိတ်ထားသောအခန်းကို ချက်အင်မရပါ။ ချက်အောက်ပြီး Auto ခလုတ်ဖြင့် VC ဖြစ်မှ Close Day မတိုင်မီ ပြန်ချက်အင်နိုင်သည်။ Close Day ပြီးလျှင် folio ကို ဖတ်ရန်သာဖြစ်သည်။ ယခင်နေ့မှ နေထိုင်သူကို IH ပြသည်။'}},
