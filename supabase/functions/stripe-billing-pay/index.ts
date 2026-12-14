@@ -65,22 +65,43 @@ const handle = async (req: Request): Promise<Response> => {
   let b: any; try { b = await req.json(); } catch { return json(req, { error: "bad_request" }, 400); }
   const action = clip(b.action, 10);
   if (!["create", "confirm", "embed", "quote", "intent", "methods"].includes(action)) return json(req, { error: "bad_request" }, 400);
-  // one invoice (doc_id) or several (doc_ids, or doc_id with commas): all of ONE hotel, all the same currency, all VAT invoices
+  // one invoice (doc_id) or several (doc_ids, or doc_id with commas): all of ONE hotel (or, for a chain, all in ONE group the provider ticked together), all the same currency, all VAT invoices
   const rawIds: unknown[] = Array.isArray(b.doc_ids) ? b.doc_ids : String(b.doc_id == null ? "" : b.doc_id).split(",");
   const ids = [...new Set(rawIds.map((x) => clip(x, 60)).filter(Boolean))].slice(0, 12);
   if (!ids.length) return json(req, { error: "bad_request" }, 400);
 
   // the caller must be able to read this hotel's own records (RLS already enforces this on the select itself)
-  const { data: docs } = await userClient.from("maha_billing_docs").select("id,property_id,kind,no,amount,currency,status,tax_mode").in("id", ids);
-  if (!docs || docs.length !== ids.length) return json(req, { error: "property_access_denied" }, 403);
+  const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+  const sel = "id,property_id,kind,no,amount,currency,status,tax_mode,group_id";
+  let { data: docs } = await userClient.from("maha_billing_docs").select(sel).in("id", ids);
+  if (!docs || !docs.length) return json(req, { error: "property_access_denied" }, 403);
+  const rlsIds = new Set(docs.map((d: any) => d.id));
+  let chainPay = false;
+  if (docs.length !== ids.length) {
+    const { data: all } = await admin.from("maha_billing_docs").select(sel).in("id", ids);
+    if (!all || all.length !== ids.length) return json(req, { error: "property_access_denied" }, 403);
+    docs = all; chainPay = true;
+  }
+  if (new Set(docs.map((d: any) => d.property_id)).size > 1) chainPay = true;
+  if (chainPay) {
+    // a chain payment: invoices of several hotels are paid together only when the provider ticked them together (one group). The caller's own
+    // hotel must have an invoice in that group; an invoice of the caller's own hotel outside the group may come along, nothing else.
+    const gids = [...new Set(docs.filter((d: any) => d.group_id).map((d: any) => d.group_id))];
+    const loose = docs.filter((d: any) => !d.group_id);
+    if (gids.length !== 1 || new Set(loose.map((d: any) => d.property_id)).size > 1 ||
+        docs.some((d: any) => !rlsIds.has(d.id) && d.group_id !== gids[0]) || !docs.some((d: any) => rlsIds.has(d.id) && d.group_id === gids[0])) {
+      return json(req, { error: "property_access_denied" }, 403);
+    }
+    const { data: props } = await admin.from("maha_properties").select("id,country").in("id", [...new Set(docs.map((d: any) => d.property_id))]);
+    if (!props || new Set(props.map((p: any) => String(p.country || ""))).size !== 1) return json(req, { error: "bad_request" }, 400);   // the VAT rate follows the country
+  }
   const doc = docs[0];
   const curUp = String(doc.currency || "USD").toUpperCase();
-  if (docs.some((d: any) => d.property_id !== doc.property_id || String(d.currency || "USD").toUpperCase() !== curUp || !["invoice", "subscription"].includes(d.kind))) {
+  if (docs.some((d: any) => (!chainPay && d.property_id !== doc.property_id) || String(d.currency || "USD").toUpperCase() !== curUp || !["invoice", "subscription"].includes(d.kind))) {
     return json(req, { error: "bad_request" }, 400);
   }
   if (docs.some((d: any) => d.tax_mode === "nvat")) return json(req, { error: "non_vat_invoice" }, 409);   // Non-VAT invoices are paid by bank transfer, never by card
 
-  const admin = createClient(SB, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: key } = await admin.from("maha_stripe_keys").select("secret_key,publishable_key").eq("purpose", "billing").is("property_id", null).maybeSingle();
   const secret = (key && key.secret_key || "").trim();
   if (!secret) return json(req, { error: "not_configured" }, 503);
