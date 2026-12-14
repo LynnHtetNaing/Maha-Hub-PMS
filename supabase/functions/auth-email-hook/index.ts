@@ -53,7 +53,16 @@ Deno.serve(async (req) => {
         if (svc2) { const { data: cm } = await createClient(base, svc2).rpc("maha_reset_code_mode", { p_user: pp.user.id }); resetCode = cm === true; }
       }
     } catch { /* a link email is the safe fallback */ }
-    const m = build(payload as never, base, { resetCode });
+    // a login without a personal email: its sign-in code goes to the hotel email and says which user asked
+    let managed: { username?: string; hotel?: string } | null = null;
+    try {
+      const pm = payload as { user?: { id?: string }; email_data?: { email_action_type?: string } };
+      if (["magiclink", "email", "otp"].includes(pm.email_data?.email_action_type || "") && pm.user?.id) {
+        const svc3 = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+        if (svc3) { const { data: mi } = await createClient(base, svc3).rpc("maha_managed_info", { p_user: pm.user.id }); if ((mi as { managed?: boolean } | null)?.managed) managed = mi as { username?: string; hotel?: string }; }
+      }
+    } catch { /* the normal code email is the safe fallback */ }
+    const m = build(payload as never, base, { resetCode, managed });
     if (!m.to) return fail(400, "no_recipient");
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

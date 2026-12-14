@@ -18,5 +18,5 @@ if (fn) {
   T('a list that did not load changes nothing', run(h, null) === 0);
 }
 T('the staff page puts missing logins back after reading the cloud list', src.includes('staffRepairMissing(H,list)'));
-T('both Add staff windows say when the hotel copy is not saved yet', (src.match(/staffSavedToCloud\(h+\)\.then/g) || []).length === 2 && src.includes('the hotel copy is not saved to the cloud yet'));
+T('both Add staff windows (and the no-email path) say when the hotel copy is not saved yet', (src.match(/staffSavedToCloud\(h+\)\.then/g) || []).length === 3 && src.includes('the hotel copy is not saved to the cloud yet'));
 process.exit(fails ? 1 : 0);

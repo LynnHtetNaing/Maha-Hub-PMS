@@ -129,14 +129,37 @@ const handle = async (req: Request): Promise<Response> => {
   };
   const { data: identity, error: lookupError } = await admin
     .from("maha_login_identities")
-    .select("user_id,recovery_email,auth_email")
+    .select("user_id,recovery_email,auth_email,managed")
     .eq("username_normalized", username.toLowerCase())
     .maybeSingle();
+
+  const resetAlert = async (userId: string) => {
+    const key = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("AUTH_MAIL_FROM");
+    if (!key || !from) return;
+    const { data: info } = await admin.rpc("maha_reset_alert_info", { p_user: userId });
+    const a = info as { username?: string; hotel?: string; is_owner?: boolean; count?: number; to?: string[]; hotel_mail?: string } | null;
+    if (!a) return;
+    const to = new Set<string>((a.to ?? []).filter(Boolean));
+    if (a.hotel_mail) to.add(a.hotel_mail);
+    if (a.is_owner) to.add(Deno.env.get("AUTH_ALERT_TO") || "support@maha-hub.com");   // the owner's own login: Maha Hub is told
+    if (!to.size) return;
+    const subject = `Password reset requested ${a.count} times today: ${a.username}`;
+    const text = `The password reset for the login "${a.username}" at ${a.hotel} was requested ${a.count} times today.\n\nIf this was the person, nothing is needed. The password has not changed. If it was not, tell Maha Hub support.\n\nMaha Hub Group of Companies Limited`;
+    const esc2 = (x: string) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;padding:22px;background:#eceff0;border-radius:18px;color:#132b22"><div style="font-weight:800;letter-spacing:1px;color:#0A3020">MAHA HUB</div><h2 style="margin:14px 0 8px">Password reset asked ${a.count} times today</h2><p style="line-height:1.6;color:#41514a">The password reset for the login <b>${esc2(a.username || "")}</b> at <b>${esc2(a.hotel || "")}</b> was asked ${a.count} times today.</p><p style="line-height:1.6;color:#41514a">If this was the person, nothing is needed: the password has not changed. If it was not, please tell Maha Hub support.</p></div>`;
+    await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [...to], subject, html, text }),
+    });
+    logEvent("password_reset_alert_sent", userId, true, null);
+  };
 
   // ---- Forgot password with a 6-digit code (typed on the sign-in page). The old password keeps working until a new one is saved. ----
   if (action === "reset_request") {
     // the answer is always the same: it never tells whether the username exists, whether a limit was reached, or where the email went
     if (lookupError || !identity?.recovery_email) return json({ ok: true });
+    // a login without a personal email (managed by the owner or Maha Hub) is never reset by email: the owner or Maha Hub sets a new password
+    if (identity.managed) { logEvent("password_reset_code_refused", identity.user_id, false, "managed login"); return json({ ok: true }); }
     const { data: gate } = await admin.rpc("maha_reset_request", { p_user: identity.user_id });
     if (typeof gate === "string" && gate.startsWith("ok:")) {
       const rc = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -144,6 +167,8 @@ const handle = async (req: Request): Promise<Response> => {
         redirectTo: systemUrl(req, "/reset-password.html") || "https://solutions.maha-hub.com/reset-password.html",
       });
       logEvent("password_reset_code_sent", identity.user_id, true, null);
+      // the 3rd request of a day: the owners of the hotel and the hotel email are told (for an owner's own login: Maha Hub is told)
+      try { await resetAlert(identity.user_id); } catch { /* the reset itself never fails because of an alert */ }
     } else {
       logEvent("password_reset_code_refused", identity.user_id, false, gate === "wait" ? "asked again too soon" : "limit reached");
     }
