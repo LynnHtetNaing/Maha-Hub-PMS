@@ -84,12 +84,25 @@ const resetCodeEmail = (S, code, username) => ({
   text: `Reset your ${S.name} password\n\nYou asked to reset the password${username ? " for " + username : ""}. Type this code on the ${S.page}: ${code}\n\nIt is valid for 10 minutes and works once. If this wasn't you, ignore this email. Your current password has not changed.\n\nMaha Hub Group of Companies Limited, Bangkok, Thailand`
 });
 
+// A login without a personal email: the code goes to the hotel email, so it says who is signing in.
+const managedCodeEmail = (S, code, who) => ({
+  subject: `Sign-in code for ${who.username || "a user"} at ${who.hotel || "your hotel"}`,
+  html: shell(S, `Sign-in code for ${who.username || "a user"}: ${code}`, "Sign-in code", `
+<tr><td style="padding:16px 32px 6px;${F};color:#132b22"><div style="font-size:22px;line-height:28px;font-weight:800;margin:0 0 8px">Sign-in code</div>
+<div style="font-size:13.5px;line-height:22px;color:#6b776f">Sign-in code for user <b style="color:#132b22">${esc(who.username || "")}</b> at <b style="color:#132b22">${esc(who.hotel || "")}</b>. Give it to them only if you are expecting them to sign in.</div></td></tr>
+<tr><td style="padding:14px 32px 0;${F}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td align="center" style="background:#ffffff;border:1.5px solid #c7d0cb;border-radius:14px;padding:16px 12px">
+<div style="font-family:Consolas,Menlo,Courier New,monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:9px;color:#132b22;padding-left:9px">${esc(code)}</div></td></tr></table>
+<div style="font-size:12.5px;line-height:19px;color:#9aa39d;margin-top:10px">Valid for <b style="color:#132b22">10 minutes</b>, works once.</div></td></tr>${warn}`),
+  text: `Sign-in code for user ${who.username || ""} at ${who.hotel || ""}: ${code}\n\nGive it to them only if you are expecting them to sign in. It is valid for 10 minutes and works once.\n\nMaha Hub Group of Companies Limited`
+});
+
 // payload = what the Supabase "Send Email" hook sends; supabaseUrl = https://<ref>.supabase.co
 export function build(payload, supabaseUrl, opts = {}) {
   const u = payload.user || {}, d = payload.email_data || {}, kind = d.email_action_type || "";
   const key = systemOf(d.redirect_to, d.site_url), S = SYSTEMS[key];
   const link = `${String(supabaseUrl).replace(/\/+$/, "")}/auth/v1/verify?token=${encodeURIComponent(d.token_hash || "")}&type=${encodeURIComponent(kind)}&redirect_to=${encodeURIComponent(d.redirect_to || d.site_url || "")}`;
   const name = (u.user_metadata && u.user_metadata.maha_username) || "";
+  if ((kind === "magiclink" || kind === "email" || kind === "otp") && opts.managed) return { system: key, to: u.email, ...managedCodeEmail(S, d.token || "", opts.managed) };
   if (kind === "magiclink" || kind === "email" || kind === "otp") return { system: key, to: u.email, ...codeEmail(S, d.token || "") };
   if (kind === "recovery" && opts.resetCode && d.token) return { system: key, to: u.email, ...resetCodeEmail(S, d.token, name) };
   if (kind === "recovery" || kind === "invite" || kind === "signup") return { system: key, to: u.email, ...linkEmail(S, link, kind, name) };

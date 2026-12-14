@@ -9,6 +9,8 @@
 //   create_hotel     organization_name|organization_id, property_name, property_code, username, email, role (username and email are optional TOGETHER: both empty = the property is created with no users, staff are added later with add_staff)
 //   add_staff        property_code, username, email, role
 //   set_active       username, active (boolean)     - disables/enables sign-in immediately
+//   add_staff also takes managed:true (no email): the login gets a password (given, or made here and shown once); its sign-in code goes to the hotel main email
+//   set_password     username, password (optional: empty = made here, shown once) - a new password for a managed login (no personal email); the person must change it at the next sign-in
 //   reset_password   username                       - emails a set-password link to the staff member
 //   rename_username  username, new_username
 //   delete_hotel     property_code                  - moves the hotel to the Recycle bin (30 days) and locks its staff out
@@ -64,6 +66,17 @@ const json = (body: unknown, status = 200) =>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const USERNAME = /^[A-Za-z0-9._-]{3,40}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// the same password rule as the app: 6+ characters, a capital, a small letter, a special character, two numbers, not the username
+const passwordOk = (pw: string, user: string) => pw.length >= 6 && pw.length <= 72 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[!-\/:-@\[-`{-~]/.test(pw) &&
+  (pw.match(/\d/g) || []).length >= 2 && !pw.toLowerCase().includes(user.toLowerCase());
+const makePassword = (): string => {
+  const pick = (set: string) => set[crypto.getRandomValues(new Uint32Array(1))[0] % set.length];
+  const chars = [pick("ABCDEFGHJKLMNPQRSTUVWXYZ"), pick("abcdefghjkmnpqrstuvwxyz"), pick("!@#$%&*?"), pick("23456789"), pick("23456789")];
+  const all = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  while (chars.length < 12) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+  return chars.join("");
+};
 const CODE = /^[A-Z0-9_-]{2,24}$/;
 const RESET_REDIRECT = "https://solutions.maha-hub.com/reset-password.html";
 // With AUTH_SYSTEM_REDIRECTS=on the set-password link opens on the system it is for (the email hook then shows that system's own look).
@@ -166,6 +179,7 @@ const handle = async (req: Request): Promise<Response> => {
       else if (action === "add_staff") event = ok ? "staff_added" : "staff_add_failed";
       else if (action === "set_active") event = ok ? (b.active ? "staff_enabled" : "staff_disabled") : "staff_status_failed";
       else if (action === "reset_password") event = ok ? "password_reset_sent" : "password_reset_failed";
+      else if (action === "set_password") event = ok ? "password_set_by_admin" : "password_set_failed";   // the password itself is never logged
       else if (action === "rename_username") event = ok ? "username_changed" : "username_change_failed";
       else if (action === "delete_hotel") event = ok ? "hotel_deleted" : "hotel_delete_failed";
       else if (action === "restore_hotel") event = ok ? "hotel_restored" : "hotel_restore_failed";
@@ -362,16 +376,40 @@ const handle = async (req: Request): Promise<Response> => {
   // ---------------------------------------------------------------- add_staff
   if (action === "add_staff") {
     const propertyCode = str("property_code").toUpperCase();
-    if (!CODE.test(propertyCode) || !USERNAME.test(username) || !EMAIL.test(email) || email.length > 254) {
+    const managedNew = body.managed === true;
+    if (!CODE.test(propertyCode) || !USERNAME.test(username) || (!managedNew && (!EMAIL.test(email) || email.length > 254))) {
       return respond({ error: "invalid_fields" }, 400);
     }
-    const { data: property } = await admin.from("maha_properties").select("id,organization_id")
+    const { data: property } = await admin.from("maha_properties").select("id,organization_id,main_email")
       .eq("property_code", propertyCode).maybeSingle();
     if (!property) return respond({ error: "property_not_found" }, 404);
     const { data: org } = await admin.from("maha_organizations").select("owner_user_id")
       .eq("id", property.organization_id).maybeSingle();
     if (!org || org.owner_user_id !== ownerId) return respond({ error: "forbidden" }, 403);
     if (await usernameTaken(username)) return respond({ error: "username_taken" }, 409);
+
+    // a login without a personal email: the hotel email receives its sign-in codes; the password is set here (shown once)
+    if (managedNew) {
+      const hotelMail = String((property as { main_email?: string | null }).main_email || "");
+      if (!EMAIL.test(hotelMail)) return respond({ error: "hotel_email_missing" }, 409);
+      const given = str("password");
+      if (given && !passwordOk(given, username)) return respond({ error: "password_weak" }, 422);
+      const pw = given || makePassword();
+      const alias = `u-${crypto.randomUUID()}@accounts.maha-hub.invalid`;
+      const cu = await admin.auth.admin.createUser({ email: alias, password: pw, email_confirm: true, user_metadata: { maha_username: username, must_change_password: true } });
+      if (cu.error || !cu.data?.user) return respond({ error: "account_create_failed" }, 400);
+      const uid = cu.data.user.id;
+      const pr = await admin.rpc("maha_provision_staff", {
+        p_property_id: property.id, p_owner: ownerId, p_user_id: uid,
+        p_username: username, p_email: hotelMail, p_role: role,
+      });
+      const fl = pr.error ? null : await admin.from("maha_login_identities").update({ auth_email: alias, managed: true }).eq("user_id", uid);
+      if (pr.error || !pr.data || fl?.error) {
+        await admin.auth.admin.deleteUser(uid);
+        return respond({ error: "provisioning_failed" }, 400);
+      }
+      return respond({ ok: true, property_id: property.id, username, role, managed: true, password: pw }, 201);
+    }
 
     const result = await createAccountThen(async (userId) => {
       const r = await admin.rpc("maha_provision_staff", {
@@ -384,6 +422,23 @@ const handle = async (req: Request): Promise<Response> => {
     const targetSystem = str("system") === "book" ? "book" : "pms";
     const sent = await sendSetPasswordEmail(email, targetSystem, result.userId);
     return respond({ ok: true, property_id: property.id, username, role, system: targetSystem, invitation_sent: sent, invitation_error: mailError || undefined }, 201);
+  }
+
+  // ---------------------------------------------------------------- set_password (managed logins only)
+  if (action === "set_password") {
+    if (!USERNAME.test(username)) return respond({ error: "invalid_fields" }, 400);
+    const { data: st } = await admin.rpc("maha_owned_staff", { p_owner: ownerId, p_username: username });
+    const uid = (st as { user_id?: string } | null)?.user_id;
+    if (!uid) return respond({ error: "staff_not_found" }, 404);
+    const { data: idn } = await admin.from("maha_login_identities").select("managed").eq("user_id", uid).maybeSingle();
+    if (!(idn as { managed?: boolean } | null)?.managed) return respond({ error: "not_managed" }, 409);   // a login with a personal email is reset by the person (Forgot password) or by the emailed link
+    const given = str("password");
+    if (given && !passwordOk(given, username)) return respond({ error: "password_weak" }, 422);
+    const pw = given || makePassword();
+    const { error: ue } = await admin.auth.admin.updateUserById(uid, { password: pw, user_metadata: { maha_username: username, must_change_password: true } });
+    if (ue) return respond({ error: "password_not_saved" }, 502);
+    await admin.rpc("maha_reset_done", { p_user: uid });   // every other session of the person ends
+    return respond({ ok: true, password: pw });
   }
 
   // ---------------------------------------------------------------- staff look-ups (all owner-scoped)
