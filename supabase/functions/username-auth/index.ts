@@ -84,6 +84,7 @@ const handle = async (req: Request): Promise<Response> => {
   let body: {
     action?: unknown; username?: unknown; password?: unknown; app?: unknown;
     device_id?: unknown; challenge?: unknown; code?: unknown; remember?: unknown;
+    ticket?: unknown; new_password?: unknown;
   };
   try { body = await req.json(); } catch { return json({ error: "invalid_request" }, 400); }
 
