@@ -43,7 +43,7 @@ T('the VAT / Non-VAT switch is in the Billing window and on the Hotel Billing pa
 T('Non-VAT Setting page and menu item exist',src.includes("VIEWS['prov.nonvat']")&&src.includes("['Non-VAT Setting','prov.nonvat']"));
 T('only the Mahaadmin account can edit the bank details on the page',src.includes("toLowerCase()==='mahaadmin'")&&src.includes('const can=isMahaAdminUser()'));
 T('the bank details are a shared platform setting (nonvat)',src.includes("nonvat:{get:()=>DB.nonvat"));
-T('marking a slip paid moves the subscription date',src.includes('subApplyPaid(h,docs.filter('));
+T('marking a slip paid moves the subscription date',src.includes('subApplyPaid(hh,docs.filter('));
 
 T('the automatic Recurring-charge invoice carries the hotel tax mode and the next period dates',src.includes('tax_mode:hotelTaxMode(h),period_from:pf,period_to:pt'));
 
@@ -65,7 +65,7 @@ const chk=rd('supabase/functions/nonvat-slip-check/index.ts'),mg2=rd('supabase/m
 T('the slip is optional; after Not received the next claim must carry a slip',src.includes('id="spPaid">I have paid</button>')&&src.includes('if(rej&&!fl){E.textContent=')&&src.includes('(optional)'));
 T('a claim hides the notice and an expired hotel keeps working while it waits (48 hours, or until the admin decides for an auto-checked slip)',src.includes('const SUB_WAIT_MS=48*3600000')&&src.includes('r.auto_ok?9e15')&&src.includes('if(subHeld(h.code,now))return false')&&src.includes("list=list.filter(n=>n.k!=='hotel')"));
 T('Not received brings the same window back with the admin reason and the hotel sees it',src.includes('We could not confirm your payment.')&&src.includes('reject_reason:reason')&&src.includes('Why was the payment not received?'));
-T('Confirm marks every invoice paid, closes duplicate claims and moves the subscription date',src.includes("status:'paid',paid_for:'Bank transfer'")&&src.includes('const same=r=>rows.filter(')&&src.includes('subApplyPaid(h,docs.filter('));
+T('Confirm marks every invoice paid, closes duplicate claims and moves the subscription date',src.includes("status:'paid',paid_for:'Bank transfer'")&&src.includes('const same=r=>rows.filter(')&&src.includes('subApplyPaid(hh,docs.filter('));
 T('the Console menu shows a red number for claims waiting',src.includes('async function provClaimsRefresh()')&&src.includes('provClaimsPaint();if(DB.session.provider)provClaimsRefresh();'));
 T('the slip check compares amount, date, receiver and not-used-before, and never marks anything paid or rejected',chk.includes('amountOk')&&chk.includes('dateOk')&&chk.includes('receiverOk')&&chk.includes('const unused')&&!chk.includes('status: "paid"')&&!chk.includes('status: "rejected"'));
 T('the slip check reads the receiver from the saved Non-VAT bank details',chk.includes('.eq("key", "nonvat")')&&chk.includes('nv.accName')&&chk.includes('nv.accNo'));
