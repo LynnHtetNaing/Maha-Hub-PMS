@@ -89,6 +89,17 @@ async function notPluggedIn(request, env) {
   return new Response(request.method === 'HEAD' ? null : res.body, { status: 404, headers });
 }
 
+/* the app manifest for the PMS address: the same file, but the app starts at "/" (the PMS) and keeps its id, so an installed app keeps its identity */
+async function pmsManifest(request, env) {
+  const res = await env.ASSETS.fetch(request);
+  if (!res.ok) return res;
+  const m = await res.json();
+  m.start_url = '/?source=app';
+  m.scope = '/';
+  const headers = new Headers({ 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' });
+  return new Response(request.method === 'HEAD' ? null : JSON.stringify(m), { status: 200, headers });
+}
+
 /* the Maha 404 page (the animated jungle-man) with a real 404 status: asking the assets for a file that does not exist gives 404.html */
 async function mahaNotFound(request, env) {
   const u = new URL(request.url);
@@ -148,6 +159,8 @@ export default {
 
     /* a system's own address: "/" opens the system, no redirect; the files it needs load as usual */
     const own = hostDoc(host, env);
+    /* the installed app: on the PMS address the old start page /solutions-PMS is a 404, so the app starts at "/" there */
+    if (own && low === '/manifest.json' && host === String(env.PMS_HOST || '').toLowerCase()) return pmsManifest(request, env);
     if (own) {
       if (own.reserved) return notPluggedIn(request, env);
       /* the Booking Engine's own API - real hotel data live from the cloud, never the local demo file
