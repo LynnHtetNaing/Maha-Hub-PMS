@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="6d290109a9">
+<meta name="maha-build" content="b918bf0782">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -12041,7 +12041,7 @@ VIEWS['res.list']=el=>{
   $('#rlq',el).addEventListener('input',run);['rls','rlf','rlt'].forEach(id=>$('#'+id,el).addEventListener('change',run));bindDatePick(el);$$('[data-go]',el).forEach(b=>b.onclick=()=>go(b.dataset.go));run();
 };
 VIEWS['res.open']=(el,id)=>{const B=bookingById(id);if(!B){el.innerHTML='<div class="empty">Reservation not found.</div>';return}const r=resOf(B);
-  el.innerHTML=pageHead('Reservation','','act',true,`<button class="btn ghost sm pgback" data-go="${resBack}" title="${resBack==='fo.grid'?'Back to Room Grid':'Back to list'}">${ic('left',16)}Back</button>`);$$('[data-go]',el).forEach(b=>b.onclick=()=>{const top=NAVSTACK[NAVSTACK.length-1];if(top&&top.v===b.dataset.go)goBack();else go(b.dataset.go)});
+  el.innerHTML=pageHead('Reservation','','act',true,`<button class="btn ghost sm pgback" data-go="${resBack}" title="${resBack==='fo.grid'?'Back to Room Grid':'Back to list'}">${ic('left',16)}Back</button>`);$$('[data-go]',el).forEach(b=>b.onclick=()=>{let t=NAVSTACK[NAVSTACK.length-1];while(t&&(t.v==='res.new'||t.v==='res.walkin')){NAVSTACK.pop();t=NAVSTACK[NAVSTACK.length-1]}if(navBackInfo())goBack();else go(b.dataset.go)});
   const box=document.createElement('div');el.appendChild(box);reservationScreen(box,r,B,{});showNotifs(r,'Reservation')};
 VIEWS['res.new']=(el,pre)=>{if(!need('res.create')){go('fo.status');return}newReservation(el,pre||{},false)};
 VIEWS['res.walkin']=(el)=>{if(!need('res.create')){go('fo.status');return}newReservation(el,{arr:H.set.bd},true)};
@@ -12333,7 +12333,7 @@ function attachCombo(input,items,onPick){
 }
 function newReservation(el,pre,walkin,o){
   const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:H.roomTypes[0].code;
-  el.innerHTML=(o&&o.popup?'':pageHead(walkin?'Walk-In':'New Reservation',walkin?'<span class="sub">The guest is checked in as soon as you save</span>':''))+`<div class="rscreen nres"><div class="pn"><div class="pnh blue">Guest Details</div><div class="pnb g3">
+  el.innerHTML=(o&&o.popup?'':pageHead(walkin?'Walk-In':'New Reservation'))+`<div class="rscreen nres"><div class="pn"><div class="pnh blue">Guest Details</div><div class="pnb g3">
     ${fld('Title',`<select id="nT">${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('First name',`<input id="nF">`)}${fld('Last name',`<input id="nL" autofocus>`)}
     ${fld('Nationality',`<input id="nN" value="${esc(H.set.nat)}" autocomplete="off" placeholder="Type or choose a country or nationality">`)}${fld('Phone',`<input id="nP">`)}${fld('Email',`<input id="nE">`)}
     <div class="rfind"><input id="nG" aria-label="Find a returning guest" placeholder="Find a returning guest: type a name to search" autocomplete="off"></div></div></div>
@@ -12354,12 +12354,12 @@ function newReservation(el,pre,walkin,o){
     <p class="rednote"><b>Note for the user:</b> use <b>Another address</b> only for a tour or travel company that is not set up in the system, or when a third-party agent booked for the guest and wants the invoice in their own company name (for example for reimbursement).</p>
     <p class="sub">A company or agency is the bill-to when its code is not WIN or DIR. WIN and DIR, and a walk-in, use the guest. Another address is stored on this reservation and printed on the invoice.</p></div>
    <div class="quote" id="nQ"></div><div class="err" id="nErr"></div>
-   <div class="btns"><button class="btn gold" id="nSave">${walkin?'Save and check in':'Save reservation'}</button><button class="btn ghost" id="nX">Cancel</button></div></div>`;
+   <div class="btns"><button class="btn gold" id="nSave">Save reservation</button><button class="btn ghost" id="nX">Cancel</button></div></div>`;
   const q=s=>$(s,el);let selCur=curMain(),selRate=1;
   attachCombo(q('#nN'),()=>NATION_ITEMS);
   attachCombo(q('#nG'),()=>H.guests.filter(g=>g.profileId&&g.profileId!=='GROUP').map(g=>({value:gName(g)+' #'+g.profileId,label:g.nationality||''})));
   const upd=()=>{const a=q('#nA').value,d=q('#nD').value,t=q('#nRt').value;const cur=q('#nRm').value||pre.room;
-    q('#nRm').innerHTML=(walkin?'':'<option value="">'+(ruleOn(H,'requireFullNewReservation')?'Select a room':'Assign later')+'</option>')+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
+    q('#nRm').innerHTML='<option value="">'+(ruleOn(H,'requireFullNewReservation')?'Select a room':'Assign later')+'</option>'+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
     {const rcb=H.rateCodes.find(x=>x.code===q('#nRc').value),on=!!(rcb&&rcb.meal==='ABF'),bx=el.querySelector('.nabf');if(bx)bx.style.display=on?'':'none'}const comp_=rateKindOf(q('#nRc').value)==='comp';q('#nRate').disabled=comp_;if(comp_)q('#nRate').value=0;else if(!q('#nRate').dataset.touched)q('#nRate').value='';
     const n=a&&d?diff(a,d):0,rt=+q('#nRate').value||0,free=H.rooms.filter(r=>r.type===t&&n>0&&roomFree(r.no,a,d)).length;
     {const cb=commBoxes(rt,CO(q('#nCo').value));q('#nCmL').textContent=cb.cLabel;q('#nCm').value=cb.cVal;q('#nNtL').textContent=cb.nLabel;q('#nNt').value=cb.nVal;q('#nCm').title=q('#nNt').title=cb.tip;const tb=totalBoxes(Array(Math.max(0,n)).fill(rt),CO(q('#nCo').value));q('#nTot').value=tb.rVal;q('#nTcL').textContent=tb.cLabel;q('#nTc').value=tb.cVal;q('#nTnL').textContent=tb.nLabel;q('#nTn').value=tb.nVal;q('#nTc').title=q('#nTn').title=tb.tip}
@@ -12394,7 +12394,7 @@ function newReservation(el,pre,walkin,o){
     if(!a)mark('nA','arrival date');
     if(!d||(a&&d<=a))mark('nD','departure (must be after arrival)');
     else if(a&&a<H.set.bd)mark('nA','arrival (cannot be before the business date)');
-    if(!room){if(walkin||FULL)mark('nRm','a room')}   /* a room that is dirty (VD / VI) can be sold: its clean state never stops a save */
+    if(!room){if(FULL)mark('nRm','a room')}   /* a room that is dirty (VD / VI) can be sold: its clean state never stops a save */
     else if(room&&a&&d&&d>a&&!roomFree(room,a,d))mark('nRm','room '+room+' is not free for these dates');
     if(FULL&&!(+q('#nAd').value>=1))mark('nAd','pax (at least 1 adult)');
     if(FULL&&rateKindOf(rcd)!=='comp'&&String(q('#nRate').value).trim()==='')mark('nRate','rate per night');
@@ -12413,8 +12413,7 @@ function newReservation(el,pre,walkin,o){
     if(depN>0){postPayment(H,B,q('#nPay').value,depN,{...lineCtx(sh),folio:1,deposit:true,adv:true,ref:q('#nPref').value.trim(),remark:''});histB(B,'Reservation deposit '+m2(depN));log('Reservation deposit '+m2(depN)+' RSVN '+r.no,B.id);saveDB()}
     if(!walkin)autoConfirmMail(B);
     if(o&&o.saved&&!walkin){o.saved(B,r,depN);return}
-    if(walkin){if(checkIn(B,true)){saveDB();go('bill.open',B.id)}else go('res.open',B.id)}
-    else{go('res.open',B.id);toast(depN>0?`Reservation ${r.no} created with deposit ${m2(depN)}`:`Reservation ${r.no} created`);}};
+    go('res.open',B.id);toast(depN>0?`Reservation ${r.no} created with deposit ${m2(depN)}`:`Reservation ${r.no} created`)};   /* check-in is a separate step (reservation page or Room Grid) */
     /* a deposit is checked BEFORE anything is saved, so the reservation is never saved without the deposit the staff typed */
     if(depN>0){if(!can('pay')){err.textContent='You cannot take a deposit because payment is locked for your account. Set the deposit to 0, or ask the provider to open Payment for you.';return}
       if(curShift()&&curShift().noShift)noShiftGate('payment',finish);else finish(null)}else finish(null)};
