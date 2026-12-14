@@ -44,7 +44,16 @@ Deno.serve(async (req) => {
       if (!real) return fail(400, "no_recipient");
       p.user.email = real;
     }
-    const m = build(payload as never, base);
+    // a reset asked on the sign-in page ("Forgot password?") is a 6-digit code; the set-password link of an admin or an invitation stays a link
+    let resetCode = false;
+    try {
+      const pp = payload as { user?: { id?: string }; email_data?: { email_action_type?: string } };
+      if (pp.email_data?.email_action_type === "recovery" && pp.user?.id) {
+        const svc2 = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+        if (svc2) { const { data: cm } = await createClient(base, svc2).rpc("maha_reset_code_mode", { p_user: pp.user.id }); resetCode = cm === true; }
+      }
+    } catch { /* a link email is the safe fallback */ }
+    const m = build(payload as never, base, { resetCode });
     if (!m.to) return fail(400, "no_recipient");
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

@@ -71,13 +71,27 @@ ${username ? `<div style="margin-top:14px;background:#ffffff;border:1px solid #c
   };
 };
 
+// Forgot password on the sign-in page: the 6-digit code to type there. Written to the person ("you asked"), never "someone".
+const resetCodeEmail = (S, code, username) => ({
+  subject: `Reset your ${S.name} password`,
+  html: shell(S, `Your code to reset the password${username ? " for " + username : ""} is ${code}. It is valid for 10 minutes.`, "Password reset", `
+<tr><td style="padding:16px 32px 6px;${F};color:#132b22"><div style="font-size:22px;line-height:28px;font-weight:800;margin:0 0 8px">Reset your password</div>
+<div style="font-size:13.5px;line-height:22px;color:#6b776f">You asked to reset the password${username ? " for <b style=\"color:#132b22\">" + esc(username) + "</b>" : ""}. Type this code on the ${esc(S.page)}, then choose your new password.</div></td></tr>
+<tr><td style="padding:14px 32px 0;${F}"><div style="font-size:11px;font-weight:700;letter-spacing:1px;color:#6b776f;text-transform:uppercase;margin:0 0 8px">Your reset code</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td align="center" style="background:#ffffff;border:1.5px solid #c7d0cb;border-radius:14px;padding:16px 12px">
+<div style="font-family:Consolas,Menlo,Courier New,monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:9px;color:#132b22;padding-left:9px">${esc(code)}</div></td></tr></table>
+<div style="font-size:12.5px;line-height:19px;color:#9aa39d;margin-top:10px">This code is valid for <b style="color:#132b22">10 minutes</b> and can be used only once. If this wasn&rsquo;t you, ignore this email. Your current password has not changed.</div></td></tr>${warn}`),
+  text: `Reset your ${S.name} password\n\nYou asked to reset the password${username ? " for " + username : ""}. Type this code on the ${S.page}: ${code}\n\nIt is valid for 10 minutes and works once. If this wasn't you, ignore this email. Your current password has not changed.\n\nMaha Hub Group of Companies Limited, Bangkok, Thailand`
+});
+
 // payload = what the Supabase "Send Email" hook sends; supabaseUrl = https://<ref>.supabase.co
-export function build(payload, supabaseUrl) {
+export function build(payload, supabaseUrl, opts = {}) {
   const u = payload.user || {}, d = payload.email_data || {}, kind = d.email_action_type || "";
   const key = systemOf(d.redirect_to, d.site_url), S = SYSTEMS[key];
   const link = `${String(supabaseUrl).replace(/\/+$/, "")}/auth/v1/verify?token=${encodeURIComponent(d.token_hash || "")}&type=${encodeURIComponent(kind)}&redirect_to=${encodeURIComponent(d.redirect_to || d.site_url || "")}`;
   const name = (u.user_metadata && u.user_metadata.maha_username) || "";
   if (kind === "magiclink" || kind === "email" || kind === "otp") return { system: key, to: u.email, ...codeEmail(S, d.token || "") };
+  if (kind === "recovery" && opts.resetCode && d.token) return { system: key, to: u.email, ...resetCodeEmail(S, d.token, name) };
   if (kind === "recovery" || kind === "invite" || kind === "signup") return { system: key, to: u.email, ...linkEmail(S, link, kind, name) };
   // anything else (email change, re-authentication): the same look, with the code when there is one
   if (d.token) return { system: key, to: u.email, ...codeEmail(S, d.token) };
