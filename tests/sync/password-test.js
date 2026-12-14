@@ -39,7 +39,7 @@ both('the starting password', 'Maha@2026', false);
 T('the message lists what to add', /capital letter/.test(appCheck('abc', '')) === false && appCheck('abcdefgh', '') === 'Add one capital letter, one special character, for example ! @ # $ %, two numbers.');
 T('the website page gives the same message', pageCheck('')('abcdefgh') === 'Add one capital letter, one special character, for example ! @ # $ %, two numbers.');
 /* old passwords are not touched: the check is used when a password is set, never at sign-in */
-T('the rule is checked in exactly one place of the app (saving a new password)', (app.match(/pwProblem\(/g) || []).length === 2);
+T('the rule is checked only where a new password is set: the account page and the Forgot password box', (app.match(/pwProblem\(/g) || []).length === 3);
 const signIn = app.slice(app.indexOf('async signIn(username,password)'), app.indexOf('async codeStep('));
 T('sign-in does not apply the rule, so existing passwords keep working', !/pwProblem|passwordProblem/.test(signIn));
 /* the texts people read */

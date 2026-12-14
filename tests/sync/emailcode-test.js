@@ -147,7 +147,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('function: fails closed when the trust check errors', /trustError\) return json\(\{ error: "code_unavailable" \}, 503\)/.test(fnSrc));
   T('function: the password session is closed locally, not for other devices', /signOut\(data\.session\.access_token, "local"\)/.test(fnSrc));
   T('function: only a hash of the device id is used', /sha256Hex\(deviceId\)/.test(fnSrc) && !/p_device_hash:\s*deviceId/.test(fnSrc));
-  T('function: counts the try before checking the code', fnSrc.indexOf('maha_login_challenge_try') < fnSrc.indexOf('verifyOtp'));
+  T('function: counts the try before checking the code', fnSrc.indexOf('maha_login_challenge_try') < fnSrc.indexOf('verifyOtp', fnSrc.indexOf('maha_login_challenge_try')));
   T('function: never logs the code or the password', !/logEvent\([^;]*\b(password|code|body)\b/.test(fnSrc.replace(/"[^"\n]*"/g, '""').replace(/body\.remember/g, 'R').replace(/code\?:|\.code\b/g, 'E')));   /* the Auth error code of a banned account is not the typed code */
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

@@ -102,7 +102,9 @@ const handle = async (req: Request): Promise<Response> => {
     return json({ ok: true, days: ADMIN_TRUST_DAYS });
   }
 
+  const RESET_ACTIONS = ["reset_request", "reset_verify", "reset_set"];
   const action = body.action === "request_password_reset" ? "request_password_reset"
+    : RESET_ACTIONS.includes(String(body.action)) ? String(body.action)
     : body.action === "verify_code" ? "verify_code" : "sign_in";
   const username = typeof body.username === "string" ? body.username.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
@@ -129,6 +131,58 @@ const handle = async (req: Request): Promise<Response> => {
     .select("user_id,recovery_email,auth_email")
     .eq("username_normalized", username.toLowerCase())
     .maybeSingle();
+
+  // ---- Forgot password with a 6-digit code (typed on the sign-in page). The old password keeps working until a new one is saved. ----
+  if (action === "reset_request") {
+    // the answer is always the same: it never tells whether the username exists, whether a limit was reached, or where the email went
+    if (lookupError || !identity?.recovery_email) return json({ ok: true });
+    const { data: gate } = await admin.rpc("maha_reset_request", { p_user: identity.user_id });
+    if (typeof gate === "string" && gate.startsWith("ok:")) {
+      const rc = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      await rc.auth.resetPasswordForEmail(identity.auth_email || identity.recovery_email, {
+        redirectTo: systemUrl(req, "/reset-password.html") || "https://solutions.maha-hub.com/reset-password.html",
+      });
+      logEvent("password_reset_code_sent", identity.user_id, true, null);
+    } else {
+      logEvent("password_reset_code_refused", identity.user_id, false, gate === "wait" ? "asked again too soon" : "limit reached");
+    }
+    return json({ ok: true });
+  }
+  if (action === "reset_verify") {
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    if (lookupError || !identity?.recovery_email || !/^\d{6}$/.test(code)) return json({ error: "code_wrong" }, 401);
+    const { data: tr } = await admin.rpc("maha_reset_try", { p_user: identity.user_id });
+    if (tr === "locked") { logEvent("password_reset_code_locked", identity.user_id, false, "too many wrong codes"); return json({ error: "code_locked" }, 401); }
+    if (tr !== "ok") return json({ error: "code_expired" }, 401);
+    const vc = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: vv, error: ve } = await vc.auth.verifyOtp({ email: identity.auth_email || identity.recovery_email, token: code, type: "recovery" });
+    if (ve || !vv.session || vv.user?.id !== identity.user_id) {
+      logEvent("password_reset_code_failed", identity.user_id, false, "wrong code");
+      return json({ error: "code_wrong" }, 401);
+    }
+    // the code was right: the short-lived session it created is closed at once; only a one-time ticket goes back to the page
+    try { await admin.auth.admin.signOut(vv.session.access_token, "local"); } catch { /* ignore */ }
+    const raw = crypto.getRandomValues(new Uint8Array(32));
+    const ticket = Array.from(raw).map((x) => x.toString(16).padStart(2, "0")).join("");
+    await admin.rpc("maha_reset_ticket_new", { p_user: identity.user_id, p_hash: await sha256Hex(ticket) });
+    return json({ ok: true, ticket });
+  }
+  if (action === "reset_set") {
+    const ticket = typeof body.ticket === "string" ? body.ticket : "";
+    const np = typeof body.new_password === "string" ? body.new_password : "";
+    if (lookupError || !identity || !/^[0-9a-f]{64}$/.test(ticket)) return json({ error: "ticket_invalid" }, 401);
+    // the same rule as the page: 6+ characters, a capital, a small letter, a special character, two numbers, not the username
+    const bad = np.length < 6 || np.length > 72 || !/[A-Z]/.test(np) || !/[a-z]/.test(np) || !/[!-\/:-@\[-`{-~]/.test(np) ||
+      (np.match(/\d/g) || []).length < 2 || np.toLowerCase().includes(username.toLowerCase());
+    if (bad) return json({ error: "password_weak" }, 422);
+    const { data: uid } = await admin.rpc("maha_reset_ticket_use", { p_hash: await sha256Hex(ticket) });
+    if (!uid || uid !== identity.user_id) return json({ error: "ticket_invalid" }, 401);
+    const { error: ue } = await admin.auth.admin.updateUserById(identity.user_id, { password: np });
+    if (ue) { logEvent("password_reset_failed", identity.user_id, false, "not saved"); return json({ error: "password_not_saved" }, 502); }
+    await admin.rpc("maha_reset_done", { p_user: identity.user_id });
+    logEvent("password_reset", identity.user_id, true, "code");
+    return json({ ok: true });
+  }
 
   // Keep password-reset responses identical for existing and unknown usernames.
   if (action === "request_password_reset") {
