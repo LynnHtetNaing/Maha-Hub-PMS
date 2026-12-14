@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="70dace6c7c">
+<meta name="maha-build" content="af27b6349e">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -11525,15 +11525,14 @@ function sideSearch(host,cfg){const st=cfg.st,f=SIDE_FILTERS.find(x=>x[0]===st.b
 /* ---------- Arrivals: full list; clicking a reservation opens the check-in view (11.2–11.5) ---------- */
 /* Arrivals and Departures are always in date order (then room). The box beside Filter finds a booking by what is typed. */
 const LIST_FILTERS=[['guest','Guest name'],['rsvn','Reservation no.'],['room','Room'],['type','Room type'],['co','Company']];
-let arrFBy='guest',arrQ='',depFBy='guest',depQ='',depStat='due';
+let arrFBy='guest',arrQ='',depFBy='guest',depQ='';
 function listFilter(list,by,q){q=String(q||'').toLowerCase().trim();if(!q)return list;const words=q.split(/\s+/);
   return list.filter(b=>{const g=G(b.guestId),r=resOf(b),c=CO(r.companyId);
     switch(by){case 'rsvn':return String(r.no).startsWith(q);case 'room':return String(b.room||'').toLowerCase().startsWith(q);
       case 'type':return (String(b.type||'')+' '+((RT(b.type)||{}).name||'')).toLowerCase().includes(q);
       case 'co':return !!c&&words.every(w=>(c.name+' '+c.code).toLowerCase().includes(w));
       default:return words.every(w=>(g.last+' '+g.first+' '+gName(g)).toLowerCase().includes(w))}})}
-const listFilterBox=(idS,idQ,by,q)=>`<label class="ufl">Filter <select id="${idS}">${LIST_FILTERS.map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>${l}</option>`).join('')}</select><input id="${idQ}" class="ufq" value="${esc(q)}" placeholder="Type to search" autocomplete="off"></label>`;
-const DEP_STAT=[['due','Due Out'],['out','Checked Out'],['all','All']];
+const listFilterBox=(idS,idQ,by,q)=>`<label class="ufl">Search <input id="${idQ}" class="ufq" value="${esc(q)}" placeholder="Type to search" autocomplete="off"></label><label class="ufl">Filter <select id="${idS}">${LIST_FILTERS.map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>${l}</option>`).join('')}</select></label>`;
 function sortArrivals(list){return sortByKey(list,'arr','arr')}
 function sortDepartures(list){return sortByKey(list,'dep','dep')}
 function sortByKey(list,sel,def){
@@ -11652,17 +11651,16 @@ VIEWS['fo.arrivals2']=(el,id)=>{
 
 /* ---------- Departures: same pattern ---------- */
 VIEWS['fo.departures']=(el,arg)=>{
-  if(!DEP_STAT.some(x=>x[0]===depStat))depStat='due';
   const sp=dateSpan(arg);const bd0=H.set.bd;
   const inSpan=allBookings().filter(b=>!skipOcc(b)&&b.dep>=sp.from&&b.dep<=sp.to);
-  const list=listFilter(sortDepartures(inSpan.filter(b=>{const due=b.status==='inhouse'&&b.dep<=bd0,out=b.status==='out';return depStat==='due'?due:depStat==='out'?out:(due||out)})),depFBy,depQ);
+  const list=listFilter(sortDepartures(inSpan.filter(b=>{const due=b.status==='inhouse'&&b.dep<=bd0,out=b.status==='out';return due||out})),depFBy,depQ);
   const depBadge=b=>(b.status==='inhouse'&&b.dep<bd0)?`<span class="stb stb-od" title="Overdue">Overdue</span>`:stBadge(b);
-  el.innerHTML=pageHead('Departures',`<label class="ufl">From date ${ufDate('dpF',sp.from)}</label><label class="ufl">To date ${ufDate('dpT',sp.to)}</label><label class="ufl">Status <select id="dpSt">${DEP_STAT.map(([k,l])=>`<option value="${k}" ${depStat===k?'selected':''}>${l}</option>`).join('')}</select></label>${listFilterBox('dpS','dpQ',depFBy,depQ)}<button type="button" class="btn gold" id="dpGo">${ic('search',16)} Search</button>`,'under')+
+  el.innerHTML=pageHead('Departures',`<label class="ufl">From date ${ufDate('dpF',sp.from)}</label><label class="ufl">To date ${ufDate('dpT',sp.to)}</label>${listFilterBox('dpS','dpQ',depFBy,depQ)}<button type="button" class="btn gold" id="dpGo">${ic('search',16)} Search</button>`,'under')+
   `<div class="panel scroll"><table class="grid cpct">
   <tr><th></th><th>RSVN#</th><th>Room</th><th>Type</th><th>Guest name</th><th>PAX</th><th>Arrival</th><th>Departure</th><th>Company / Travel agent</th><th>Rate code</th><th class="n">Balance</th><th>Status</th></tr>
-  ${list.map(b=>{const r=resOf(b),g=G(b.guestId),bb=bal(b);return `<tr class="click" data-open="${b.id}"><td class="nowrap">${stIcons(b,'')}</td><td>${r.no}</td><td><b>${esc(b.room||'—')}</b></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n ${bb>0?'bad':''}">${m2(bb)}</td><td class="nowrap">${depBadge(b)}</td></tr>`}).join('')||`<tr><td colspan="12" class="empty">${depStat==='due'&&sp.from===H.set.bd&&sp.to===H.set.bd?'All of today\'s departures are checked out.':'No departures in this period.'}</td></tr>`}</table></div>`;
+  ${list.map(b=>{const r=resOf(b),g=G(b.guestId),bb=bal(b);return `<tr class="click" data-open="${b.id}"><td class="nowrap">${stIcons(b,'')}</td><td>${r.no}</td><td><b>${esc(b.room||'—')}</b></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n ${bb>0?'bad':''}">${m2(bb)}</td><td class="nowrap">${depBadge(b)}</td></tr>`}).join('')||`<tr><td colspan="12" class="empty">No departures in this period.</td></tr>`}</table></div>`;
   const pick=()=>{const spn=readPair(el,'dpF','dpT');if(!spn){toast('Enter From date and To date as dd/mm/yyyy.');return}go.stay=true;go('fo.departures',spn)};
-  $('#dpGo',el).onclick=()=>{depFBy=$('#dpS',el).value;depQ=$('#dpQ',el).value;depStat=$('#dpSt',el).value;pick()};$('#dpQ',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#dpGo',el).click()}};bindDatePick(el);
+  $('#dpGo',el).onclick=()=>{depFBy=$('#dpS',el).value;depQ=$('#dpQ',el).value;pick()};$('#dpQ',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#dpGo',el).click()}};bindDatePick(el);
   bindSide(el,'',()=>render());
   $$('[data-open]',el).forEach(t=>t.onclick=e=>{if(e.target.closest('button'))return;const B=bookingById(t.dataset.open);if(B)hsResDetail(B)});
 };
