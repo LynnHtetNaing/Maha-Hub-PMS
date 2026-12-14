@@ -5,12 +5,14 @@ const src=fs.readFileSync(process.argv[2],'utf8');let fails=0;
 const T=(n,ok,x)=>{console.log((ok?'PASS ':'FAIL ')+n+(x?' | '+x:''));if(!ok)fails++};
 (async()=>{
 const W=(await import(require('url').pathToFileURL(path.resolve('workers/maha-hub-pms/src/index.js')).href)).default;
-const ASSETS={fetch:async r=>new Response('asset:'+new URL(r.url).pathname,{headers:{'content-type':'text/html'}})};
+const ASSETS={fetch:async r=>new URL(r.url).pathname==='/manifest.json'?new Response(fs.readFileSync('manifest.json','utf8'),{headers:{'content-type':'application/json'}}):new Response('asset:'+new URL(r.url).pathname,{headers:{'content-type':'text/html'}})};
 const call=(u,env)=>W.fetch(new Request(u,{redirect:'manual'}),Object.assign({ASSETS},env||{}));
 const ON={MAIN_HOST:'solutions.maha-hub.com',PMS_HOST:'pms.maha-hub.com',CRM_HOST:'crm.maha-hub.com',SALES_HOST:'sales.maha-hub.com',CONSOLE_HOST:'console.maha-hub.com',CONNECT_HOST:'',REACH_HOST:'',BOOK_HOST:''};
 let r=await call('https://solutions.maha-hub.com/',ON);T('Main address: / is the Main page, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
 r=await call('https://pms.maha-hub.com/',ON);T('PMS address: / is the PMS, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
 r=await call('https://console.maha-hub.com/?x=1',ON);T('Provider console address: / opens the app, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
+r=await call('https://pms.maha-hub.com/manifest.json',ON);{let j={};try{j=JSON.parse(await r.text())}catch(e){}T('PMS address: the app manifest starts the installed app at / (never the 404 /solutions-PMS)',r.status===200&&j.start_url==='/?source=app'&&j.id==='/solutions-PMS')}
+r=await call('https://crm.maha-hub.com/manifest.json',ON);T('other addresses keep the plain manifest file',JSON.parse(await r.text()).start_url==='/solutions-PMS?source=app');
 r=await call('https://crm.maha-hub.com/',ON);T('Company Sales address: / is the company Sales, no redirect',r.status===200&&(await r.text())==='asset:/crm/');
 r=await call('https://crm.maha-hub.com/crm/app.js',ON);T('Company Sales files load on its address',(await r.text())==='asset:/crm/app.js');
 r=await call('https://crm.maha-hub.com/signin',ON);T('Company Sales address: /signin is the sign-in page, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
