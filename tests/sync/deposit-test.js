@@ -30,7 +30,7 @@ T('with a card it reads Reservation Deposit - Visa Card', B.lines.length === 1 &
 
 /* an advance taken once the guest is in house is NOT a reservation deposit */
 B = { lines: [] }; X.postPayment({}, B, '900', 300, { adv: true, folio: 1 });
-T('an advance payment in house still reads Cash - Advance Payment', B.lines.find(l => l.folio === 1).desc === 'Cash - Advance Payment' && B.lines.filter(l => l.folio === 4).length === 2, show(B));
+T('an advance payment in house is ONE line that reads Cash - Advance Payment (no Folio 4 pair)', B.lines.find(l => l.folio === 1).desc === 'Cash - Advance Payment' && B.lines.length === 1, show(B));
 
 /* a deposit with the description field already holding the old wording does not repeat it */
 B = { lines: [] }; X.postPayment({}, B, '900', 100, { deposit: true, adv: true, folio: 1, desc: 'Reservation Deposit - Cash' });

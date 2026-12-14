@@ -10,7 +10,7 @@ const TCODES = [{ code: '100', desc: 'Room Charge', type: 'c', vat: true, dept: 
 let seq = 0; const uid = () => 'u' + (++seq); const chargeVat = c => true;
 /* the tax of the original receipt is read from the real receiptSpec in the app; here a simple stand-in with the same shape */
 const receiptSpec = (B, line) => { const a = Math.abs(line.amt); return { key: 'pay:' + line.group, base: a, nonvat: 0 }; };
-const code = cut('const r2=', '\n') + '\n' + cut('const sum=', '\n') + '\n' + cut('const isCharge=', '\n') + '\n' + cut('function paymentsIn(', 'function payCodeOf') + '\n' + cut('function addLine(', '/* Advance and deposit keep three lines') + '\n' + cut('function postPayment(', '/* Folio text for an advance') + '\n' + cut('/* ---- Post-stay:', '/* ---- end Post-stay ---- */') + '\n' + cut('/* ---- Correct payment:', '/* ---- end Correct payment ---- */') + '\n' + cut('function psPayCmp(', 'const psSorted') + '\nreturn {postPayment,cpApply,cpCheck,CP_MSG,psPayCmp,paymentsIn,addLine,r2,sum};';
+const code = cut('const r2=', '\n') + '\n' + cut('const sum=', '\n') + '\n' + cut('const isCharge=', '\n') + '\n' + cut('function paymentsIn(', 'function payCodeOf') + '\n' + cut('function addLine(', '/* Every payment, advance, deposit and refund is ONE line') + '\n' + cut('function postPayment(', '/* Folio text for an advance') + '\n' + cut('/* ---- Post-stay:', '/* ---- end Post-stay ---- */') + '\n' + cut('/* ---- Correct payment:', '/* ---- end Correct payment ---- */') + '\n' + cut('function psPayCmp(', 'const psSorted') + '\nreturn {postPayment,cpApply,cpCheck,CP_MSG,psPayCmp,paymentsIn,addLine,r2,sum};';
 const X = new Function('TCODES', 'uid', 'chargeVat', 'receiptSpec', code)(TCODES, uid, chargeVat, receiptSpec);
 const ctx = { bd: '2026-10-13', shift: { id: 's1', name: 'Morning' }, user: 'Cashier' };
 const mkH = () => ({ set: { nextSys: 1, nextCN: 1 }, creditNotes: [], invoices: [] });
@@ -26,7 +26,7 @@ T('its correction is ONE soft green line (+2000) on the same folio', r.lines.len
 T('the deposit is 0 again: Folio 1 = 0, the whole folio = 0, nothing is received any more', folioSum(B, 1) === 0 && total(B) === 0 && received(B) === 0);
 T('the Credit Note lists the deposit, then the correct payment, no remark', r.cn.rows.length === 2 && r.cn.rows[0].amt === -2000 && r.cn.rows[1].amt === 2000 && r.cn.rows.every(x => !x.remark) && r.cn.no === 'CN000001');
 const AD = X.postPayment(mkH(), { id: 'ad', lines: [] }, '905', 700, { ...ctx, folio: 1, adv: true });
-T('an advance payment (guest in house) is still three lines: white, grey, red', !!AD.R && !!AD.C && AD.A.amt === -700 && AD.C.amt === 700 && AD.R.amt === -700);
+T('an advance payment (guest in house) is ONE line too: no grey and red pair on Folio 4', !AD.R && !AD.C && AD.A.amt === -700 && AD.A.folio === 1);
 /* B. a normal payment: one red line on the folio, corrected by one soft green line */
 H = mkH(); B = { id: 'b2', lines: [] };
 X.addLine(H, B, { code: '100', amt: 3000, kind: 'room', bd: '2026-10-12' });
