@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="70dace6c7c">
+<meta name="maha-build" content="7a56ab2a88">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -11525,15 +11525,14 @@ function sideSearch(host,cfg){const st=cfg.st,f=SIDE_FILTERS.find(x=>x[0]===st.b
 /* ---------- Arrivals: full list; clicking a reservation opens the check-in view (11.2–11.5) ---------- */
 /* Arrivals and Departures are always in date order (then room). The box beside Filter finds a booking by what is typed. */
 const LIST_FILTERS=[['guest','Guest name'],['rsvn','Reservation no.'],['room','Room'],['type','Room type'],['co','Company']];
-let arrFBy='guest',arrQ='',depFBy='guest',depQ='',depStat='due';
+let arrFBy='guest',arrQ='',depFBy='guest',depQ='';
 function listFilter(list,by,q){q=String(q||'').toLowerCase().trim();if(!q)return list;const words=q.split(/\s+/);
   return list.filter(b=>{const g=G(b.guestId),r=resOf(b),c=CO(r.companyId);
     switch(by){case 'rsvn':return String(r.no).startsWith(q);case 'room':return String(b.room||'').toLowerCase().startsWith(q);
       case 'type':return (String(b.type||'')+' '+((RT(b.type)||{}).name||'')).toLowerCase().includes(q);
       case 'co':return !!c&&words.every(w=>(c.name+' '+c.code).toLowerCase().includes(w));
       default:return words.every(w=>(g.last+' '+g.first+' '+gName(g)).toLowerCase().includes(w))}})}
-const listFilterBox=(idS,idQ,by,q)=>`<label class="ufl">Filter <select id="${idS}">${LIST_FILTERS.map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>${l}</option>`).join('')}</select><input id="${idQ}" class="ufq" value="${esc(q)}" placeholder="Type to search" autocomplete="off"></label>`;
-const DEP_STAT=[['due','Due Out'],['out','Checked Out'],['all','All']];
+const listFilterBox=(idS,idQ,by,q)=>`<label class="ufl">Search <input id="${idQ}" class="ufq" value="${esc(q)}" placeholder="Type to search" autocomplete="off"></label><label class="ufl">Filter <select id="${idS}">${LIST_FILTERS.map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>${l}</option>`).join('')}</select></label>`;
 function sortArrivals(list){return sortByKey(list,'arr','arr')}
 function sortDepartures(list){return sortByKey(list,'dep','dep')}
 function sortByKey(list,sel,def){
@@ -11622,17 +11621,19 @@ function assignArrival(id){
   fill();paint();
 }
 VIEWS['fo.arrivals']=(el,arg)=>{
-  const sp=dateSpan(arg);const list=listFilter(sortArrivals(arrivalsIn(sp.from,sp.to).filter(b=>['confirmed','tentative'].includes(b.status))),arrFBy,arrQ);
+  const sp=dateSpan(arg);const waiting=b=>['confirmed','tentative'].includes(b.status);
+  /* guests still to check in, and guests who already arrived (In House / Checked Out) so an arrival can still be looked up after check-in; the Status column tells them apart */
+  const list=listFilter(sortArrivals(arrivalsIn(sp.from,sp.to).filter(waiting).concat(allBookings().filter(b=>!skipOcc(b)&&['inhouse','out'].includes(b.status)&&b.arr>=sp.from&&b.arr<=sp.to))),arrFBy,arrQ);
   el.innerHTML=pageHead('Arrivals',`<label class="ufl">From date ${ufDate('arF',sp.from)}</label><label class="ufl">To date ${ufDate('arT',sp.to)}</label>${listFilterBox('arS','arQ',arrFBy,arrQ)}<button type="button" class="btn gold" id="arGo">${ic('search',16)} Search</button>`,'under')+
   `<div class="panel"><table class="grid arrfit">
    <tr><th></th><th>RSVN#</th><th>Room</th><th>Room type</th><th>Guest name</th><th>PAX</th><th>Arrival</th><th>Departure</th><th class="n">Nts</th><th>Company / Travel agent</th><th>Rate code</th><th class="n">Rate total</th><th>ETA / Flight</th><th>Status</th><th class="c">Assign</th><th class="c">Check in</th></tr>
    ${list.map(b=>{const r=resOf(b),g=G(b.guestId);
-     return `<tr class="click" data-open="${b.id}" title="${b.roomBlock?esc('Do not move: '+b.roomBlock.reason):'Right-click, or the Room button, to assign a room'}"><td>${stIcons(b,'')}</td><td>${r.no}</td><td class="nowrap"><span class="rmdn">${b.room?esc(b.room):'<span class="bad">—</span>'}${dnmOn(b)?`<button type="button" class="dnmtri dnmbtn" data-dnm="${b.id}" title="Do not move: ${esc(b.roomBlock.reason||'')} (click to see or clear)" aria-label="Do not move reason">${ic('warn',12)}</button>`:''}</span></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td class="n">${nights(b)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n">${m2(stayTotal(b))}</td><td>${esc(b.eta)}${b.flightArr?' · '+esc(b.flightArr)+' '+esc(b.flightArrTime):''}</td><td class="nowrap">${stBadge(b)}</td><td class="c"><button type="button" class="sic cibig asgbig" data-room="${b.id}" title="${b.room?'Room: change the room or Do not move':'Assign a room'}" aria-label="Assign room">${ic('key',22)}</button></td><td class="c">${b.arr<=H.set.bd&&['confirmed','tentative'].includes(b.status)?`<button type="button" class="sic cibig" data-ci="${b.id}" title="Check in" aria-label="Check in">${ic('bed',22)}</button>`:'<span class="sub">—</span>'}</td></tr>`}).join('')||`<tr><td colspan="16" class="empty">${sp.from===H.set.bd&&sp.to===H.set.bd?'All of today\'s arrivals are checked in.<br><span class="sub">Checked-in guests are now in <b>In House</b> and <b>Reservations List</b>.</span>':'No arrivals in this period.'}</td></tr>`}
+     return `<tr class="click" data-open="${b.id}" title="${b.roomBlock?esc('Do not move: '+b.roomBlock.reason):'Right-click, or the Room button, to assign a room'}"><td>${stIcons(b,'')}</td><td>${r.no}</td><td class="nowrap"><span class="rmdn">${b.room?esc(b.room):'<span class="bad">—</span>'}${dnmOn(b)?`<button type="button" class="dnmtri dnmbtn" data-dnm="${b.id}" title="Do not move: ${esc(b.roomBlock.reason||'')} (click to see or clear)" aria-label="Do not move reason">${ic('warn',12)}</button>`:''}</span></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td class="n">${nights(b)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n">${m2(stayTotal(b))}</td><td>${esc(b.eta)}${b.flightArr?' · '+esc(b.flightArr)+' '+esc(b.flightArrTime):''}</td><td class="nowrap">${stBadge(b)}</td><td class="c">${waiting(b)?`<button type="button" class="sic cibig asgbig" data-room="${b.id}" title="${b.room?'Room: change the room or Do not move':'Assign a room'}" aria-label="Assign room">${ic('key',22)}</button>`:'<span class="sub">—</span>'}</td><td class="c">${b.arr<=H.set.bd&&['confirmed','tentative'].includes(b.status)?`<button type="button" class="sic cibig" data-ci="${b.id}" title="Check in" aria-label="Check in">${ic('bed',22)}</button>`:'<span class="sub">—</span>'}</td></tr>`}).join('')||`<tr><td colspan="16" class="empty">${sp.from===H.set.bd&&sp.to===H.set.bd?'All of today\'s arrivals are checked in.<br><span class="sub">Checked-in guests are now in <b>In House</b> and <b>Reservations List</b>.</span>':'No arrivals in this period.'}</td></tr>`}
    <tr class="tot"><td colspan="5">Total</td><td>${sum(list,b=>b.adults)}/${sum(list,b=>b.children)}</td><td colspan="2">${list.length} room(s)</td><td class="n">${sum(list,nights)}</td><td colspan="7"></td></tr></table></div>`;
   const pick=()=>{const spn=readPair(el,'arF','arT');if(!spn){toast('Enter From date and To date as dd/mm/yyyy.');return}go.stay=true;go('fo.arrivals',spn)};
   $('#arGo',el).onclick=()=>{arrFBy=$('#arS',el).value;arrQ=$('#arQ',el).value;pick()};$('#arQ',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#arGo',el).click()}};bindDatePick(el);
   bindSide(el,'',()=>render());
-  $$('[data-open]',el).forEach(t=>t.oncontextmenu=e=>{e.preventDefault();assignArrival(t.dataset.open)});
+  $$('[data-open]',el).forEach(t=>t.oncontextmenu=e=>{e.preventDefault();const B=bookingById(t.dataset.open);if(B&&waiting(B))assignArrival(t.dataset.open)});
   $$('[data-dnm]',el).forEach(x=>x.onclick=e=>{e.stopPropagation();const B=bookingById(x.dataset.dnm);if(B)dnmInfo(B,()=>render())});
   $$('[data-room]',el).forEach(b=>{b.onclick=e=>{e.stopPropagation();assignArrival(b.dataset.room)};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();assignArrival(b.dataset.room)}}});
   $$('[data-open]',el).forEach(t=>t.onclick=e=>{if(e.target.closest('button'))return;const B=bookingById(t.dataset.open);if(B)hsResDetail(B)});
@@ -11652,17 +11653,16 @@ VIEWS['fo.arrivals2']=(el,id)=>{
 
 /* ---------- Departures: same pattern ---------- */
 VIEWS['fo.departures']=(el,arg)=>{
-  if(!DEP_STAT.some(x=>x[0]===depStat))depStat='due';
   const sp=dateSpan(arg);const bd0=H.set.bd;
   const inSpan=allBookings().filter(b=>!skipOcc(b)&&b.dep>=sp.from&&b.dep<=sp.to);
-  const list=listFilter(sortDepartures(inSpan.filter(b=>{const due=b.status==='inhouse'&&b.dep<=bd0,out=b.status==='out';return depStat==='due'?due:depStat==='out'?out:(due||out)})),depFBy,depQ);
+  const list=listFilter(sortDepartures(inSpan.filter(b=>{const due=b.status==='inhouse'&&b.dep<=bd0,out=b.status==='out';return due||out})),depFBy,depQ);
   const depBadge=b=>(b.status==='inhouse'&&b.dep<bd0)?`<span class="stb stb-od" title="Overdue">Overdue</span>`:stBadge(b);
-  el.innerHTML=pageHead('Departures',`<label class="ufl">From date ${ufDate('dpF',sp.from)}</label><label class="ufl">To date ${ufDate('dpT',sp.to)}</label><label class="ufl">Status <select id="dpSt">${DEP_STAT.map(([k,l])=>`<option value="${k}" ${depStat===k?'selected':''}>${l}</option>`).join('')}</select></label>${listFilterBox('dpS','dpQ',depFBy,depQ)}<button type="button" class="btn gold" id="dpGo">${ic('search',16)} Search</button>`,'under')+
+  el.innerHTML=pageHead('Departures',`<label class="ufl">From date ${ufDate('dpF',sp.from)}</label><label class="ufl">To date ${ufDate('dpT',sp.to)}</label>${listFilterBox('dpS','dpQ',depFBy,depQ)}<button type="button" class="btn gold" id="dpGo">${ic('search',16)} Search</button>`,'under')+
   `<div class="panel scroll"><table class="grid cpct">
   <tr><th></th><th>RSVN#</th><th>Room</th><th>Type</th><th>Guest name</th><th>PAX</th><th>Arrival</th><th>Departure</th><th>Company / Travel agent</th><th>Rate code</th><th class="n">Balance</th><th>Status</th></tr>
-  ${list.map(b=>{const r=resOf(b),g=G(b.guestId),bb=bal(b);return `<tr class="click" data-open="${b.id}"><td class="nowrap">${stIcons(b,'')}</td><td>${r.no}</td><td><b>${esc(b.room||'—')}</b></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n ${bb>0?'bad':''}">${m2(bb)}</td><td class="nowrap">${depBadge(b)}</td></tr>`}).join('')||`<tr><td colspan="12" class="empty">${depStat==='due'&&sp.from===H.set.bd&&sp.to===H.set.bd?'All of today\'s departures are checked out.':'No departures in this period.'}</td></tr>`}</table></div>`;
+  ${list.map(b=>{const r=resOf(b),g=G(b.guestId),bb=bal(b);return `<tr class="click" data-open="${b.id}"><td class="nowrap">${stIcons(b,'')}</td><td>${r.no}</td><td><b>${esc(b.room||'—')}</b></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n ${bb>0?'bad':''}">${m2(bb)}</td><td class="nowrap">${depBadge(b)}</td></tr>`}).join('')||`<tr><td colspan="12" class="empty">No departures in this period.</td></tr>`}</table></div>`;
   const pick=()=>{const spn=readPair(el,'dpF','dpT');if(!spn){toast('Enter From date and To date as dd/mm/yyyy.');return}go.stay=true;go('fo.departures',spn)};
-  $('#dpGo',el).onclick=()=>{depFBy=$('#dpS',el).value;depQ=$('#dpQ',el).value;depStat=$('#dpSt',el).value;pick()};$('#dpQ',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#dpGo',el).click()}};bindDatePick(el);
+  $('#dpGo',el).onclick=()=>{depFBy=$('#dpS',el).value;depQ=$('#dpQ',el).value;pick()};$('#dpQ',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#dpGo',el).click()}};bindDatePick(el);
   bindSide(el,'',()=>render());
   $$('[data-open]',el).forEach(t=>t.onclick=e=>{if(e.target.closest('button'))return;const B=bookingById(t.dataset.open);if(B)hsResDetail(B)});
 };
@@ -13317,22 +13317,28 @@ function fitA4(root){if(!root)return;root.querySelectorAll('.a4fit').forEach(pag
 function printPages(html,title,mail){
   if(mail&&mail.direct){try{log('Printed: '+title)}catch(e){}const p=$('#print');p.innerHTML=html;const ls=document.createElement('style');ls.id='ppLand';ls.textContent='@page{size:A4 landscape;margin:10mm}';document.head.appendChild(ls);document.body.classList.add('printing');fitA4(p);window.print();setTimeout(()=>{document.body.classList.remove('printing');ls.remove()},500);return}   /* internal lists and reports print on landscape */
   const auto=!!(mail&&mail.to&&mail.auto!==false&&/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(mail.to));
-  const sub=auto?'Mail sends this document to '+esc(mail.to)+' at once, with a link they can view, print or save.':'Mail opens your mail program with this document. Maha Hub records it as prepared.';
-  const m=modal(title+' – preview',`<div class="btns"><button class="btn gold" id="ppP">${ic('print',16)} Print</button>${mail&&mail.noMail?'':`<button class="btn" id="ppM">${ic('mail',16)} Mail</button>`}<span class="bkp-sent" id="ppSentNote" hidden></span></div><div class="ppwrap">${html}</div>`,{w:1000,cls:'ppmodal'});
+    const m=modal(title+' – preview',`<div class="btns"><button class="btn gold" id="ppP">${ic('print',16)} Print</button>${mail&&mail.noMail?'':`<button class="btn" id="ppM">${ic('mail',16)} Mail</button>`}<span class="bkp-sent" id="ppSentNote" hidden></span></div><div class="ppwrap">${html}</div>`,{w:1000,cls:'ppmodal'});
   setTimeout(()=>fitA4(m),40);
   if(window.__ppMail){window.__ppMail=false;setTimeout(()=>{const b=$('#ppM',m);if(b)b.click()},120)}
   $('#ppP',m).onclick=()=>{try{log('Printed: '+title)}catch(e){}const p=$('#print');p.innerHTML=html;document.body.classList.add('printing');fitA4(p);window.print();setTimeout(()=>document.body.classList.remove('printing'),500)};
   if($('#ppM',m))$('#ppM',m).onclick=async()=>{
-    if(!auto){const text=(mail&&mail.body)||((m.querySelector('.ppwrap')&&m.querySelector('.ppwrap').innerText||'').replace(/\n{3,}/g,'\n\n').trim().slice(0,3500));
-      prepareMail(Object.assign({doc:title,subject:title+' · '+((H&&H.set&&H.set.name)||''),body:text},mail||{}));return}
-    if(!await dlgConfirm('Send this '+title+' to '+mail.to+'?\nThe guest receives it at once.',{title:'Send email to the guest',yes:'Send',no:'Cancel',danger:false}))return;   /* one more step so a mistaken click never sends a mail */
+    let to=auto?mail.to:'';
+    if(!auto){
+      /* a guest document with no email on the reservation or the profile: ask for the address and send it from Maha Hub the same way (no mail program) */
+      if(mail&&('to' in mail)){
+        const v=await dlgAsk('This guest has no email on file. Type the email address to send '+title+' to:','');
+        if(v==null)return;to=String(v).trim().toLowerCase();
+        if(!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to)){toast('Enter a valid email address.');return}}
+      else{const text=(mail&&mail.body)||((m.querySelector('.ppwrap')&&m.querySelector('.ppwrap').innerText||'').replace(/\n{3,}/g,'\n\n').trim().slice(0,3500));
+        prepareMail(Object.assign({doc:title,subject:title+' · '+((H&&H.set&&H.set.name)||''),body:text},mail||{}));return}}
+    else if(!await dlgConfirm('Send this '+title+' to '+to+'?\nThe guest receives it at once.',{title:'Send email to the guest',yes:'Send',no:'Cancel',danger:false}))return;   /* one more step so a mistaken click never sends a mail */
     const btn=$('#ppM',m),lbl=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span> Sending...';
-    const res=await pmsSendDoc(mail.to,mail.subject||(title+' · '+H.set.name),title,mail.html||html,mail.rsvn||'',mail.guest||'',mail.stay||null);
+    const res=await pmsSendDoc(to,mail.subject||(title+' · '+H.set.name),title,mail.html||html,mail.rsvn||'',mail.guest||'',mail.stay||null);
     btn.disabled=false;btn.innerHTML=lbl;
     if(!res.ok){toast(res.msg);return}
-    try{log('Emailed '+title+' to '+mail.to)}catch(e){}
-    centerNote(title+' sent successfully to '+mail.to+'.','saved');
-    const note=m.querySelector('#ppSentNote');if(note){note.hidden=false;note.textContent='Sent to '+mail.to+' · '+tms(Date.now())}
+    try{log('Emailed '+title+' to '+to)}catch(e){}
+    centerNote(title+' sent successfully to '+to+'.','saved');
+    const note=m.querySelector('#ppSentNote');if(note){note.hidden=false;note.textContent='Sent to '+to+' · '+tms(Date.now())}
   };
 }
 function defaultBillTo(r){const co=r&&CO(r.companyId);if(co&&co.code!=='WIN'&&co.code!=='DIR')return 'company';return 'guest'}
