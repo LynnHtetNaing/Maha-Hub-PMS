@@ -4201,7 +4201,15 @@ function meetingFormSheet(hid, a) {
    <div class="sheet-foot">${!isNew ? '<button class="btn danger left" id="mt_del">Delete meeting</button>' : ''}<button class="btn" data-act="smManage" data-hid="${hid}">Cancel</button><button class="btn primary ok2" id="mt_save">Save</button></div>`, root => {
     bindRef(root, hid);
     const del = $('#mt_del', root); if (del) del.onclick = () => { if (confirm('Delete this meeting?')) { remove(a.id); toast('Meeting deleted'); meetingsSheet(hid); if (location.hash === '#setupmeeting') paintSm(); } };
-    $('#mt_save', root).onclick = async () => { if (!await meetingSave(root, a, h, isNew)) return; toast(isNew ? 'Meeting added' : 'Saved'); meetingsSheet(hid); if (location.hash === '#setupmeeting') paintSm(); };
+    $('#mt_save', root).onclick = async () => {
+      const b = $('#mt_save', root); if (b.disabled) return; b.disabled = true;
+      /* the small loading ring (as in the PMS) while it saves, then the window closes: no Meeting information list after it */
+      if (window.MahaLoader) MahaLoader.miniOn(); const t0 = Date.now(); let ok = false;
+      try { ok = await meetingSave(root, a, h, isNew); if (ok) await new Promise(r => setTimeout(r, Math.max(0, 600 - (Date.now() - t0)))); }
+      finally { if (window.MahaLoader) MahaLoader.miniOff(); }
+      if (!ok) { b.disabled = false; return; }
+      closeSheet(); toast(isNew ? 'Meeting added' : 'Saved'); if (location.hash === '#setupmeeting') paintSm();
+    };
   });
 }
 Object.assign(ACTIONS, {
