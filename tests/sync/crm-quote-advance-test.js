@@ -1,0 +1,31 @@
+/* The CRM quotation: "Total to pay in advance" follows the payment term chosen on each line (not the per-month fee).
+     node tests/sync/crm-quote-advance-test.js */
+const fs = require('fs'), vm = require('vm');
+let fails = 0; const T = (n, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fails++; };
+const crm = fs.readFileSync('crm/index.html', 'utf8');
+const grab = re => { const m = crm.match(re); if (!m) throw new Error('missing ' + re); return m[0]; };
+const a = crm.indexOf('function quoteDocParts(q) {'), b = crm.indexOf('async function buildQuoteHTML');
+const code = [grab(/^const fmt = .*;$/m), grab(/^const esc = .*;$/m), grab(/^const QP_PAY_MONTHS = .*;$/m), grab(/^const PAY = .*;$/m), grab(/^const PILL = .*;$/m), grab(/^const curOf = .*;$/m), crm.slice(a, b)].join('\n');
+const ctx = {tierOf: () => -1, CAT: [], discOf: () => ({month: 0, year: 0}), discLabel: () => '', byId: () => null, SETUP_SCOPE: {}, SETUP_SHORT: {}};
+vm.createContext(ctx); vm.runInContext(code + '\nthis.__f = quoteDocParts;', ctx);
+const mk = items => ({custom: items, setup: 'none', lines: {}});
+const line = (name, cad, amount, pay) => ({name, cad, amount: String(amount), pay});
+const tot = P => (P.tot.join('').match(/Total to pay in advance<\/span><span>([\d,]+) THB/) || [])[1];
+const p1 = ctx.__f(mk([line('System Set-Up', 'once', 3000, 'One time'), line('PMS', 'month', 5000, 'Per 3 months')]));
+T('one-time fee + 3 months of the monthly fee: 3,000 + 15,000 = 18,000, not the 5,000 per month', tot(p1) === '18,000');
+T('the line shows the payment term chosen (Per 3 months), not "monthly"', /Payment: Per 3 months/.test(p1.rows.join('')) && /Payment: One time/.test(p1.rows.join('')));
+T('the Monthly total line is still the fee per month (5,000)', /Monthly total<\/span><span>5,000 THB \/ mo/.test(p1.tot.join('')));
+const p2 = ctx.__f(mk([line('PMS', 'month', 5000, 'Per 6 months'), line('Booking Engine', 'year', 10800, 'Per year')]));
+T('6 months of 5,000 + a yearly fee of 10,800 = 40,800', tot(p2) === '40,800');
+const p3 = ctx.__f(mk([line('PMS', 'month', 5000, 'Per month')]));
+T('Per month: the amount in advance is the first month, 5,000', tot(p3) === '5,000');
+const p4 = ctx.__f(mk([line('PMS', 'month', 5000, 'Per 2 years')]));
+T('Per 2 years: 24 months, 120,000', tot(p4) === '120,000');
+const p5 = ctx.__f(mk([line('PMS', 'month', 5000, '')]));
+T('no payment term chosen: counts as per month (5,000)', tot(p5) === '5,000');
+const p6 = ctx.__f(mk([line('System Set-Up', 'once', 0, 'One time')]));
+T('a quotation with no monthly or yearly fee has no advance line', tot(p6) === undefined);
+const p7 = ctx.__f(mk([line('PMS', 'month', 5000, 'Per 3 months')])); const p8 = {...p7};
+T('the total of the advance line is the same number the invoice at signing asks for (months from the same term list)', /Per 3 months': 3/.test(crm.match(/^const QP_PAY_MONTHS = .*;$/m)[0]) && /'Per 3 months': 3/.test(crm.match(/^const invMonths = .*;$/m)[0]));
+T('qpDoc passes the payment term of each line to the document', /orig: p, pay: i\.pay \|\| ''/.test(crm));
+console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

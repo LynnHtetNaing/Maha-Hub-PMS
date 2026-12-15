@@ -1387,13 +1387,14 @@ const SETUP_SCOPE = {
   '25000': 'One-time — full set-up from zero, including registration and set-up of all major OTA channels and all systems required.',
 };
 const SETUP_SHORT = {'3000': "Set-up, configuration and transfer of the hotel's existing OTA channels.", '25000': 'Full set-up from zero, incl. all major OTA channels.'};
+const QP_PAY_MONTHS = {'Per month': 1, 'Per 2 months': 2, 'Per 3 months': 3, 'Per 4 months': 4, 'Per 6 months': 6, 'Per 9 months': 9, 'Per year': 12, 'Per 2 years': 24};
 const PAY = {once:'per time', month:'monthly', year:'yearly (in advance)'};
 const PILL = {once:'one time', month:'monthly', year:'yearly', comm:'commission'};
 const longDate = iso => { const d = new Date((iso || today()) + 'T00:00:00'); return d.toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'}); };
 
 function quoteDocParts(q) {
   const t = tierOf(q.rooms), L = q.lines || {}, rows = [], blockers = [];
-  let once = 0, month = 0, yearGross = 0, yearDisc = 0, yearFlat = 0; const comm = [];
+  let once = 0, month = 0, yearGross = 0, yearDisc = 0, yearFlat = 0, adv = 0, advRec = false; const comm = [];   /* adv: what the hotel pays in advance = the one-time fees + every monthly / yearly fee for the payment term chosen on its line */
   const row = (name, sub, cad, pay, amt, short) => `<tr>
       <td><div class="li-name">${esc(name)}</div>${sub ? `<div class="li-sub"${short !== undefined ? ` data-short="${esc(short)}"` : ' data-fit="sub"'}>${esc(sub)}</div>` : ''}</td>
       <td><span class="cad">${PILL[cad]}</span><div class="li-pay">Payment: ${esc(pay)}</div></td>
@@ -1426,8 +1427,8 @@ function quoteDocParts(q) {
     if (!c.name) continue; const cad = c.cad || 'month';
     if (cad === 'comm') { comm.push(`${c.name}: ${c.amount}`); rows.push(row(c.name, '', 'comm', 'monthly', esc(c.amount))); continue; }
     const a = +String(c.amount).replace(/[^\d.]/g, '') || 0;
-    if (cad === 'once') once += a; else if (cad === 'month') month += a; else yearFlat += a;
-    rows.push(row(c.name, '', cad, PAY[cad], c.waived ? `<span style="text-decoration:line-through;color:#6B7280;font-weight:500">${fmt(c.orig)} THB</span> <span style="color:#0E7C53">Waived</span>` : `${fmt(a)} THB`));
+    if (cad === 'once') { once += a; adv += a; } else { const m = QP_PAY_MONTHS[c.pay] || (cad === 'year' ? 12 : 1); adv += cad === 'month' ? a * m : a * m / 12; advRec = true; if (cad === 'month') month += a; else yearFlat += a; }
+    rows.push(row(c.name, '', cad, c.pay || PAY[cad], c.waived ? `<span style="text-decoration:line-through;color:#6B7280;font-weight:500">${fmt(c.orig)} THB</span> <span style="color:#0E7C53">Waived</span>` : `${fmt(a)} THB`));
   }
   if (!rows.length) blockers.push('Tick at least one product.');
   // totals card — only the cadences that apply
@@ -1450,6 +1451,7 @@ function quoteDocParts(q) {
     if (dd.year) tot.push(`<div class="row disc"><span class="lbl">${esc(discLabel(q))}</span><span>− ${fmt(dd.year)} THB</span></div>`);
     tot.push(`<div class="row tot${yearDisc || dd.year ? '' : yg}" data-grp="${yg ? 1 : 0}"><span class="lbl"${yearDisc ? ' data-long="Yearly total (10% yearly discount applied)"' : ''}>Yearly total</span><span>${fmt(yearGross - yearDisc + yearFlat - dd.year)} THB / yr</span></div>`);
   }
+  if (advRec && q.custom && q.custom.length) tot.push(`<div class="row tot grp" data-fit="adv" style="font-size:14px;white-space:nowrap"><span class="lbl">Total to pay in advance</span><span>${fmt(adv)} THB</span></div>`);
   if (comm.length) tot.push(`<div class="row sub${grp()}" data-fit="comm"><span class="lbl">Commission services</span><span style="text-align:right">${comm.map(esc).join('<br>')}</span></div>`);
   const hasBE = !!(L.be?.on || L.becom?.on), hasSys = !!(L.be?.on || L.cm?.on || L.pms?.on), hasPay = !!L.inv?.on;
   const cur = curOf(q), cc = s => cur === 'THB' ? s : s.replace(/ THB/g, ' ' + cur);
@@ -4140,7 +4142,7 @@ function qpDoc(q) {
   const h = byId(q.hotelId) || {}, custom = (q.items || []).filter(i => i.on).map(i => {
     const cad = qpUnitCad(i.unit), p = qpNum(i.price), dd = cad === 'comm' ? {amt: 0, pct: 0, waived: false} : qpDisc(i.price, i.disc), d = dd.amt;
     const name = i.name + (i.info ? ' — ' + i.info : '') + (d > 0 && !dd.waived ? ` (discount ${dd.pct ? dd.pct + '%' : fmt(d) + ' ' + curOf(q)}${i.discNote ? ': ' + i.discNote : ''})` : dd.waived && i.discNote ? ` (${i.discNote})` : '');
-    return {name, cad, amount: cad === 'comm' ? p + '% per booking' : String(Math.max(0, p - d)), waived: dd.waived, orig: p};
+    return {name, cad, amount: cad === 'comm' ? p + '% per booking' : String(Math.max(0, p - d)), waived: dd.waived, orig: p, pay: i.pay || ''};
   });
   return {...q, lines: {}, custom, setup: 'none', rooms: q.rooms || h.rooms || '', contact: q.contact || h.contact || '', hotelName: q.hotelName || h.name || ''};
 }
