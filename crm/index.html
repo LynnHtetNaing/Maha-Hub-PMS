@@ -4240,7 +4240,7 @@ body{font-family:Inter,"Noto Sans Thai",system-ui,sans-serif;background:#e3eae5;
 .rs{padding:12px 14px;text-align:center;display:flex;flex-direction:column;font-size:11px;position:relative}.rs .for{font-weight:700;color:var(--g8)}
 .rs .sl{margin-top:auto;height:0;border-bottom:1px solid #aebbb5;margin-bottom:5px}.rs .au{color:var(--mut);font-size:10.5px}
 .stamp{position:absolute;left:50%;top:50%;width:112px;height:112px;transform:translate(-50%,-50%);color:#1d3f9a;opacity:.88;mix-blend-mode:multiply;pointer-events:none;filter:url(#ink);z-index:5}.stamp svg{width:100%;height:100%;display:block}.stamp .lg{position:absolute;left:50%;top:50%;width:60px;height:auto;transform:translate(-50%,-52%)}
-.sg{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);max-width:170px;max-height:52px;z-index:4}
+.sg{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);max-width:170px;max-height:52px;z-index:9}
 .foot{position:absolute;left:0;right:0;bottom:0;height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 44px;font-size:10px;color:var(--mut);border-top:1px solid var(--line);background:#fff}.foot b{color:var(--ink);font-weight:600}
 .tight .gl,.tight .gr{margin-bottom:6px}.tight .gd{min-height:0}.tight2 .terms2{font-size:9px}.tight2 .thx{display:none}
 .qtb{position:fixed;top:0;left:0;right:0;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px;background:#0A3020;color:#fff;font:14px Inter,sans-serif;z-index:99}
@@ -4351,9 +4351,19 @@ async function signaturePadSheet() {
     const hint = () => { g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = '#c9d3ce'; g.font = 'italic 30px Inter,sans-serif'; g.textAlign = 'center'; g.fillText('Sign here', cv.width / 2, cv.height / 2 + 10); };
     const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
     hint();
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); if (!drawn) { g.clearRect(0, 0, cv.width, cv.height); drawn = true; } down = true; last = pos(e); g.fillStyle = '#1d3f9a'; g.beginPath(); g.arc(last[0], last[1], 2.2, 0, 7); g.fill(); });
-    cv.addEventListener('pointermove', e => { if (!down) return; const p = pos(e); g.strokeStyle = '#1d3f9a'; g.lineWidth = 4.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); last = p; });
-    ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; }));
+    /* smooth lines: every new point draws a curve between the middles of the last points (a pen or a mouse gives many points; the browser's batched points are used when it has them) */
+    let mid = null;
+    const ink = () => { g.strokeStyle = '#1d3f9a'; g.lineWidth = 4.4; g.lineCap = 'round'; g.lineJoin = 'round'; };
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); if (!drawn) { g.clearRect(0, 0, cv.width, cv.height); drawn = true; } down = true; last = pos(e); mid = last; g.fillStyle = '#1d3f9a'; g.beginPath(); g.arc(last[0], last[1], 2.2, 0, 7); g.fill(); });
+    cv.addEventListener('pointermove', e => {
+      if (!down) return;
+      for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) {
+        const p = pos(ev), m = [(last[0] + p[0]) / 2, (last[1] + p[1]) / 2];
+        ink(); g.beginPath(); g.moveTo(mid[0], mid[1]); g.quadraticCurveTo(last[0], last[1], m[0], m[1]); g.stroke(); mid = m; last = p;
+      }
+    });
+    cv.addEventListener('pointerup', () => { if (down && mid) { ink(); g.beginPath(); g.moveTo(mid[0], mid[1]); g.lineTo(last[0], last[1]); g.stroke(); } down = false; });
+    ['pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; }));
     $('#sg_clear', root).onclick = () => { drawn = false; hint(); };
     $('#sg_ok', root).onclick = async () => {
       if (!drawn) { toast('Sign inside the box first'); return; }
