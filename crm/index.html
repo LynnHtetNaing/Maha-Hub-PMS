@@ -1387,13 +1387,14 @@ const SETUP_SCOPE = {
   '25000': 'One-time — full set-up from zero, including registration and set-up of all major OTA channels and all systems required.',
 };
 const SETUP_SHORT = {'3000': "Set-up, configuration and transfer of the hotel's existing OTA channels.", '25000': 'Full set-up from zero, incl. all major OTA channels.'};
+const QP_PAY_MONTHS = {'Per month': 1, 'Per 2 months': 2, 'Per 3 months': 3, 'Per 4 months': 4, 'Per 6 months': 6, 'Per 9 months': 9, 'Per year': 12, 'Per 2 years': 24};
 const PAY = {once:'per time', month:'monthly', year:'yearly (in advance)'};
 const PILL = {once:'one time', month:'monthly', year:'yearly', comm:'commission'};
 const longDate = iso => { const d = new Date((iso || today()) + 'T00:00:00'); return d.toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'}); };
 
 function quoteDocParts(q) {
   const t = tierOf(q.rooms), L = q.lines || {}, rows = [], blockers = [];
-  let once = 0, month = 0, yearGross = 0, yearDisc = 0, yearFlat = 0; const comm = [];
+  let once = 0, month = 0, yearGross = 0, yearDisc = 0, yearFlat = 0, adv = 0, advRec = false; const comm = [];   /* adv: what the hotel pays in advance = the one-time fees + every monthly / yearly fee for the payment term chosen on its line */
   const row = (name, sub, cad, pay, amt, short) => `<tr>
       <td><div class="li-name">${esc(name)}</div>${sub ? `<div class="li-sub"${short !== undefined ? ` data-short="${esc(short)}"` : ' data-fit="sub"'}>${esc(sub)}</div>` : ''}</td>
       <td><span class="cad">${PILL[cad]}</span><div class="li-pay">Payment: ${esc(pay)}</div></td>
@@ -1426,8 +1427,8 @@ function quoteDocParts(q) {
     if (!c.name) continue; const cad = c.cad || 'month';
     if (cad === 'comm') { comm.push(`${c.name}: ${c.amount}`); rows.push(row(c.name, '', 'comm', 'monthly', esc(c.amount))); continue; }
     const a = +String(c.amount).replace(/[^\d.]/g, '') || 0;
-    if (cad === 'once') once += a; else if (cad === 'month') month += a; else yearFlat += a;
-    rows.push(row(c.name, '', cad, PAY[cad], c.waived ? `<span style="text-decoration:line-through;color:#6B7280;font-weight:500">${fmt(c.orig)} THB</span> <span style="color:#0E7C53">Waived</span>` : `${fmt(a)} THB`));
+    if (cad === 'once') { once += a; adv += a; } else { const m = QP_PAY_MONTHS[c.pay] || (cad === 'year' ? 12 : 1); adv += cad === 'month' ? a * m : a * m / 12; advRec = true; if (cad === 'month') month += a; else yearFlat += a; }
+    rows.push(row(c.name, '', cad, c.pay || PAY[cad], c.waived ? `<span style="text-decoration:line-through;color:#6B7280;font-weight:500">${fmt(c.orig)} THB</span> <span style="color:#0E7C53">Waived</span>` : `${fmt(a)} THB`));
   }
   if (!rows.length) blockers.push('Tick at least one product.');
   // totals card — only the cadences that apply
@@ -1450,6 +1451,7 @@ function quoteDocParts(q) {
     if (dd.year) tot.push(`<div class="row disc"><span class="lbl">${esc(discLabel(q))}</span><span>− ${fmt(dd.year)} THB</span></div>`);
     tot.push(`<div class="row tot${yearDisc || dd.year ? '' : yg}" data-grp="${yg ? 1 : 0}"><span class="lbl"${yearDisc ? ' data-long="Yearly total (10% yearly discount applied)"' : ''}>Yearly total</span><span>${fmt(yearGross - yearDisc + yearFlat - dd.year)} THB / yr</span></div>`);
   }
+  if (advRec && q.custom && q.custom.length) tot.push(`<div class="row tot grp" data-fit="adv" style="font-size:14px;white-space:nowrap"><span class="lbl">Total to pay in advance</span><span>${fmt(adv)} THB</span></div>`);
   if (comm.length) tot.push(`<div class="row sub${grp()}" data-fit="comm"><span class="lbl">Commission services</span><span style="text-align:right">${comm.map(esc).join('<br>')}</span></div>`);
   const hasBE = !!(L.be?.on || L.becom?.on), hasSys = !!(L.be?.on || L.cm?.on || L.pms?.on), hasPay = !!L.inv?.on;
   const cur = curOf(q), cc = s => cur === 'THB' ? s : s.replace(/ THB/g, ' ' + cur);
@@ -3278,7 +3280,8 @@ function mqStatusSheet(id, pick) {
   const inp = (k, v, type) => `<input type="${type || 'text'}" data-sf="${k}" value="${esc(v || '')}">`;
   const panel = s => s === 'Sign' ? `<div class="mq-g">
       <div>${req('Sign date')}${inp('signDate', si.signDate || today(), 'date')}</div><div>${req('Sign contact by')}<select data-sf="by"><option value="">Please select</option>${who.map(x => `<option ${si.by === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-      <div>${req('Payment date', !comm)}${inp('payDate', si.payDate, 'date')}</div><div>${req('Tax invoice number', !comm)}${inp('taxNo', si.taxNo)}</div>
+      <div>${req('Payment date', false)}${inp('payDate', si.payDate, 'date')}</div><div>${req('Amount paid', false)}${inp('payAmt', si.payAmt)}</div>
+      <div>${req('Tax invoice number', false)}${inp('taxNo', si.taxNo)}</div><div></div>
       <div>${req('Sign contact name')}${inp('name', si.name)}</div><div>${req('Sign contact position')}${inp('pos', si.pos)}</div></div>
       <div class="mq-b"><label class="mq-l">Payment slip (Max 5 images)</label><div class="mq-up"><input type="file" id="mq_slip" accept="image/*" multiple><button type="button" class="btn info" data-act="mqSlip">Upload File</button><span class="muted small" id="mq_slipn">${(si.slips || []).length ? (si.slips || []).length + ' image(s) uploaded' : ''}</span></div></div>
       ${ref ? `<div class="mq-ref"><label class="mq-l">Referral hotel <i class="req">*</i></label><div class="mq-refn">${esc(refLabel(ref))}</div><div class="fu-opts"><label class="fu-rad"><input type="radio" name="mq_rf" value="confirm" ${(q.referral || {}).decision === 'confirm' ? 'checked' : ''}> Confirm: this signing came through the referral hotel (it earns a credit)</label><label class="fu-rad"><input type="radio" name="mq_rf" value="cancel" ${(q.referral || {}).decision === 'cancel' ? 'checked' : ''}> Cancel the referral</label></div><label class="mq-l" style="margin-top:8px">Reason <i class="req">*</i></label><textarea data-sf="rfReason" rows="2">${esc((q.referral || {}).reason || '')}</textarea></div>` : ''}
@@ -3303,13 +3306,13 @@ function mqStatusSheet(id, pick) {
       if (s === 'Pending') { q.status = 'Pending'; q.pendingNote = g('penDetail'); await save(q); toast('Saved'); }
       else if (s === 'Reject') { const m = miss([['rejDate', 'Reject date'], ['rejBy', 'Reject by'], ['rejDetail', 'Detail']]); if (m) { toast(m[1] + ' is required'); return; } q.status = 'Rejected'; q.rejectInfo = {date: g('rejDate'), by: g('rejBy'), detail: g('rejDetail')}; await save(q); toast('Saved'); }
       else {
-        const m = miss([['signDate', 'Sign date'], ['by', 'Sign contact by']].concat(comm ? [] : [['payDate', 'Payment date'], ['taxNo', 'Tax invoice number']], [['name', 'Sign contact name'], ['pos', 'Sign contact position'], ['detail', 'Detail']])); if (m) { toast(m[1] + ' is required'); return; }
+        const m = miss([['signDate', 'Sign date'], ['by', 'Sign contact by']].concat([['name', 'Sign contact name'], ['pos', 'Sign contact position'], ['detail', 'Detail']])); if (m) { toast(m[1] + ' is required'); return; }
         if (!['none', 'approved'].includes(approvalState(q))) { toast('The discount needs the manager\'s approval before it can be signed'); return; }
         const dec = ($('[name=mq_rf]:checked', root) || {}).value;
         if (ref) { if (!dec) { toast('Confirm or cancel the referral hotel'); return; } if (dec === 'cancel' && !g('rfReason')) { toast('Write the reason for cancelling the referral'); return; } }
-        q.status = 'Accepted'; q.signInfo = {creditPct: actPctOf(q.forSale || q.owner || ''), signDate: g('signDate'), by: g('by'), payDate: g('payDate'), taxNo: g('taxNo'), name: g('name'), pos: g('pos'), detail: g('detail'), slips};
+        q.status = 'Accepted'; q.signInfo = {creditPct: actPctOf(q.forSale || q.owner || ''), signDate: g('signDate'), by: g('by'), payDate: g('payDate'), payAmt: g('payAmt'), taxNo: g('taxNo'), name: g('name'), pos: g('pos'), detail: g('detail'), slips};
         if (ref) q.referral = {refHotelId: refId, decision: dec, reason: g('rfReason'), at: new Date().toISOString(), by: Auth.who() || ''};
-        await save(q); await dealFromQuote(q); let inv0 = null; try { inv0 = await invoiceFromQuote(q); } catch (e) { toast(NO_INV); } const hh = byId(q.hotelId); if (hh && hh.status !== 'Live' && hh.status !== 'Signed') { hh.status = 'Signed'; await save(hh); }
+        await save(q); await dealFromQuote(q); let inv0 = null; try { inv0 = await invoiceFromQuote(q); if (inv0 && g('payDate') && inv0.status === 'open') inv0 = await invMarkPaid(inv0, {date: g('payDate'), amount: g('payAmt')}); } catch (e) { toast(NO_INV); } const hh = byId(q.hotelId); if (hh && hh.status !== 'Live' && hh.status !== 'Signed') { hh.status = 'Signed'; await save(hh); }
         if (ref) await refCredit(q, refId, dec, g('rfReason'));
         toast('Signed' + (inv0 ? ' · invoice ' + inv0.no : ''));
       }
@@ -4140,7 +4143,7 @@ function qpDoc(q) {
   const h = byId(q.hotelId) || {}, custom = (q.items || []).filter(i => i.on).map(i => {
     const cad = qpUnitCad(i.unit), p = qpNum(i.price), dd = cad === 'comm' ? {amt: 0, pct: 0, waived: false} : qpDisc(i.price, i.disc), d = dd.amt;
     const name = i.name + (i.info ? ' — ' + i.info : '') + (d > 0 && !dd.waived ? ` (discount ${dd.pct ? dd.pct + '%' : fmt(d) + ' ' + curOf(q)}${i.discNote ? ': ' + i.discNote : ''})` : dd.waived && i.discNote ? ` (${i.discNote})` : '');
-    return {name, cad, amount: cad === 'comm' ? p + '% per booking' : String(Math.max(0, p - d)), waived: dd.waived, orig: p};
+    return {name, cad, amount: cad === 'comm' ? p + '% per booking' : String(Math.max(0, p - d)), waived: dd.waived, orig: p, pay: i.pay || ''};
   });
   return {...q, lines: {}, custom, setup: 'none', rooms: q.rooms || h.rooms || '', contact: q.contact || h.contact || '', hotelName: q.hotelName || h.name || ''};
 }
@@ -4338,7 +4341,7 @@ async function openInvoicePdf(inv) {
 function invRow(q) {
   if (q.status !== 'Accepted') return '';
   const inv = K('invoice').filter(x => x.quoteId === q.id).sort((a, b) => (a.seq || 0) - (b.seq || 0))[0];
-  return inv ? `<div class="fu-qr"><b>Invoice</b><span>${esc(inv.no)} · <a href="#followup" data-act="invOpen" data-id="${inv.id}" class="fu-pdf">${ICON.pdf}<span>PDF file</span></a> <button type="button" class="btn info sm" data-act="invEdit" data-id="${inv.id}">${inv.status === 'open' ? 'Edit' : 'View'}</button></span></div>`
+  return inv ? `<div class="fu-qr"><b>Invoice</b><span>${esc(inv.no)} · <a href="#followup" data-act="invOpen" data-id="${inv.id}" class="fu-pdf">${ICON.pdf}<span>PDF file</span></a> <button type="button" class="btn info sm" data-act="invEdit" data-id="${inv.id}">${inv.status === 'open' ? 'Edit' : 'View'}</button> ${inv.status === 'open' ? `<button type="button" class="btn info sm" data-act="invPay" data-id="${inv.id}">Record payment</button>` : `<b class="inv-paid">Paid ${esc(meetDmy(inv.paidDate))}</b>`}</span></div>`
     : `<div class="fu-qr"><b>Invoice</b><span><button type="button" class="btn info sm" data-act="invMake" data-id="${q.id}">Make invoice</button></span></div>`;
 }
 function invoiceEditSheet(inv) {
@@ -4361,7 +4364,36 @@ function invoiceEditSheet(inv) {
     };
   });
 }
+/* payment: the invoice goes out first; when the hotel pays, Record payment keeps the payment date, the amount paid, the tax invoice number and the slip (the Sign window may also take them, all optional) */
+async function invMarkPaid(inv, p) {
+  const amt = qpNum(p.amount) || inv.total, r = {...inv, status: 'paid', paidDate: p.date, paidAmount: amt};
+  await save(r); const q = byId(inv.quoteId);
+  if (q) { q.signInfo = {...(q.signInfo || {}), payDate: p.date, payAmt: String(amt), ...(p.taxNo ? {taxNo: p.taxNo} : {}), ...(p.slips ? {slips: p.slips} : {})}; await save(q); }
+  return r;
+}
+function invoicePaySheet(inv) {
+  const q = byId(inv.quoteId) || {}, si = q.signInfo || {}; let slips = (si.slips || []).slice();
+  openSheet(`<div class="sheet-head"><h2>Record payment — ${esc(inv.no)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${ICON.close}</button></div>
+   <div class="mq-g"><div><label class="mq-l">Payment date <i class="req">*</i></label><input type="date" data-pf="date" value="${esc(today())}"></div><div><label class="mq-l">Amount paid (${esc(inv.currency)}) <i class="req">*</i></label><input data-pf="amount" inputmode="decimal" value="${esc(inv.total)}"></div>
+   <div><label class="mq-l">Tax invoice number</label><input data-pf="taxNo" value="${esc(si.taxNo || '')}"></div><div></div></div>
+   <div class="mq-b"><label class="mq-l">Payment slip (Max 5 images)</label><div class="mq-up"><input type="file" id="pf_slip" accept="image/*" multiple><span class="muted small" id="pf_slipn">${slips.length ? slips.length + ' image(s) uploaded' : ''}</span></div></div>
+   <div class="sheet-foot"><button class="btn" data-act="qBack" data-hid="${esc(inv.hotelId)}">Cancel</button><button class="btn primary" id="pf_save">Save</button></div>`, root => {
+    root.classList.add('wide'); enhanceDates(root);
+    $('#pf_slip', root).addEventListener('change', async e => {
+      const fs = [...e.target.files]; if (!fs.length) return; if (slips.length + fs.length > 5) { toast('A payment slip can have at most 5 images'); e.target.value = ''; return; }
+      for (const f of fs) { if (f.size > 1.5 * 1024 * 1024) { toast(f.name + ' is bigger than 1.5 MB'); e.target.value = ''; return; } }
+      for (const f of fs) slips.push({name: f.name, data: await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); })});
+      $('#pf_slipn', root).textContent = slips.length + ' image(s) uploaded'; e.target.value = '';
+    });
+    $('#pf_save', root).onclick = async () => {
+      const g = k => ($(`[data-pf=${k}]`, root).value || '').trim(), amt = qpNum(g('amount'));
+      if (!g('date')) { toast('Payment date is required'); return; } if (!(amt > 0)) { toast('Amount paid is required'); return; }
+      await invMarkPaid(inv, {date: g('date'), amount: String(amt), taxNo: g('taxNo'), slips}); toast('Payment recorded'); quotesSheet(inv.hotelId);
+    };
+  });
+}
 Object.assign(ACTIONS, {
+  invPay: el => { const inv = byId(el.dataset.id); if (inv) invoicePaySheet(inv); },
   invOpen: el => { const inv = byId(el.dataset.id); if (inv) return openInvoicePdf(inv); },
   invEdit: el => { const inv = byId(el.dataset.id); if (inv) invoiceEditSheet(inv); },
   invMake: async el => { const q = byId(el.dataset.id); if (!q) return; const inv = await invoiceFromQuote(q); if (inv) { toast('Invoice ' + inv.no + ' made'); quotesSheet(q.hotelId); } },
