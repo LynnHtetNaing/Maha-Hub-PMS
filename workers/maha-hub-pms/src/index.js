@@ -159,8 +159,8 @@ export default {
 
     /* a system's own address: "/" opens the system, no redirect; the files it needs load as usual */
     const own = hostDoc(host, env);
-    /* the installed app: on the PMS address the old start page /solutions-PMS is a 404, so the app starts at "/" there */
-    if (own && low === '/manifest.json' && host === String(env.PMS_HOST || '').toLowerCase()) return pmsManifest(request, env);
+    /* the installed app: on the PMS and Main addresses the old start page /solutions-PMS is a 404, so the app starts at "/" there */
+    if (own && low === '/manifest.json' && (host === String(env.PMS_HOST || '').toLowerCase() || host === String(env.MAIN_HOST || '').toLowerCase())) return pmsManifest(request, env);
     if (own) {
       if (own.reserved) return notPluggedIn(request, env);
       /* the Booking Engine's own API - real hotel data live from the cloud, never the local demo file
