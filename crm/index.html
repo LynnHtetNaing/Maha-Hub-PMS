@@ -1296,6 +1296,51 @@ const COUNTRY_LIST = ['Thailand', 'Vietnam', 'Cambodia', 'Myanmar', 'Lao', 'Mala
 const COUNTRY_ALIAS = {laos: 'Lao', 'viet nam': 'Vietnam', burma: 'Myanmar', korea: 'South Korea', uae: 'United Arab Emirates', uk: 'United Kingdom', usa: 'United States', 'hong kong sar': 'Hong Kong'};
 const canonCountry = c => { const s = String(c || '').trim().toLowerCase(); if (!s) return ''; if (/^thai/.test(s)) return 'Thailand'; if (/^viet/.test(s)) return 'Vietnam'; return COUNTRY_LIST.find(x => x.toLowerCase() === s) || COUNTRY_ALIAS[s] || ''; };
 const countryCode = h => { const c = canonCountry(h && h.country); return c ? COUNTRY_CODE[c.toLowerCase()] : ''; };   /* no country = no code: a hotel without a country cannot get a quotation number */
+/* main cities of each country for the Address City list (a city that is not here can still be typed) */
+const CITY_LIST = {
+  'Thailand': ['Bangkok', 'Phuket', 'Chiang Mai', 'Pattaya', 'Koh Samui', 'Hua Hin', 'Krabi', 'Chiang Rai', 'Kanchanaburi', 'Nonthaburi', 'Koh Phangan', 'Koh Tao', 'Koh Lanta', 'Koh Chang', 'Chonburi', 'Rayong', 'Ayutthaya', 'Surat Thani', 'Phang Nga', 'Khao Lak', 'Samut Prakan', 'Pathum Thani', 'Khon Kaen', 'Udon Thani', 'Nakhon Ratchasima', 'Nakhon Si Thammarat', 'Hat Yai', 'Songkhla', 'Trang', 'Pai', 'Lampang', 'Sukhothai', 'Prachuap Khiri Khan', 'Cha-am', 'Petchaburi', 'Trat', 'Loei', 'Nan', 'Mae Hong Son'],
+  'Vietnam': ['Ho Chi Minh City', 'Hanoi', 'Da Nang', 'Hoi An', 'Nha Trang', 'Phu Quoc', 'Da Lat', 'Hue', 'Hai Phong', 'Can Tho', 'Vung Tau', 'Sapa', 'Ha Long', 'Phan Thiet', 'Quy Nhon', 'Ninh Binh'],
+  'Cambodia': ['Phnom Penh', 'Siem Reap', 'Sihanoukville', 'Kampot', 'Kep', 'Battambang', 'Koh Rong'],
+  'Myanmar': ['Yangon', 'Mandalay', 'Naypyidaw', 'Bagan', 'Inle Lake', 'Ngapali', 'Mawlamyine'],
+  'Lao': ['Vientiane', 'Luang Prabang', 'Vang Vieng', 'Pakse', 'Savannakhet'],
+  'Malaysia': ['Kuala Lumpur', 'Penang', 'George Town', 'Langkawi', 'Johor Bahru', 'Malacca', 'Kota Kinabalu', 'Kuching', 'Ipoh', 'Genting Highlands', 'Cameron Highlands', 'Kuantan'],
+  'Indonesia': ['Jakarta', 'Bali', 'Denpasar', 'Ubud', 'Seminyak', 'Kuta', 'Yogyakarta', 'Bandung', 'Surabaya', 'Lombok', 'Medan', 'Makassar', 'Labuan Bajo', 'Semarang'],
+  'Philippines': ['Manila', 'Cebu', 'Boracay', 'Palawan', 'Davao', 'Makati', 'Clark', 'Bohol', 'El Nido', 'Puerto Princesa'],
+  'Singapore': ['Singapore', 'Sentosa'],
+  'Brunei': ['Bandar Seri Begawan'],
+  'India': ['Mumbai', 'New Delhi', 'Bengaluru', 'Chennai', 'Kolkata', 'Hyderabad', 'Goa', 'Jaipur', 'Udaipur', 'Agra', 'Kochi', 'Pune', 'Ahmedabad', 'Varanasi', 'Rishikesh'],
+  'Japan': ['Tokyo', 'Osaka', 'Kyoto', 'Sapporo', 'Fukuoka', 'Nagoya', 'Okinawa', 'Hiroshima', 'Yokohama', 'Nara', 'Kobe'],
+  'China': ['Shanghai', 'Beijing', 'Guangzhou', 'Shenzhen', 'Chengdu', 'Hangzhou', 'Xi\'an', 'Kunming', 'Sanya', 'Chongqing', 'Xiamen', 'Nanjing'],
+  'South Korea': ['Seoul', 'Busan', 'Jeju', 'Incheon', 'Daegu', 'Gyeongju'],
+  'Hong Kong': ['Hong Kong', 'Kowloon', 'Macau'],
+  'Taiwan': ['Taipei', 'Kaohsiung', 'Taichung', 'Tainan', 'Hualien'],
+  'Sri Lanka': ['Colombo', 'Kandy', 'Galle', 'Negombo', 'Ella', 'Sigiriya', 'Bentota'],
+  'Nepal': ['Kathmandu', 'Pokhara', 'Chitwan', 'Lumbini'],
+  'Bangladesh': ['Dhaka', 'Chittagong', 'Cox\'s Bazar', 'Sylhet'],
+  'Maldives': ['Male', 'Maafushi', 'Hulhumale'],
+  'Australia': ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Gold Coast', 'Cairns', 'Adelaide', 'Canberra'],
+  'New Zealand': ['Auckland', 'Queenstown', 'Wellington', 'Christchurch', 'Rotorua'],
+  'United Arab Emirates': ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ras Al Khaimah'],
+  'Saudi Arabia': ['Riyadh', 'Jeddah', 'Mecca', 'Medina', 'Dammam'],
+  'Qatar': ['Doha'],
+  'Turkey': ['Istanbul', 'Antalya', 'Ankara', 'Izmir', 'Bodrum', 'Cappadocia', 'Fethiye'],
+  'Egypt': ['Cairo', 'Sharm El Sheikh', 'Hurghada', 'Luxor', 'Alexandria'],
+  'Kenya': ['Nairobi', 'Mombasa', 'Diani Beach', 'Maasai Mara'],
+  'South Africa': ['Cape Town', 'Johannesburg', 'Durban', 'Pretoria'],
+  'Mauritius': ['Port Louis', 'Grand Baie', 'Flic en Flac'],
+  'United Kingdom': ['London', 'Edinburgh', 'Manchester', 'Birmingham', 'Glasgow', 'Liverpool', 'Bristol'],
+  'France': ['Paris', 'Nice', 'Lyon', 'Marseille', 'Cannes', 'Bordeaux'],
+  'Germany': ['Berlin', 'Munich', 'Frankfurt', 'Hamburg', 'Cologne', 'Dusseldorf'],
+  'Italy': ['Rome', 'Milan', 'Venice', 'Florence', 'Naples', 'Amalfi'],
+  'Spain': ['Madrid', 'Barcelona', 'Valencia', 'Seville', 'Malaga', 'Palma de Mallorca', 'Ibiza'],
+  'Portugal': ['Lisbon', 'Porto', 'Faro', 'Funchal'],
+  'Switzerland': ['Zurich', 'Geneva', 'Lucerne', 'Interlaken', 'Zermatt'],
+  'Netherlands': ['Amsterdam', 'Rotterdam', 'The Hague'],
+  'Russia': ['Moscow', 'Saint Petersburg', 'Sochi'],
+  'United States': ['New York', 'Los Angeles', 'Las Vegas', 'Miami', 'San Francisco', 'Chicago', 'Orlando', 'Honolulu', 'Washington', 'Seattle', 'Boston', 'Houston'],
+  'Canada': ['Toronto', 'Vancouver', 'Montreal', 'Calgary', 'Ottawa', 'Quebec City']
+};
+const citiesOf = country => { const c = canonCountry(country); return [...new Set([...(CITY_LIST[c] || []), ...K('hotel').filter(h => !c || canonCountry(h.country) === c).map(h => String(h.city || '').trim()).filter(Boolean)])].sort((a, b) => a.localeCompare(b)); };
 const hotelHasPlace = h => !!(h && String(h.city || '').trim() && canonCountry(h.country));
 /* The number of a NEW quotation comes from the database when it is saved: two people saving at the same second are served one after the other, no number is given twice or skipped.
    The same quotation asking again (a retry) gets the same number. A test copy with no cloud keeps counting on the device. Returns '' when the database cannot be reached. */
@@ -2937,6 +2982,15 @@ function bindCombo(root, allowNew) {
   inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; if (!allowNew && inp.value.trim() && !opts().some(a => norm(a) === norm(inp.value))) { inp.value = ''; toast('Choose the location from the list'); } }, 120));
   inp.addEventListener('keydown', e => { if (e.key === 'Escape') list.hidden = true; });
 }
+/* ---- Address City: a drop-down of the main cities of the chosen Country (type to find; a new city can be typed) ---- */
+function bindCity(root) {
+  const inp = $('[data-hf=city]', root), list = $('.cbl.cty', root), co = $('[data-hf=country]', root); if (!inp || !list) return;
+  const show = () => { const q = norm(inp.value), o = citiesOf(co && co.value).filter(c => !q || norm(c).includes(q)).slice(0, 120); list.innerHTML = o.length ? o.map(c => `<button type="button" class="cbo" data-v="${esc(c)}">${esc(c)}</button>`).join('') : '<div class="cbn">No city in the list. Type the city.</div>'; list.hidden = false; };
+  inp.addEventListener('focus', show); inp.addEventListener('input', show);
+  list.addEventListener('pointerdown', e => { const b = e.target.closest('.cbo'); if (!b) return; e.preventDefault(); inp.value = b.dataset.v; list.hidden = true; inp.dispatchEvent(new Event('change', {bubbles: true})); });
+  inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 120));
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') list.hidden = true; });
+}
 /* ---- OTA channels of the world with the scale of their review score (5, 10 or %) ---- */
 const OTA_LIST = [['Booking.com', '10'], ['Agoda', '10'], ['Expedia', '10'], ['Hotels.com', '10'], ['Trip.com', '10'], ['Ctrip', '5'], ['Airbnb', '5'], ['Tripadvisor', '5'], ['Google', '5'], ['Traveloka', '10'], ['Tiket.com', '10'], ['Pegipegi', '10'], ['Hostelworld', '10'], ['Trivago', '%'], ['Kayak', '10'], ['Priceline', '10'], ['Orbitz', '5'], ['Travelocity', '5'], ['Hotwire', '5'], ['Vrbo', '5'], ['Despegar', '10'], ['Decolar', '10'], ['MakeMyTrip', '5'], ['Goibibo', '5'], ['Yatra', '5'], ['Cleartrip', '5'], ['Ixigo', '5'], ['EaseMyTrip', '5'], ['Rakuten Travel', '5'], ['Jalan', '5'], ['Ikyu', '5'], ['Yahoo Travel Japan', '5'], ['Jalan.net', '5'], ['Fliggy', '5'], ['Meituan', '5'], ['Qunar', '5'], ['Tongcheng', '5'], ['Elong', '5'], ['Mafengwo', '5'], ['Klook', '5'], ['KKday', '5'], ['Viator', '5'], ['GetYourGuide', '5'], ['Mytrip', '5'], ['Zuzu', '5'], ['Hotelbeds', '10'], ['WebBeds', '10'], ['HRS', '10'], ['Hotel Urbano', '10'], ['Lastminute.com', '10'], ['eDreams', '5'], ['Opodo', '5'], ['Logitravel', '10'], ['Weg.de', '10'], ['HolidayCheck', '5'], ['Ostrovok', '10'], ['Tutu.ru', '5'], ['Sutochno', '5'], ['Oyo', '5'], ['Treebo', '5'], ['FabHotels', '5'], ['Zostel', '10'], ['Hostelbookers', '10'], ['Hotelstonight', '5'], ['Hotels Combined', '10'], ['Momondo', '10'], ['Skyscanner', '5'], ['Wego', '10'], ['Almosafer', '5'], ['Rehlat', '5'], ['Booking.com Hostels', '10'], ['Mr & Mrs Smith', '10'], ['Secret Escapes', '5'], ['Splendia', '10'], ['Agoda Homes', '10'], ['Stayz', '5'], ['Houfy', '5'], ['Hostelz', '10'], ['Direct website', '5'], ['Other', '10']].sort((a, b) => a[0].localeCompare(b[0]));
 const otaScale = n => (OTA_LIST.find(o => norm(o[0]) === norm(n)) || [])[1] || '';
@@ -2987,7 +3041,7 @@ function hotelForm(h, isNew) {
   return `<div class="hi">${inp('name', 'Hotel Name', 1, 'wide')}<div class="f wide"><span>Location</span><div class="cb"><input type="text" data-hf="area" autocomplete="off" placeholder="${isNew ? 'Type to find, then choose' : 'Choose or type the area'}" value="${esc(h.area || '')}"><div class="cbl" hidden></div></div></div>
     <div class="hi-r2">${inp('phone', 'Phone')}${inp('rooms', 'No. Of Room')}</div><div class="hi-r2">${inp('website', 'Website')}<label class="f"><span>Property type</span><select data-hf="type"><option value="">Choose one</option>${UP_TYPES.map(o => `<option ${h.type === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label></div>
     <label class="f wide"><span>Address</span><textarea data-hf="address" rows="4">${esc(h.address || '')}</textarea></label>
-    <div class="hi-r2">${inp('city', 'Address City', 1)}<label class="f"><span>Country <i class="req">*</i></span><select data-hf="country"><option value="">Choose one</option>${COUNTRY_LIST.map(c => `<option value="${esc(c)}" ${canonCountry(h.country) === c ? 'selected' : ''}>${esc(c)} (${COUNTRY_CODE[c.toLowerCase()]})</option>`).join('')}</select></label></div>
+    <div class="hi-r2"><div class="f"><span>Address City</span><div class="cb"><input type="text" data-hf="city" autocomplete="off" placeholder="Choose or type the city" value="${esc(h.city || '')}"><div class="cbl cty" hidden></div></div></div><label class="f"><span>Country <i class="req">*</i></span><select data-hf="country"><option value="">Choose one</option>${COUNTRY_LIST.map(c => `<option value="${esc(c)}" ${canonCountry(h.country) === c ? 'selected' : ''}>${esc(c)} (${COUNTRY_CODE[c.toLowerCase()]})</option>`).join('')}</select></label></div>
     <div class="hi-r2"><label class="f"><span>Online Travel Agency(OTA)</span><div class="cb"><input type="text" data-hf="otaName" autocomplete="off" placeholder="Type to find" value="${esc(h.otaName || '')}"><div class="cbl ota" hidden></div></div></label>
       <label class="f"><span>Review score</span><select data-hf="otaScore" data-keep="${esc(h.otaScore || '')}"></select></label></div>
     ${sysRows(h)}
@@ -3002,7 +3056,7 @@ function hotelForm(h, isNew) {
      <div class="hi-row one">${tx('tags', 'Tags', '20em')}</div></details></div>`;
 }
 function hotelFormBind(root, h, isNew, done) {
-  bindCombo(root, !isNew); bindOta(root);
+  bindCombo(root, !isNew); bindCity(root); bindOta(root);
   $('#hi_save', root).onclick = async () => {
     const v = {}; $$('[data-hf]', root).forEach(e => v[e.dataset.hf] = (e.value || '').trim());
     if (!v.name) { toast('Hotel Name is required'); return; }
