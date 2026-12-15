@@ -2752,6 +2752,7 @@ function quotesSheet(hid) {
     ${qExtraRows(q)}<div class="fu-qr"><b>Send email to</b><span>${em.length ? em.map(e => `<label class="fu-chk"><input type="checkbox" data-qe value="${esc(e)}" checked> ${esc(e)}</label>`).join('<br>') : '<span class="muted">No email address on this hotel</span>'}</span><span class="fu-qa"><button type="button" class="btn gold" data-act="qSend" data-id="${q.id}">Send email</button></span></div>
     <div class="fu-qr"><b>Date</b><span>${esc(fdate(q.date))}</span></div>
     <div class="fu-qr"><b>Quotation number</b><span>${esc(q.no || '')}</span></div>
+    ${invRow(q)}
     ${qLines(q).map((l, k) => `<div class="fu-qr"><b>Product ${k + 1}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
   openSheet(`<div class="sheet-head"><h2>Quotation information for ${esc(h.name)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${ICON.close}</button></div>
    <div class="fu-qtop"><button type="button" class="btn gray" data-act="qAdd" data-hid="${hid}">Add new quotation</button><button type="button" class="btn gray" data-act="qUp" data-hid="${hid}">Upload quotation</button></div>
@@ -3254,9 +3255,9 @@ function mqStatusSheet(id, pick) {
         if (ref) { if (!dec) { toast('Confirm or cancel the referral hotel'); return; } if (dec === 'cancel' && !g('rfReason')) { toast('Write the reason for cancelling the referral'); return; } }
         q.status = 'Accepted'; q.signInfo = {creditPct: actPctOf(q.forSale || q.owner || ''), signDate: g('signDate'), by: g('by'), payDate: g('payDate'), taxNo: g('taxNo'), name: g('name'), pos: g('pos'), detail: g('detail'), slips};
         if (ref) q.referral = {refHotelId: refId, decision: dec, reason: g('rfReason'), at: new Date().toISOString(), by: Auth.who() || ''};
-        await save(q); await dealFromQuote(q); const hh = byId(q.hotelId); if (hh && hh.status !== 'Live' && hh.status !== 'Signed') { hh.status = 'Signed'; await save(hh); }
+        await save(q); await dealFromQuote(q); let inv0 = null; try { inv0 = await invoiceFromQuote(q); } catch (e) { toast(NO_INV); } const hh = byId(q.hotelId); if (hh && hh.status !== 'Live' && hh.status !== 'Signed') { hh.status = 'Signed'; await save(hh); }
         if (ref) await refCredit(q, refId, dec, g('rfReason'));
-        toast('Signed');
+        toast('Signed' + (inv0 ? ' · invoice ' + inv0.no : ''));
       }
       closeSheet(); if (location.hash.startsWith('#quotes/pending')) paintMq();
     };
@@ -4148,6 +4149,166 @@ async function openQuotePdf(q) {
   try { const {html, blockers} = await buildQuoteHTML(q); if (blockers && blockers.length) { if (w) w.close(); alert('Fix before generating:\n\n- ' + blockers.join('\n- ')); return; } if (w) { w.document.open(); w.document.write(html); w.document.close(); } else download(`Maha Hub Quotation - ${q.hotelName} - ${q.date || today()}.html`, html, 'text/html'); }
   catch (e) { if (w) w.close(); alert('The quotation could not be opened: ' + (e && e.message ? e.message : e)); }
 }
+/* ================= INVOICE (made by the CRM when a quotation is signed: the hotel is not in the PMS yet) =================
+   The first invoice comes from the signed quotation: the set-up fee and the first period of every monthly / yearly product (a commission is invoiced later, from the hotel's revenue).
+   The lines can be edited while the invoice is open. The number comes from the database (the same non-VAT series as the Provider console Billing: N-TIV-TH2026/12/001).
+   The credit term is 15 days from the invoice date (the MSA, clause 5); the due date is worked out from it. No VAT registration yet: every invoice is non-VAT. */
+const INV_CREDIT_DAYS = 15;
+const INV_URL = 'https://wragaoglvksbbgmfjyzp.supabase.co/rest/v1/rpc/maha_claim_invoice_no';
+const NO_INV = 'The invoice number could not be taken from the database. Check the connection and the hotel city and country, then try again.';
+const INV_ONES = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const INV_TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+function numWords(n) {
+  n = Math.floor(n);
+  if (n < 20) return INV_ONES[n];
+  if (n < 100) return INV_TENS[Math.floor(n / 10)] + (n % 10 ? '-' + INV_ONES[n % 10] : '');
+  if (n < 1000) return INV_ONES[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' + numWords(n % 100) : '');
+  for (const [v, w] of [[1e9, 'Billion'], [1e6, 'Million'], [1e3, 'Thousand']]) if (n >= v) return numWords(Math.floor(n / v)) + ' ' + w + (n % v ? ' ' + numWords(n % v) : '');
+  return String(n);
+}
+function amountWords(total, cur) {
+  const t = Math.round((+total || 0) * 100) / 100, whole = Math.floor(t), sub = Math.round((t - whole) * 100), name = ({THB: ['Baht', 'Satang'], USD: ['US Dollars', 'Cents'], EUR: ['Euros', 'Cents'], VND: ['Dong', '']})[cur] || [cur, 'Cents'];
+  return numWords(whole) + ' ' + name[0] + (sub && name[1] ? ' and ' + numWords(sub) + ' ' + name[1] : '') + ' Only';
+}
+const invShort = iso => new Date((iso || today()) + 'T00:00:00').toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'});
+const invMonth = (iso, add) => { const d = new Date((iso || today()).slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() + add); return d.toLocaleDateString('en-GB', {month: 'long', year: 'numeric'}); };
+const invMonths = i => ({'Per month': 1, 'Per 2 months': 2, 'Per 3 months': 3, 'Per 4 months': 4, 'Per 6 months': 6, 'Per 9 months': 9, 'Per year': 12, 'Per 2 years': 24})[i.pay] || (qpUnitCad(i.unit) === 'year' ? 12 : 1);
+/* the lines of the first invoice, from a signed quotation */
+function invoiceLines(q0, date) {
+  const q = convertLegacyQuote(q0), lines = [];
+  for (const i of (q.items || [])) {
+    if (!i.on) continue; const cad = qpUnitCad(i.unit); if (cad === 'comm') continue;
+    const price = qpNum(i.price), dd = qpDisc(i.price, i.disc), net = Math.max(0, price - dd.amt);
+    if (cad === 'once') { lines.push({desc: i.name + (i.info ? ' — ' + i.info : '') + (dd.waived ? ' (waived)' : ''), amount: dd.waived ? 0 : Math.round(net * 100) / 100}); continue; }
+    const m = invMonths(i), per = cad === 'month' ? net * m : net * (m / 12);
+    lines.push({desc: i.name + (i.info ? ' — ' + i.info : '') + ' per ' + (m === 12 ? 'year' : m === 1 ? 'month' : m + ' months') + ' for ' + invMonth(date, 0) + (m > 1 ? ' – ' + invMonth(date, m - 1) : ''), amount: Math.round(per * 100) / 100});
+  }
+  return lines;
+}
+const invTotal = lines => Math.round(lines.reduce((s, l) => s + (+l.amount || 0), 0) * 100) / 100;
+async function claimInvoiceNo(h, date, key, quoteId) {
+  if (!Auth.required) { const cc = countryCode(h) || 'XX', pre = 'N-TIV-' + cc + date.slice(0, 4) + '/' + date.slice(5, 7) + '/'; return pre + String(K('invoice').filter(x => String(x.no).startsWith(pre)).length + 1).padStart(3, '0'); }
+  const country = canonCountry(h && h.country); if (!country || !quoteId) return '';
+  try {
+    const tk = await Auth.token(); if (!tk) return '';
+    const r = await fetch(INV_URL, {method: 'POST', headers: {'Content-Type': 'application/json', apikey: 'sb_publishable_ZBa3rioiS97esdCkJZjuYA_wVArOAnD', Authorization: 'Bearer ' + tk}, body: JSON.stringify({p_invoice_key: key, p_quote_id: String(quoteId), p_hotel_id: String(h.id), p_country: country, p_date: date})});
+    if (!r.ok) return ''; const d = await r.json(); return typeof d === 'string' && /^N-TIV-[A-Z]{2}\d{4}\/\d{2}\/\d{3,}$/.test(d) ? d : '';
+  } catch { return ''; }
+}
+/* made when the quotation is signed (and by "Make invoice" for a quotation that was signed before this existed); the same quotation never gets a second first invoice */
+async function invoiceFromQuote(q) {
+  const h = byId(q.hotelId); if (!h) return null;
+  const old = K('invoice').find(x => x.quoteId === q.id && x.seq === 1); if (old) return old;
+  const date = today(), lines = invoiceLines(q, date); if (!lines.length) { toast('The quotation has no product to invoice'); return null; }
+  const no = await claimInvoiceNo(h, date, q.id + ':1', q.id); if (!no) { toast(NO_INV); return null; }
+  const inv = {id: uid(), kind: 'invoice', seq: 1, quoteId: q.id, quoteNo: q.no || '', hotelId: h.id, hotelName: h.name, no, date, creditDays: INV_CREDIT_DAYS, dueDate: addDays(date, INV_CREDIT_DAYS), currency: curOf(q), lines, total: invTotal(lines), status: 'open', taxMode: 'nvat'};
+  await save(inv); return inv;
+}
+const INV_CSS = `@page{size:A4 portrait;margin:0}
+:root{--g9:#0b2e22;--g8:#114234;--g6:#0f7a5c;--g1:#e6f4ee;--g0:#f3faf6;--ink:#16221e;--mut:#66756f;--line:#dfe8e3}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:Inter,"Noto Sans Thai",system-ui,sans-serif;background:#e3eae5;color:var(--ink);font-size:12.5px;line-height:1.5}
+.pg{width:794px;height:1123px;margin:0 auto;background:#fff;position:relative;overflow:hidden}
+.pg::after{content:"";position:absolute;left:0;right:0;top:160px;bottom:34px;z-index:20;pointer-events:none;opacity:.085;background:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22794%22%20height%3D%221123%22%3E%3Cdefs%3E%3Cpattern%20id%3D%22p%22%20width%3D%22250%22%20height%3D%2262%22%20patternUnits%3D%22userSpaceOnUse%22%20patternTransform%3D%22rotate(-28)%22%3E%3Ctext%20x%3D%220%22%20y%3D%2220%22%20font-family%3D%22Inter%2CArial%2Csans-serif%22%20font-size%3D%227.5%22%20font-weight%3D%22600%22%20letter-spacing%3D%221.6%22%20fill%3D%22%230f7a5c%22%3EMAHA%20HUB%20GROUP%20OF%20COMPANIES%20LIMITED%3C%2Ftext%3E%3Ctext%20x%3D%22125%22%20y%3D%2251%22%20font-family%3D%22Inter%2CArial%2Csans-serif%22%20font-size%3D%227.5%22%20font-weight%3D%22600%22%20letter-spacing%3D%221.6%22%20fill%3D%22%230f7a5c%22%3EMAHA%20HUB%20GROUP%20OF%20COMPANIES%20LIMITED%3C%2Ftext%3E%3C%2Fpattern%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20fill%3D%22url(%23p)%22%2F%3E%3C%2Fsvg%3E") left top/794px 1123px no-repeat;background-position:0 -160px}
+.band{height:160px;background:linear-gradient(120deg,#f4faf7,#e3f2eb 60%,#d3ebdf);color:var(--g8);padding:34px 44px;position:relative;border-bottom:1px solid #cfe5da}
+.logo{display:flex;align-items:center;gap:14px}.logo img{width:70px;height:70px;object-fit:contain;filter:brightness(.62) contrast(1.5) saturate(1.8) drop-shadow(0 0 .6px rgba(90,60,0,.9))}
+.nm{font:700 30px Cinzel,Georgia,serif;letter-spacing:.14em;line-height:1;text-transform:uppercase;color:var(--g9)}.nm i{font-style:normal;color:var(--g6)}
+.tg{font-size:9.5px;letter-spacing:.14em;color:#5d7a6f;margin-top:6px;font-weight:700}
+.contact{margin-top:8px;white-space:nowrap;font-size:10.5px;line-height:1.4;color:#5d7a6f}
+.band h1{position:absolute;right:44px;top:30px;font:700 28px Cinzel,Georgia,serif;letter-spacing:.22em;color:var(--g8)}
+.meta{z-index:30;position:absolute;right:44px;top:160px;transform:translateY(-50%);width:392px;background:#fff;border:1px solid #cfe5da;border-radius:12px;box-shadow:0 6px 18px rgba(20,90,65,.10);padding:14px 0;display:grid;grid-template-columns:1.45fr 1.1fr .8fr}
+.meta div{padding:0 18px;border-left:1px solid var(--line)}.meta div:first-child{border-left:0}
+.meta span{display:block;white-space:nowrap;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:5px}.meta b{font-size:12.5px;display:block;white-space:nowrap}
+.body{padding:56px 44px 0}
+.sec{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--g6);text-transform:uppercase;margin-bottom:6px}
+.sub{color:var(--mut);font-size:11.5px;margin-top:2px}
+.gbox{border:1px solid #cfdad4;border-radius:12px;padding:12px 18px;background:#fff;margin-bottom:12px}.gbox b{font-size:13.5px}
+.gtab{display:grid;border:1px solid #cfdad4;border-radius:10px;overflow:hidden;margin-bottom:12px;background:#fff}
+.gh{background:#eef3f0;font-weight:700;font-size:11.5px;text-align:center;padding:9px 8px;border-bottom:1px solid #cfdad4}
+.four{grid-template-columns:repeat(4,1fr)}.four .gh,.four .gc{border-right:1px solid #cfdad4}.four .gh:nth-child(4),.four .gc:nth-child(4){border-right:0}.gc{text-align:center;font-weight:600;font-size:12px;padding:10px 8px}
+.desc{grid-template-columns:1fr 150px}.desc .gh:first-child{border-right:1px solid #cfdad4}
+.gd{border-right:1px solid #cfdad4;padding:12px 16px;min-height:190px}.gl{font-size:12px;line-height:1.35;margin-bottom:12px}
+.ga{padding:12px 16px}.gr{text-align:right;font-weight:700;font-size:12px;margin-bottom:12px;line-height:1.35}
+.gt{grid-template-columns:1fr 150px 150px}.gw{font-weight:700;font-size:12px;text-align:center;padding:12px 8px;align-self:center;border-right:1px solid #cfdad4}
+.gl2{text-align:center;font-weight:700;font-size:12.5px;padding:12px 8px;border-right:1px solid #cfdad4;align-self:center}
+.gv{background:#e6f4ee;text-align:right;font-weight:800;font-size:14px;padding:12px 16px;color:var(--g8);display:flex;align-items:center;justify-content:flex-end}
+.pay{border:1px solid var(--line);border-radius:12px;padding:11px 16px;background:var(--g0);margin-bottom:18px}
+.kv{display:grid;grid-template-columns:92px 1fr;gap:5px 10px;font-size:12px}.kv span{color:var(--mut)}.kv b{font-weight:600}
+.rem{grid-template-columns:1fr 230px}.rt{padding:10px 14px;border-right:1px solid #cfdad4}
+.terms2{font-size:9.8px;line-height:1.45;color:#3a4a44}.terms2 li{margin:0 0 6px 16px}
+.thx{display:block;color:var(--mut);font-family:"Noto Sans Thai","Noto Sans",Inter,sans-serif;font-size:9.4px;margin-top:1px}
+.rs{padding:12px 14px;text-align:center;display:flex;flex-direction:column;font-size:11px}.rs .for{font-weight:700;color:var(--g8)}
+.rs .sl{margin-top:auto;height:0;border-bottom:1px solid #aebbb5;margin-bottom:5px}.rs .au{color:var(--mut);font-size:10.5px}
+.foot{position:absolute;left:0;right:0;bottom:0;height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 44px;font-size:10px;color:var(--mut);border-top:1px solid var(--line);background:#fff}.foot b{color:var(--ink);font-weight:600}
+.tight .gl,.tight .gr{margin-bottom:6px}.tight .gd{min-height:0}.tight2 .terms2{font-size:9px}.tight2 .thx{display:none}
+.qtb{position:fixed;top:0;left:0;right:0;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px;background:#0A3020;color:#fff;font:14px Inter,sans-serif;z-index:99}
+.qtb button{font:600 14px Inter,sans-serif;background:#D49A38;border:0;border-radius:6px;padding:8px 16px;cursor:pointer}
+@media screen{body{padding:64px 0 30px}.pg{box-shadow:0 8px 30px rgba(10,40,30,.18)}}
+@media print{.qtb{display:none!important}body{padding:0;background:#fff}.pg{margin:0;box-shadow:none}}`;
+const INV_TH = ['หากรายละเอียดหรือรายการใดไม่ถูกต้อง กรุณาแจ้งให้เราทราบภายใน 7 วันนับจากวันที่ส่งมอบ มิฉะนั้นใบแจ้งหนี้นี้จะถือว่าถูกต้องและไม่สามารถยกเลิกได้', 'กรรมสิทธิ์ในสินค้า/บริการตามใบแจ้งหนี้นี้ยังคงเป็นของผู้ขาย จนกว่าจะได้รับชำระเงินครบถ้วนและเรียบร้อยแล้ว', 'บริษัทจะคิดดอกเบี้ยชำระล่าช้าในอัตรา 1.5% ต่อเดือน สำหรับยอดค้างชำระหลังวันครบกำหนด'];
+const INV_EN = ['If any details or items are incorrect, please notify us within 7 days from the delivery date; otherwise, this invoice shall be deemed accurate and non-cancellable.', 'Ownership of the goods/services under this invoice remains with the seller until full payment has been received and cleared.', 'The company will charge late payment interest at the rate of 1.5% per month on any overdue balance after the due date.'];
+function buildInvoiceHTML(inv) {
+  const h = byId(inv.hotelId) || {}, cur = inv.currency || 'THB', faces = (QUOTE_TEMPLATE.match(/@font-face\s*\{[^}]*\}/g) || []).join('\n');
+  const mf = n => (+n || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const lines = inv.lines || [], addr = h.address || [h.area, h.city].filter(Boolean).join(', ') || '';
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc('Maha Hub Invoice - ' + (inv.hotelName || h.name || '') + ' - ' + inv.no)}</title>
+<style>${faces}\n${INV_CSS}</style></head><body>
+<div class="pg"><div class="band"><div class="logo"><img src="data:image/png;base64,${ASSET_LOGO}" alt=""><div><div class="nm">Maha <i>Hub</i></div><div class="tg">ALL-IN-ONE HOTEL SOLUTIONS &amp; REVENUE MANAGEMENT</div><div class="contact">Maha Hub Group of Companies Limited · Bangkok, Thailand (Head Office) · +66 (0) 641 081 434 · www.maha-hub.com</div></div></div><h1>INVOICE</h1></div>
+<div class="meta"><div><span>Invoice No.</span><b>${esc(inv.no)}</b></div><div><span>Date</span><b>${esc(invShort(inv.date))}</b></div><div><span>Credit</span><b style="color:var(--g6)">${esc(inv.creditDays)} days</b></div></div>
+<div class="body">
+<div class="gbox"><div class="sec">Bill to</div><b>${esc(inv.hotelName || h.name || '')}</b><div class="sub">${esc(addr)}</div></div>
+<div class="gtab four"><div class="gh">Invoice Number</div><div class="gh">Date</div><div class="gh">Credit Term</div><div class="gh">Due Date</div><div class="gc">${esc(inv.no)}</div><div class="gc">${esc(longDate(inv.date))}</div><div class="gc">${esc(inv.creditDays)}</div><div class="gc">${esc(longDate(inv.dueDate))}</div></div>
+<div class="gtab desc"><div class="gh">Description</div><div class="gh">Amount${cur === 'THB' ? '' : ' (' + esc(cur) + ')'}</div><div class="gd">${lines.map(l => `<div class="gl">${esc(l.desc)}</div>`).join('')}</div><div class="ga">${lines.map(l => `<div class="gr">${mf(l.amount)}</div>`).join('')}</div></div>
+<div class="gtab gt"><div class="gw">${esc(amountWords(inv.total, cur))}</div><div class="gl2">Grand total</div><div class="gv">${mf(inv.total)}</div></div>
+<div class="pay"><div class="sec">Please make payment to</div><div class="kv"><span>Bank</span><b>Siam Commercial Bank (SCB)</b><span>Account no.</span><b>160-471-0508</b><span>Account name</span><b>Lynn Htet Naing</b></div><div class="sub" style="margin-top:8px">The customer shall be responsible for all bank transfer fees and charges incurred.</div></div>
+<div class="gtab rem"><div class="rt"><div class="sec">Remarks · หมายเหตุ</div><ol class="terms2">${INV_EN.map((t, i) => `<li>${esc(t)}<span class="thx">${esc(INV_TH[i])}</span></li>`).join('')}</ol></div><div class="rs"><div class="for">For Maha Hub Group of Companies Limited</div><div class="sl"></div><div class="au">Authorized signature</div></div></div>
+</div><div class="foot"><span><b>Maha Hub Group of Companies Limited</b></span><span>Invoice ${esc(inv.no)}</span></div></div>
+<div class="qtb"><span id="qtbmsg">Checking layout…</span><button onclick="window.print()">Save PDF again</button></div>
+<script>(function(){var m=document.getElementById('qtbmsg'),pg=document.querySelector('.pg'),bd=document.querySelector('.body');
+function over(){var f=document.querySelector('.foot');return bd.getBoundingClientRect().bottom>f.getBoundingClientRect().top-4;}
+function run(){if(over())document.body.classList.add('tight');if(over())document.body.classList.add('tight2');
+if(over())m.innerHTML='<b style="color:#FFB4A6">Too many lines for one page.</b> Shorten the lines before sending.';else{m.innerHTML='A4 portrait. In the window that opens choose <b>Save as PDF</b> → <b>Save</b>.';setTimeout(function(){window.print();},400);}}
+var f=document.fonts;Promise.race([f&&f.load?Promise.all([f.load('700 20px Cinzel'),f.load('400 12px Inter'),f.load('400 12px "Noto Sans Thai"')]).then(function(){return f.ready;}):Promise.resolve(),new Promise(function(r){setTimeout(r,2500);})]).catch(function(){}).then(function(){setTimeout(run,150);});})();<\/script>
+</body></html>`;
+  return html.replace(/<body>/, '<body class="">');
+}
+async function openInvoicePdf(inv) {
+  const w = window.open('', '_blank');
+  try { const html = buildInvoiceHTML(inv); if (w) { w.document.open(); w.document.write(html); w.document.close(); } else download(`Maha Hub Invoice - ${inv.no.replace(/\//g, '-')}.html`, html, 'text/html'); }
+  catch (e) { if (w) w.close(); alert('The invoice could not be opened: ' + (e && e.message ? e.message : e)); }
+}
+/* the invoice line of a signed quotation in the quotation list: open it, edit it, or make it (a quotation signed before invoices existed) */
+function invRow(q) {
+  if (q.status !== 'Accepted') return '';
+  const inv = K('invoice').filter(x => x.quoteId === q.id).sort((a, b) => (a.seq || 0) - (b.seq || 0))[0];
+  return inv ? `<div class="fu-qr"><b>Invoice</b><span>${esc(inv.no)} · <a href="#followup" data-act="invOpen" data-id="${inv.id}" class="fu-pdf">${ICON.pdf}<span>PDF file</span></a> <button type="button" class="btn info sm" data-act="invEdit" data-id="${inv.id}">${inv.status === 'open' ? 'Edit' : 'View'}</button></span></div>`
+    : `<div class="fu-qr"><b>Invoice</b><span><button type="button" class="btn info sm" data-act="invMake" data-id="${q.id}">Make invoice</button></span></div>`;
+}
+function invoiceEditSheet(inv) {
+  const h = byId(inv.hotelId) || {}, dis = inv.status !== 'open' ? ' disabled' : '';
+  const row = l => `<div class="fu-qr inv-l"><input type="text" data-il="d" value="${esc(l.desc)}" placeholder="Description"${dis}><input type="text" inputmode="decimal" data-il="a" value="${esc(l.amount)}" placeholder="Amount" style="max-width:130px"${dis}>${dis ? '' : '<button type="button" class="btn redb sm" data-il="x">Remove</button>'}</div>`;
+  openSheet(`<div class="sheet-head"><h2>Invoice ${esc(inv.no)} — ${esc(h.name || inv.hotelName)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${ICON.close}</button></div>
+   <div class="grid two">${field({k:'creditDays', label:'Credit term (days)', type:'number'}, inv.creditDays)}<div class="f"><span>Due date</span><b id="inv_due">${esc(longDate(inv.dueDate))}</b></div></div>
+   <div id="inv_lines">${(inv.lines || []).map(row).join('')}</div>${dis ? '' : '<div class="fu-qtop"><button type="button" class="btn gray" id="inv_add">Add line</button></div>'}
+   <div class="fu-qr"><b>Total</b><span id="inv_tot">${esc(fmt(inv.total))} ${esc(inv.currency)}</span></div>
+   <div class="sheet-foot"><button class="btn" data-act="qBack" data-hid="${esc(inv.hotelId)}">Cancel</button>${dis ? '' : '<button class="btn primary" id="inv_save">Save</button>'}</div>`, root => {
+    const read = () => $$('.inv-l', root).map(r => ({desc: $('[data-il=d]', r).value.trim(), amount: Math.round((parseFloat($('[data-il=a]', r).value.replace(/[^\d.\-]/g, '')) || 0) * 100) / 100})).filter(l => l.desc || l.amount);
+    const upd = () => { const d = parseInt($('[name=creditDays]', root).value) || 0; $('#inv_due', root).textContent = longDate(addDays(inv.date, Math.max(0, d))); $('#inv_tot', root).textContent = fmt(invTotal(read())) + ' ' + inv.currency; };
+    root.addEventListener('input', upd);
+    root.addEventListener('click', e => { const x = e.target.closest('[data-il=x]'); if (x) { x.closest('.inv-l').remove(); upd(); } });
+    const add = $('#inv_add', root); if (add) add.onclick = () => { $('#inv_lines', root).insertAdjacentHTML('beforeend', row({desc: '', amount: ''})); };
+    const sv = $('#inv_save', root); if (sv) sv.onclick = async () => {
+      const lines = read(), days = parseInt($('[name=creditDays]', root).value);
+      if (!lines.length) { toast('Add at least one line'); return; } if (lines.some(l => !l.desc)) { toast('Every line needs a description'); return; } if (!(days >= 0 && days <= 365)) { toast('Credit term must be 0 to 365 days'); return; }
+      await save({...inv, lines, total: invTotal(lines), creditDays: days, dueDate: addDays(inv.date, days)}); toast('Saved'); quotesSheet(inv.hotelId);
+    };
+  });
+}
+Object.assign(ACTIONS, {
+  invOpen: el => { const inv = byId(el.dataset.id); if (inv) return openInvoicePdf(inv); },
+  invEdit: el => { const inv = byId(el.dataset.id); if (inv) invoiceEditSheet(inv); },
+  invMake: async el => { const q = byId(el.dataset.id); if (!q) return; const inv = await invoiceFromQuote(q); if (inv) { toast('Invoice ' + inv.no + ' made'); quotesSheet(q.hotelId); } },
+});
 function msaFromQuote(q) {
   const h = byId(q.hotelId) || {}, it = (q.items || []).find(i => i.id === 'rev' && i.on);
   const m = {quoteId: q.id, no: q.no || '', currency: curOf(q), specialEn: q.specialEn || '', specialTh: q.specialTh || '', id: uid(), kind: 'msa', status: 'Draft', date: q.date || today(), preparedBy: PREPARED_BY, hotelId: h.id || '', hotelName: h.name || '', company: h.name || '', address: h.address || '', contact: [h.contact, h.phone, h.email].filter(Boolean).join(' · '), signName: '', signTitle: '', setup: '3000', waived: true, model: 'master', fee: '8,000', target: '500,000', rate: '5', rows: null};
