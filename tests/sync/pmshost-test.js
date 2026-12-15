@@ -12,6 +12,7 @@ let r=await call('https://solutions.maha-hub.com/',ON);T('Main address: / is the
 r=await call('https://pms.maha-hub.com/',ON);T('PMS address: / is the PMS, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
 r=await call('https://console.maha-hub.com/?x=1',ON);T('Provider console address: / opens the app, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
 r=await call('https://pms.maha-hub.com/manifest.json',ON);{let j={};try{j=JSON.parse(await r.text())}catch(e){}T('PMS address: the app manifest starts the installed app at / (never the 404 /solutions-PMS)',r.status===200&&j.start_url==='/?source=app'&&j.id==='/solutions-PMS')}
+r=await call('https://solutions.maha-hub.com/manifest.json',ON);{let j={};try{j=JSON.parse(await r.text())}catch(e){}T('Main address: an app installed there also starts at / (never the 404 /solutions-PMS)',r.status===200&&j.start_url==='/?source=app')}
 r=await call('https://crm.maha-hub.com/manifest.json',ON);T('other addresses keep the plain manifest file',JSON.parse(await r.text()).start_url==='/solutions-PMS?source=app');
 r=await call('https://crm.maha-hub.com/',ON);T('Company Sales address: / is the company Sales, no redirect',r.status===200&&(await r.text())==='asset:/crm/');
 r=await call('https://crm.maha-hub.com/crm/app.js',ON);T('Company Sales files load on its address',(await r.text())==='asset:/crm/app.js');

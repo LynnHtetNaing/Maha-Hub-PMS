@@ -12,6 +12,7 @@ T('the Property ID line exists only in the app and is checked against the hotel'
 T('the browser sign-in is unchanged (everything above is behind IS_APP)',!/\$\{IS_APP\?[^}]*\}[^]{0,0}$/.test('')&&src.includes('const IS_APP=document.documentElement.classList.contains(\'is-app\')'));
 T('the sign-in page wears the welcome look: light mint, white card, dark green button, no dark green background',src.includes('html.is-app .eco-shell{background:linear-gradient(180deg,#f7fcf9 0%,#eaf6f0 100%)!important')&&src.includes('html.is-app .eco-login-inner{background:#fff;border-radius:20px')&&src.includes('html.is-app #lgGo{background:#113732!important')||src.includes('html.is-app .eco-btn.gold,html.is-app #lgGo{background:#113732!important'));
 T('after sign-in the app opens the PMS directly (no Frontend / Backend page)',src.includes('while(hasBackend()&&!IS_APP){'));
+T('an installed app opened on the Main address (solutions.maha-hub.com) goes straight to the PMS address, never the system chooser',src.includes('if(location.hostname==="solutions.maha-hub.com")location.replace("https://pms.maha-hub.com/?source=app"+location.hash)'));
 process.exit(fails?1:0);
 {const fs2=require('fs'),p2=require('path');const R=p2.join(__dirname,'..','..');const m2=JSON.parse(fs2.readFileSync(p2.join(R,'manifest.json'),'utf8'));const sw=fs2.readFileSync(p2.join(R,'sw.js'),'utf8');
  const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)process.exitCode=1};
