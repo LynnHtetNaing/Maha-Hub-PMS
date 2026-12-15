@@ -178,6 +178,9 @@
   api.pageOpen = function () { MINI.open = Date.now() + 1500; };
   api.config = function (o) { if (o && typeof o.dark === 'function') MINI.dark = o.dark; };
   api.miniShowing = function () { return !!MINI.el; };
+  /* The same small ring, switched on and off by a page itself (for example while a form is being saved): miniOn() shows it at once, miniOff() takes it away. Nothing else is blocked. */
+  api.miniOn = function () { clearTimeout(MINI.timer); miniShow(); };
+  api.miniOff = function () { clearTimeout(MINI.timer); miniHide(); };
   watchFetch();
   window.MahaLoader = api;
   try { loadImg().catch(function () {}); } catch (e) {}   /* the logo is fetched early */
