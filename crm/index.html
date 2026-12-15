@@ -751,6 +751,34 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 </script>
 <script>
+/* ================= LOADING FOR EVERY SAVE =================
+   Every button handler that does its work with a promise (Save, Add, Send, Sign, Status ...) is watched. If it is still working after 0.3 s, the small Maha loading ring
+   (the same one the PMS uses: soft dots in a white box, no full screen) shows in the middle until the work is done, and the button is locked meanwhile, so it cannot be pressed twice.
+   Quick saves show nothing. The ring waits while a Yes / Cancel box (the delete question) is open. */
+const Busy = (() => {
+  let n = 0, timer = 0;
+  const ring = on => { try { if (window.MahaLoader) on ? MahaLoader.miniOn() : MahaLoader.miniOff(); } catch (e) {} };
+  const show = () => { timer = 0; if (n <= 0) return; if (document.querySelector('.dd-ov')) { timer = setTimeout(show, 300); return; } ring(true); };
+  function track(p, btn) {
+    if (!p || typeof p.then !== 'function') return p;
+    let locked = false;
+    if (btn && btn.tagName === 'BUTTON' && !btn.disabled) { btn.disabled = true; locked = true; }
+    n++; if (n === 1 && !timer) timer = setTimeout(show, 300);
+    const done = () => { n = Math.max(0, n - 1); if (locked) btn.disabled = false; if (n === 0) { clearTimeout(timer); timer = 0; ring(false); } };
+    p.then(done, done); return p;
+  }
+  const wrap = fn => function (e) { return track(fn.call(this, e), e && e.currentTarget && e.currentTarget.tagName === 'BUTTON' && e.type === 'click' ? e.currentTarget : null); };
+  const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'onclick');
+  if (d && d.set) Object.defineProperty(HTMLElement.prototype, 'onclick', {configurable: true, enumerable: d.enumerable, get() { return d.get.call(this); }, set(fn) { d.set.call(this, typeof fn === 'function' ? wrap(fn) : fn); }});
+  const L = new WeakMap(), ael = EventTarget.prototype.addEventListener, rel = EventTarget.prototype.removeEventListener;
+  EventTarget.prototype.addEventListener = function (type, fn, opt) {
+    if (type === 'click' && typeof fn === 'function') { let w = L.get(fn); if (!w) { w = function (e) { return track(fn.call(this, e), null); }; L.set(fn, w); } return ael.call(this, type, w, opt); }
+    return ael.call(this, type, fn, opt);
+  };
+  EventTarget.prototype.removeEventListener = function (type, fn, opt) { return rel.call(this, type, type === 'click' && typeof fn === 'function' && L.has(fn) ? L.get(fn) : fn, opt); };
+  return {track};
+})();
+
 /* ================= SEED DATA — loaded once on first launch, then fully editable ================= */
 const SEED_VERSION = 1;
 
@@ -5341,7 +5369,7 @@ function shellInit() {
 
 document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); location.hash = go.dataset.go.replace(/^#/, ''); return; }
-  const a = e.target.closest('[data-act]'); if (a && ACTIONS[a.dataset.act]) { e.preventDefault(); e.stopPropagation(); ACTIONS[a.dataset.act](a); return; }
+  const a = e.target.closest('[data-act]'); if (a && ACTIONS[a.dataset.act]) { e.preventDefault(); e.stopPropagation(); Busy.track(ACTIONS[a.dataset.act](a), a.tagName === 'BUTTON' ? a : null); return; }
   const cat = e.target.closest('a[data-cat]'); if (cat) UI.cardCat = cat.dataset.cat;
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[data-act]')) ACTIONS[e.target.dataset.act](e.target); });
