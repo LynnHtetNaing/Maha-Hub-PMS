@@ -9253,13 +9253,16 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
   const allP=()=>TCODES.filter(c=>c.type==='p'&&!c.auto&&payEnabled(c)&&PAY_TABS.includes(c.ptab));
   const codes=()=>allP().filter(c=>adv?!c.refund:(noBill?c.refund:true));
   const defAmt=()=>{const fb=folioBal(B,folio);if(cur&&cur.refund)return fb<0?m2(-fb):'';return fb>0?m2(fb):''};
+  /* a payment is always the whole outstanding amount: the box cannot be edited, and trying to says so (a smaller amount is an Advance Payment) */
+  const bindStrict=sel=>{$$('[data-strict]',m).forEach(i=>{const say=ev=>{if(ev.type==='keydown'&&/^(Tab|Shift|Escape|Enter)$/.test(ev.key))return;const e=$(sel,m);if(e)e.textContent=PAY_STRICT_MSG};['focus','click','keydown','paste'].forEach(ev=>i.addEventListener(ev,say))})};
   const paint=()=>{const inTab=codes().filter(c=>c.ptab===payTab),nPay=allP().filter(c=>c.ptab===payTab&&!c.refund).length,nRef=allP().filter(c=>c.ptab===payTab&&c.refund).length;const list=adv?inTab:inTab.filter(c=>!!c.refund===payRef);const card=g.card;const cardCode=card&&codes().find(c=>c.card===card.type&&!c.refund);
+    const strictAmt=!adv&&!payRef&&!(cs&&cs.cur!==bCur(B));
     $('#pyB',m).innerHTML=`<div class="nitabs">${shownPayTabs().map(t=>`<button class="${t===payTab?'on':''}" data-pt="${esc(t)}">${esc(titleLabel(t,'p:'))}</button>`).join('')}</div>
     <div class="nimain"><div class="nileft">${adv?'':`<div class="segs refseg"><button type="button" id="pyPayT" aria-pressed="${!payRef}" ${noBill?'disabled title="There is no bill to pay"':''}>Payment types (${nPay})</button><button type="button" id="pyRefT" aria-pressed="${payRef}">Refund types (${nRef})</button></div>`}
      <div class="nitiles">${(!payRef&&payTab==='CREDIT CARD')?`<button type="button" class="nitile ptile mahapay ${mahaPayOn?'on':''} ${mpStatus&&!mpStatus.configured?'off':''}" data-pc="__mahapay" ${mpStatus&&!mpStatus.configured?'title="Ask the provider to link Stripe for this hotel first."':''}>${ic('cardp',42)}<b>MAHA PAY</b><span>${mpStatus&&!mpStatus.configured?'Not set up for this hotel':mpStatus===null?'Checking…':'Charge a card or send a pay link'}</span></button>`:''}${list.map(c=>`<button class="nitile ptile ${c.refund?'rf':''} ${cur&&cur.code===c.code?'on':''}" data-pc="${c.code}">${payIcon(c,42)}<b>${c.code}</b><span>${esc(c.desc)}</span>${c.region?`<em class="rg">${esc(c.region)}</em>`:''}</button>`).join('')||'<div class="empty">No types here.</div>'}</div></div>
      <div class="niform">${mahaPayOn?`<div class="sub pynote"><b>Maha Pay</b> – charge this hotel's own Stripe account, or send a payment link. <button type="button" class="btn ghost sm" id="mpBack">&larr; Choose a different payment type</button></div>
       ${(B.mahaPayLinks||[]).filter(x=>!x.posted).length?`<div class="panel pad" id="mpPend"><h3 style="margin-top:0">Payment links sent, awaiting the guest</h3>${(B.mahaPayLinks||[]).filter(x=>!x.posted).map(x=>`<div class="row gap" style="align-items:center;justify-content:space-between" data-mplrow="${x.id}"><span>${m2(x.amount)} ${esc(x.currency)}${x.ref?' · '+esc(x.ref):''} · sent ${fdt(x.at)}</span><button type="button" class="btn sm ghost" data-mplcheck="${x.id}">Check status</button></div>`).join('')}</div>`:''}
-      <div class="form3">${fld('Amount',`<input id="mpAmt" class="n niamt" inputmode="decimal" placeholder="0.00" value="${cs&&cs.cur!==bCur(B)?'':defAmt()}">`,'pyh')}${fld('Currency',`<input id="mpCur" value="${esc(H.set.cur||'USD')}">`,'pyh')}${fld('Reference#',`<input id="mpRef" maxlength="60" placeholder="Reference info">`,'pyh')}</div>
+      <div class="form3">${fld('Amount',`<input id="mpAmt" class="n niamt" inputmode="decimal" placeholder="0.00" value="${cs&&cs.cur!==bCur(B)?'':defAmt()}" ${strictAmt?'readonly data-strict="1"':''}>`,'pyh')}${fld('Currency',`<input id="mpCur" value="${esc(H.set.cur||'USD')}">`,'pyh')}${fld('Reference#',`<input id="mpRef" maxlength="60" placeholder="Reference info">`,'pyh')}</div>
       ${fld('Guest / company name',`<input id="mpGuest" value="${esc((g&&g.name)||'')}">`)}
       <div class="sub" id="mpStatus">Checking Maha Pay for this hotel…</div>
       <div id="mpCardWrap" style="display:none"><div class="cardbox"><div class="cbh">${ic('cardp',16)} Card details <span class="sub">– goes straight to Stripe, never to Maha Hub</span></div><div id="mpCardMount" class="eco-field" style="padding:10px"></div></div></div>
@@ -9270,7 +9273,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
       ${fld('Tran code',`<div class="row gap"><input id="pyC" value="${cur?cur.code:''}" placeholder="Type code or name" autocomplete="off"><button class="btn ghost sm" id="pySr" title="Search">${ic('search',15)}</button></div><div id="pyHits"></div>`,'pyh')}
       ${fld('Description',`<input id="pyD" value="${cur?esc(cur.desc):''}">`,'pyh')}${cur&&cur.ptab==='CREDIT CARD'&&!cur.refund?`<div class="cardbox"><div class="cbh">${ic('cardp',16)} Card details <span class="sub">– only the last 4 digits are shown after saving</span></div><div class="form2">${fld('Card number',`<input id="cdN" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="23">`)}${fld('Expiry (MM/YY)',`<input id="cdE" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5">`)}</div></div>`:''}
       ${fld('Reference#',`<input id="pyR" maxlength="60" placeholder="Reference info (max 60 characters)">`,'pyh')}
-      ${fld('Amount',`<div class="amtrow"><input id="pyA" class="n niamt" inputmode="decimal" placeholder="0.00" value="${cs&&cs.cur!==bCur(B)?'':defAmt()}"><button class="btn ghost sm" id="pyCalc" title="Calculator">${ic('grid',20)}</button></div><div id="pyPad"></div>`,'pyh')}${cs?'<div id="pyCur"></div>':''}
+      ${fld('Amount',`<div class="amtrow"><input id="pyA" class="n niamt" inputmode="decimal" placeholder="0.00" value="${cs&&cs.cur!==bCur(B)?'':defAmt()}" ${strictAmt?'readonly data-strict="1"':''}><button class="btn ghost sm" id="pyCalc" title="Calculator" ${strictAmt?'disabled':''}>${ic('grid',20)}</button></div><div id="pyPad"></div>`,'pyh')}${cs?'<div id="pyCur"></div>':''}
       ${fld('Remark',`<textarea id="pyM" rows="2"></textarea>`)}<div class="err" id="pyE"></div>
       <div class="btns end"><button class="btn red" id="pyX">Close</button><button class="btn purple" id="pyP">${adv?(deposit?'Post deposit':'Post advance payment'):'Post payment'}</button></div>`}</div></div>`;
     if(m._v)['pyR','pyA','pyM'].forEach(id=>{if(m._v[id]!=null&&m._v[id]!=='')$('#'+id,m).value=m._v[id]});
@@ -9279,11 +9282,13 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
     if($('#pyPayT',m)){$('#pyPayT',m).onclick=()=>{if(noBill)return;save();mahaPayOn=false;payRef=false;paint()};$('#pyRefT',m).onclick=()=>{save();mahaPayOn=false;payRef=true;paint()}}
     $$('[data-pc]',m).forEach(b=>b.onclick=()=>pick(b.dataset.pc));
     if(mahaPayOn){
+      bindStrict('#mpErr');
       $('#mpClose',m).onclick=()=>closeModal(m);
       $('#mpBack',m).onclick=()=>{mahaPayOn=false;paint()};
       initMahaPayPanel();
       return;
     }
+    bindStrict('#pyE');
     if($('#pyDef',m))$('#pyDef',m).onclick=()=>{if(cardCode)pick(cardCode.code);else{const first=codes().find(c=>c.ptab==='CREDIT CARD'&&!c.refund);if(first)pick(first.code)}};
     $('#pyC',m).oninput=()=>{const q=$('#pyC',m).value.trim().toLowerCase();const ex=codes().find(c=>c.code===q);if(ex){pick(ex.code);return}
       const hits=q?codes().filter(c=>c.code.startsWith(q)||c.desc.toLowerCase().includes(q)).slice(0,8):[];
@@ -9341,6 +9346,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
     if(!(a0>0)){e.textContent='Enter an amount above 0.';return}
     const FX=cs&&!cur.refund?curPanelCalc(B,cs,a0):null;if(FX&&FX.error){e.textContent=FX.error;return}const a=FX?FX.folio:a0;
     if(cur.refund&&adv){e.textContent='Refunds are made with Payment, not Advance Payment.';return}
+    if(!adv&&!cur.refund&&!FX&&Math.abs(r2(a)-r2(folioBal(B,folio)))>0.004){e.textContent=PAY_STRICT_MSG;return}
     if(cur.refund){const prior=B.lines.filter(l=>(l.kind==='pay'||l.kind==='payrec')&&l.code===(cur.refFor||l.code)&&isLocked(l.bd)&&l.amt<0);
       if(!prior.length){e.textContent='A refund is for a payment from a closed day. For today, use Correct payment or Void payment on the transaction.';return}
       if(typeof needsApproval==='function'&&(needsApproval('refund')||!can('refund'))){queueApproval({noPerm:!can('refund'),action:'refund',kind:'refund',bookingId:B.id,title:`Refund ${cur.desc} ${m2(a)}`,code:cur.code,amt:a,folio,remark:$('#pyM',m).value.trim(),ref:$('#pyR',m).value.trim(),desc:$('#pyD',m).value.trim()||cur.desc});closeModal(m);after();if(!can('refund'))askNotice('Refund');return}}
@@ -9365,6 +9371,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
 function luhn(n){if(!/^\d{12,19}$/.test(n))return false;let s=0,alt=false;for(let i=n.length-1;i>=0;i--){let d=+n[i];if(alt){d*=2;if(d>9)d-=9}s+=d;alt=!alt}return s%10===0}
 function cardBrand(n){return /^4/.test(n)?'VISA':/^(5[1-5]|2[2-7])/.test(n)?'MASTER':/^3[47]/.test(n)?'AMEX':/^35/.test(n)?'JCB':/^62/.test(n)?'UNIONPAY':/^3(0|6|8)/.test(n)?'DINERS':'CARD'}
 /* backwards-compatible name */
+const PAY_STRICT_MSG='A payment is always for the full outstanding amount. To take a smaller amount, use Advance Payment instead.';
 function paymentModal(B,after,folio){return payModal(B,after,folio,['inhouse','out'].includes(B.status)&&B.lines.some(l=>l.folio===(folio||1)&&isCharge(l)&&!l.settled&&!l.offset)?'pay':'adv')}
 
 /* ---------- Split transaction: divide one line into two lines in the same folio ---------- */
@@ -9464,6 +9471,7 @@ function transactionPopup(B,l,after){if(!l)return;
   const blk=lineBlock(B,l),prov=user().provider;
   const canAmt=!blk&&!prov&&!locked&&!corrected&&(((l.kind==='pay'||l.kind==='payrec')&&can('corrpay'))||((l.kind==='post'||l.kind==='room')&&can('post')));
   const canRef=!blk&&!prov&&!locked&&(l.kind==='post'||isPay||l.kind==='room')&&can('post');const canRem=!blk&&!prov&&!locked;
+  const payStrict=(l.kind==='pay'||l.kind==='payrec')&&!l.adv&&!l.deposit&&!l.refund;   /* a normal payment settles the bills, so its amount is never edited */
   const acts=[];
   if(!blk&&isCharge(l)&&l.kind!=='corrpost'&&!B.lines.some(x=>x.link===l.id)){acts.push(`<button class="btn ${locked?'blocked':''}" id="tCP" ${locked?'aria-disabled="true"':!can('corrpost')?'disabled':''}>${ic('erase',15)} Correct post</button>`)}
   {const env=cpEnvOf(B),payOnly=l.kind==='pay'&&payLocked(l)&&!frozen(l)&&!l.settled&&!folLocked(B,l.folio);
@@ -9475,7 +9483,7 @@ function transactionPopup(B,l,after){if(!l)return;
   const m=modal('Transaction','<div id="tB"></div>',{w:980,cls:'txmodal'});
   const mcx=curMulti(H),fcur=bCur(B),cc=v=>m2(v);
   const paint=()=>{$('#tB',m).innerHTML=`<div class="tx"><div class="txgrid">${fld('Code',`<input value="${l.code}" disabled>`,'txcode')}${fld('Description',`<input value="${esc(l.desc)}" disabled>`)}${fld('Reference#',`<input id="tRef" maxlength="60" value="${esc(l.ref)}" ${canRef?'':'disabled'}>`)}
-     ${fld('Remark',`<textarea id="tRm" rows="3" ${canRem?'':'disabled'}>${esc(l.remark||'')}</textarea>`,'txrem')}${fld('Amount',`<div class="amtbox"><input id="tAmt" class="n" value="${m2(l.amt)}" ${canAmt?'':'disabled'}><button type="button" class="txcalc" id="tCalc" title="Calculator" ${canAmt?'':'disabled'}>${ic('grid',18)}</button></div><div id="tPad"></div>`,'txamt')}</div>
+     ${fld('Remark',`<textarea id="tRm" rows="3" ${canRem?'':'disabled'}>${esc(l.remark||'')}</textarea>`,'txrem')}${fld('Amount',`<div class="amtbox"><input id="tAmt" class="n" value="${m2(l.amt)}" ${canAmt?(payStrict?'readonly data-strict="1"':''):'disabled'}><button type="button" class="txcalc" id="tCalc" title="Calculator" ${canAmt&&!payStrict?'':'disabled'}>${ic('grid',18)}</button></div><div id="tPad"></div>`,'txamt')}</div>
      <div class="ttabs"><button class="${tab==='post'?'on':''}" data-tt="post">Posting Information</button><button class="${tab==='bill'?'on':''}" data-tt="bill">Billing setup transfer</button></div>
      ${tab==='post'?`<div class="pinfo"><div><p>User Name: <b class="c1">*${esc(l.user)}</b></p><p>Date: <b class="c1">${fd(l.bd)}</b> Time: <b class="c1">${tm(l.time)}</b></p><p>Org. Date: <b class="c1">${fd(l.orgDate)}</b></p><p>Shift No.: <b class="c1">${esc(l.shiftName||'')}</b></p><p>System Ref#: <b class="c2">${l.sys} / ${B.internal}</b></p><p>Folio No: <span class="pillg">${l.folio}</span></p>${l.card?`<p>Card: <b>${esc(l.card.brand)} **** **** **** ${esc(l.card.last4)}</b> · exp ${esc(l.card.exp)} · ${esc(l.card.holder)}${user().isProv&&l.card.vault?' <button class="btn sm ghost" id="tCardFull">Show full number</button>':''}</p>`:'<p>Utility No.:</p>'}</div>
        <div>${mcx&&l.fc?`<p>Posted in: <b class="c2">${esc(curSym(l.fc))}${m2(Math.abs(l.fa))}</b> (${esc(l.fc)})${l.fc!==curMain()?` at 1 ${esc(l.fc)} = ${l.fr} ${esc(curMain())}`:''}</p>`:''}<p>Original Amount: <b class="c2">${cc(l.amt)}</b> <span class="c3">(${m2(sign*t.net)})</span></p><p>Service Charge: <b class="c4">${cc(sign*t.svc)}</b></p><p>${esc(H.set.taxName)} Amount: <b class="c4">${cc(sign*t.vat)}</b></p><p>Additional Tax: <b class="c4">0.00</b></p><p>Tax Code: ${l.vat?esc(H.set.taxName)+' '+H.set.vat+'%':'NON VAT'}</p><p>Tax Type: ${l.vat?'Inclusive':'—'}</p>
@@ -9484,7 +9492,8 @@ function transactionPopup(B,l,after){if(!l)return;
      ${blk?`<div class="lockbar sm">${esc(blk)}</div>`:locked?'<div class="sub">This line belongs to a closed day. Reference, amount and remark are locked. It can still be moved between folios and rooms; only the provider can change it.</div>':'<div class="sub">Posted wrong? Reference, amount and remark can be changed until Close Day. A wrong code or description needs a Correct post.</div>'}
      <div class="txbtns">${acts.join('')}${canAmt||canRef||canRem?'<button class="btn gold" id="tSave">Save changes</button>':''}${user().isProv?'<button class="btn purple" id="tPE">Provider: edit anything</button><button class="btn red" id="tPD">Provider: delete line</button>':''}<button class="btn txlog" id="tUL">${ic('log',15)} User Logs</button><button class="btn txlog" id="tPL">${ic('detail',15)} POS LOG</button></div></div>`;
     $$('[data-tt]',m).forEach(b=>b.onclick=()=>{tab=b.dataset.tt;paint()});
-    if($('#tCalc',m)&&canAmt)$('#tCalc',m).onclick=()=>calcPad($('#tPad',m),$('#tAmt',m));
+    if($('#tCalc',m)&&canAmt&&!payStrict)$('#tCalc',m).onclick=()=>calcPad($('#tPad',m),$('#tAmt',m));
+    $$('[data-strict]',m).forEach(i=>{let t=0;const say=ev=>{if(ev.type==='keydown'&&/^(Tab|Shift|Escape|Enter)$/.test(ev.key))return;if(Date.now()-t<1500)return;t=Date.now();toast(PAY_STRICT_MSG)};['focus','click','keydown','paste'].forEach(ev=>i.addEventListener(ev,say))});
     $('#tUL',m).onclick=()=>modal('User LOGs – line '+l.sys,`<table class="grid"><tr><th>When</th><th>User</th><th>Shift</th><th>Action</th></tr>${l.hist.map(h=>`<tr><td>${fdt(h.at)}</td><td>${esc(h.user)}</td><td>${esc(sh1(h.shift))}</td><td>${esc(h.a)}</td></tr>`).join('')}</table>`,{w:620});
     $('#tPL',m).onclick=()=>toast(TCODES.find(c=>c.code===l.code&&c.dept==='F&B')?'No POS is connected yet; this charge was posted at the front desk.':'This line did not come from a POS.');
     if($('#tCardFull',m))$('#tCardFull',m).onclick=()=>{const v=(DB.cardVault||[]).find(x=>x.id===l.card.vault);if(!v){toast('Card details not found.');return}provLog(`Viewed full card number for RSVN ${resOf(B).no} (…${l.card.last4})`);saveDB();$('#tCardFull',m).outerHTML=`<code class="seckey">${v.pan.replace(/(.{4})/g,'$1 ').trim()}</code>`};
@@ -9496,7 +9505,7 @@ function transactionPopup(B,l,after){if(!l)return;
       const ref=$('#tRef',m).value.trim(),rem=$('#tRm',m).value.trim();
       if(canRef&&ref!==l.ref){(isPay?grp:[l]).forEach(x=>x.ref=ref);ch.push('reference')}
       if(canRem&&rem!==(l.remark||'')){l.remark=rem;ch.push('remark')}
-      if(canAmt){const v=Math.abs(+String($('#tAmt',m).value).replace(/,/g,''));if(!(v>0)){toast('Enter an amount above 0.');return}const old=Math.abs(l.amt);
+      if(canAmt&&!payStrict){const v=Math.abs(+String($('#tAmt',m).value).replace(/,/g,''));if(!(v>0)){toast('Enter an amount above 0.');return}const old=Math.abs(l.amt);
         if(v!==old){if(isPay){if(!can('corrpay')){toast('You do not have permission to change payment amounts.');return}grp.forEach(x=>x.amt=x.amt<0?-v:v)}else l.amt=l.amt<0?-v:v;ch.push(`amount ${m2(old)} → ${m2(v)}`)}}
       if(!ch.length){toast('Nothing changed.');return}(isPay?grp:[l]).forEach(x=>x.hist.push({at:Date.now(),user:user().name,shift:s.name,a:'Edited: '+ch.join(', ')}));
       log(`Edited line ${l.sys} RSVN ${resOf(B).no}: ${ch.join(', ')}`,B.id);closeModal(m);after();toast('Transaction updated')};
