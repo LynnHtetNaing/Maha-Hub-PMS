@@ -12603,14 +12603,16 @@ VIEWS['profile.rates']=el=>{
 /* ================= Billing / Folio (Section 7) ================= */
 /* Billing / Folio: left search list (shared with Arrivals / Departures) + folio on the right */
 let BF={by:'room',q:'',sel:null};
+/* A guest who checked out stays in Billing / Folio (same title, Check in back where Check out was) until Close Day, or until another booking checks into that room. After that the folio is only in Folio Inquiry. The two pages work on their own: nothing jumps from one to the other. */
+const bfStays=b=>!!(b&&b.status==='out'&&!b.masterDummy&&b.room&&!closedBooking(b)&&!allBookings().some(x=>x.status==='inhouse'&&x.room===b.room&&x.id!==b.id));
 function billingSplit(el,id){
   if(id){BF.sel=id;const bb=bookingById(id);if(bb&&bb.room){BF.by='room';BF.q=bb.room}}
   const extra=BF.sel&&bookingById(BF.sel);const keep=extra&&extra.status!=='inhouse'?extra:null;
-  const rowsF=()=>{const a=allBookings().filter(b=>b.status==='inhouse'&&(!skipOcc(b)||houseAccount(b)));return keep?[keep].concat(a.filter(b=>b.id!==keep.id)):a};
+  const rowsF=()=>{const a=allBookings().filter(b=>(b.status==='inhouse'&&(!skipOcc(b)||houseAccount(b)))||bfStays(b));return keep?[keep].concat(a.filter(b=>b.id!==keep.id)):a};
   if(BF.sel&&!rowsF().find(b=>b.id===BF.sel))BF.sel=null;
   /* a checked-out folio is what Folio Inquiry is for, so the title says that even when opened straight here (Open folio, Close Day, ...) */
-  const title=(extra&&extra.status==='out')?'Folio Inquiry':'Billing / Folio';
-  el.innerHTML=cdBackBar()+pageHead(title,'<div class="bsrch" id="bfSearch"></div>','act')+'<div class="bfpane" id="bfPane"></div>';cdBackBind(el);
+  const title=(extra&&extra.status==='out'&&!bfStays(extra))?'Folio Inquiry':'Billing / Folio';
+  el.innerHTML=cdBackBar()+pageHead(title,'<div class="bsrch" id="bfSearch"></div>','act',title==='Billing / Folio')+'<div class="bfpane" id="bfPane"></div>';cdBackBind(el);
   bfSearchBar($('#bfSearch',el),rowsF,x=>{BF.sel=x;billingSplit(el)});
   const pane=$('#bfPane',el);if(BF.sel)folioPane(pane,BF.sel,()=>billingSplit(el));else pane.innerHTML='<div class="panel empty">Type a room number or guest name above, then press Search.</div>';
 }
@@ -12664,7 +12666,7 @@ function hkFolioView(el){
 VIEWS['rm.hkfolio']=(el)=>hkFolioView(el);
 /* the plain "Folio" menu item: if the last folio shown was a checked-out one kept on screen (opened from Folio Inquiry, Close Day, ...),
    clicking here with no booking named should drop it and start fresh, not stay stuck showing that same checked-out folio under its own title */
-VIEWS['bill.folio']=(el,id)=>{if(!id){const cur=BF.sel&&bookingById(BF.sel);if(cur&&cur.status!=='inhouse')BF.sel=null}billingSplit(el,id)};
+VIEWS['bill.folio']=(el,id)=>{if(!id){const cur=BF.sel&&bookingById(BF.sel);if(cur&&cur.status!=='inhouse'&&!bfStays(cur))BF.sel=null}billingSplit(el,id)};
 VIEWS['bill.open']=(el,id)=>billingSplit(el,id);
 let FI={by:'name',q:''};
 /* Folio Inquiry: checked-out folios as a list. A line opens the same Billing / Folio view used everywhere else (one step, not a read-only
