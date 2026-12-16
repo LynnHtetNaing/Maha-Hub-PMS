@@ -13045,7 +13045,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
   const codes=()=>allP().filter(c=>adv?!c.refund:(noBill?c.refund:true));
   const defAmt=()=>{const fb=folioBal(B,folio);if(cur&&cur.refund)return fb<0?m2(-fb):'';return fb>0?m2(fb):''};
   /* a payment is always the whole outstanding amount: the box cannot be edited, and trying to says so (a smaller amount is an Advance Payment) */
-  const bindStrict=sel=>{$$('[data-strict]',m).forEach(i=>{const say=ev=>{if(ev.type==='keydown'&&/^(Tab|Shift|Escape|Enter)$/.test(ev.key))return;const e=$(sel,m);if(e)e.textContent=PAY_STRICT_MSG};['focus','click','keydown','paste'].forEach(ev=>i.addEventListener(ev,say))})};
+  const bindStrict=()=>{$$('[data-strict]',m).forEach(i=>{let t=0;const say=ev=>{if(ev.type==='keydown'&&/^(Tab|Shift|Escape|Enter)$/.test(ev.key))return;if(Date.now()-t<1500)return;t=Date.now();toast(PAY_STRICT_MSG)};['click','keydown','paste'].forEach(ev=>i.addEventListener(ev,say))})};
   const paint=()=>{const inTab=codes().filter(c=>c.ptab===payTab),nPay=allP().filter(c=>c.ptab===payTab&&!c.refund).length,nRef=allP().filter(c=>c.ptab===payTab&&c.refund).length;const list=adv?inTab:inTab.filter(c=>!!c.refund===payRef);const card=g.card;const cardCode=card&&codes().find(c=>c.card===card.type&&!c.refund);
     const strictAmt=!adv&&!payRef&&!(cs&&cs.cur!==bCur(B));
     $('#pyB',m).innerHTML=`<div class="nitabs">${shownPayTabs().map(t=>`<button class="${t===payTab?'on':''}" data-pt="${esc(t)}">${esc(titleLabel(t,'p:'))}</button>`).join('')}</div>
@@ -13073,13 +13073,13 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
     if($('#pyPayT',m)){$('#pyPayT',m).onclick=()=>{if(noBill)return;save();mahaPayOn=false;payRef=false;paint()};$('#pyRefT',m).onclick=()=>{save();mahaPayOn=false;payRef=true;paint()}}
     $$('[data-pc]',m).forEach(b=>b.onclick=()=>pick(b.dataset.pc));
     if(mahaPayOn){
-      bindStrict('#mpErr');
+      bindStrict();
       $('#mpClose',m).onclick=()=>closeModal(m);
       $('#mpBack',m).onclick=()=>{mahaPayOn=false;paint()};
       initMahaPayPanel();
       return;
     }
-    bindStrict('#pyE');
+    bindStrict();
     if($('#pyDef',m))$('#pyDef',m).onclick=()=>{if(cardCode)pick(cardCode.code);else{const first=codes().find(c=>c.ptab==='CREDIT CARD'&&!c.refund);if(first)pick(first.code)}};
     $('#pyC',m).oninput=()=>{const q=$('#pyC',m).value.trim().toLowerCase();const ex=codes().find(c=>c.code===q);if(ex){pick(ex.code);return}
       const hits=q?codes().filter(c=>c.code.startsWith(q)||c.desc.toLowerCase().includes(q)).slice(0,8):[];
@@ -13137,7 +13137,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
     if(!(a0>0)){e.textContent='Enter an amount above 0.';return}
     const FX=cs&&!cur.refund?curPanelCalc(B,cs,a0):null;if(FX&&FX.error){e.textContent=FX.error;return}const a=FX?FX.folio:a0;
     if(cur.refund&&adv){e.textContent='Refunds are made with Payment, not Advance Payment.';return}
-    if(!adv&&!cur.refund&&!FX&&Math.abs(r2(a)-r2(folioBal(B,folio)))>0.004){e.textContent=PAY_STRICT_MSG;return}
+    if(!adv&&!cur.refund&&!FX&&Math.abs(r2(a)-r2(folioBal(B,folio)))>0.004){toast(PAY_STRICT_MSG);return}
     if(cur.refund){const prior=B.lines.filter(l=>(l.kind==='pay'||l.kind==='payrec')&&l.code===(cur.refFor||l.code)&&isLocked(l.bd)&&l.amt<0);
       if(!prior.length){e.textContent='A refund is for a payment from a closed day. For today, use Correct payment or Void payment on the transaction.';return}
       if(typeof needsApproval==='function'&&(needsApproval('refund')||!can('refund'))){queueApproval({noPerm:!can('refund'),action:'refund',kind:'refund',bookingId:B.id,title:`Refund ${cur.desc} ${m2(a)}`,code:cur.code,amt:a,folio,remark:$('#pyM',m).value.trim(),ref:$('#pyR',m).value.trim(),desc:$('#pyD',m).value.trim()||cur.desc});closeModal(m);after();if(!can('refund'))askNotice('Refund');return}}
