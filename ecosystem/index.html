@@ -30,6 +30,7 @@
 <script src="/brand/maha/maha-loader.js"></script>
 <script src="/brand/maha/maha-otp.js"></script>
 <script src="/brand/maha/maha-admin-mfa.js"></script>
+<script src="/brand/maha/maha-billdoc.js"></script>
 <style>html{-webkit-tap-highlight-color:transparent}
 /* default to light native form controls (text inputs, scrollbars) - without this, a browser/OS set to Dark paints
    inputs with its own dark UA colours regardless of our own CSS, which is exactly what made the lock screen,
@@ -14025,6 +14026,47 @@ function bindPicker(el){const s=$('#pvH',el);if(s)s.onchange=()=>{H=DB.hotels[s.
 const PBILL_PID={};let PB_TAB='overview';
 const PB_KINDS={quote:'Quote',subscription:'Subscription',invoice:'Invoice',payment:'Payment'};
 const PB_STATUS={quote:['open','accepted','declined','void'],subscription:['active','ended','void'],invoice:['open','paid','void'],payment:['paid','open','void']};
+/* ---------- Invoice and Receipt pages (Non-VAT hotels), and mailing them to the hotel's billing email ----------
+   The pages come from the shared brand/maha/maha-billdoc.js (the same design as the CRM invoice). The invoice number is given by the database (one count across every hotel);
+   the receipt number (N-RCT-...) and the date on the red RECEIVED stamp are given by the database the moment the invoice turns Paid.
+   Mail goes through the maha-billing-mail function to the Billing email saved on Hotel Billing (usually the owner of the account). */
+let BILL_SIG;
+async function billSig(ctx){if(BILL_SIG!==undefined)return BILL_SIG;let v='';try{const r=await ctx.call('maha_crm_signature?select=image&id=eq.1');v=(r&&r[0]&&r[0].image)||''}catch(e){}BILL_SIG=(window.MahaBillDoc&&MahaBillDoc.sigOk(v))?v:'';return BILL_SIG}
+const BILL_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const billMon=d=>{const p=String(d||'').split('-');return BILL_MON[(+p[1]||1)-1]+' '+p[0]};
+const billMailOk=v=>/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(v||'').trim());
+const billIsNv=r=>r&&r.kind==='invoice'&&r.tax_mode==='nvat';
+async function billDocData(h,ctx,row,auto){
+  const S=h.set||{},NV=DB.nonvat||{},sp=subDocSpan(row,h),end=addD(sp.t,1);let m=0;while(subAddMonths(sp.f,m+1)<=end)m++;m=m||1;
+  const dl=row.details&&Array.isArray(row.details.lines)&&row.details.lines.length;
+  const lines=dl?row.details.lines.map(l=>({desc:String(l.desc||''),amount:+l.amount||0})):[{desc:'PMS '+m+' Month'+(m===1?'':'s')+' for ('+(S.name||h.code)+') from '+billMon(sp.f)+' - '+billMon(sp.t),amount:+row.amount||0}];
+  const due=row.due_date||addD(row.doc_date,15);
+  return {no:row.no,date:row.doc_date,creditDays:Math.max(0,diff(row.doc_date,due)),due,cur:row.currency||'THB',total:+row.amount||0,lines,
+    billName:S.legal||S.name||h.code,billAddr:S.addr||'',billTax:S.taxId||'',bank:{bank:NV.bank||'',accNo:NV.accNo||'',accName:NV.accName||''},sig:await billSig(ctx),
+    receiptNo:row.receipt_no||'',paidDate:row.receipt_date||String(row.paid_at||'').slice(0,10)||row.doc_date,forNo:row.no,method:'Bank transfer',auto:!!auto}}
+const billDocHtml=(kind,d)=>kind==='receipt'?MahaBillDoc.receiptHTML(d):MahaBillDoc.invoiceHTML(d);
+function billDocOpen(h,ctx,row,kind){
+  const w=window.open('','_blank');if(!w){toast('Allow pop-ups to open the '+kind+'.');return}
+  billDocData(h,ctx,row,true).then(d=>{w.document.open();w.document.write(billDocHtml(kind,d));w.document.close()}).catch(e=>{try{w.close()}catch(x){}toast('The '+kind+' could not be opened: '+e.message)})}
+const BILL_MAIL_ERR={forbidden:'Only the provider can send billing mail.',too_many:'Too many mails this hour. Try again later.',not_configured:'Mail is not switched on yet.',property_not_found:'The hotel was not found in the cloud.',doc_too_large:'The page is too large to send.'};
+/* sends the invoice or the receipt of one row to the hotel's Billing email; quiet = no message when there is no email (an automatic send) */
+async function billDocMail(h,ctx,row,kind,quiet){
+  const to=String((h.set&&h.set.billingEmail)||'').trim();
+  if(!billMailOk(to)){if(!quiet)toast('Add the Billing email first (Hotel Billing, Billing email).');return false}
+  if(!billIsNv(row)||(kind==='receipt'&&!row.receipt_no))return false;
+  try{const t=await MahaAuth.fresh();if(!t)throw new Error('Sign in again.');
+    const d=await billDocData(h,ctx,row,false),title=(kind==='receipt'?'Receipt ':'Invoice ')+(kind==='receipt'?row.receipt_no:row.no);
+    const res=await fetch(MahaAuth.base()+'/functions/v1/maha-billing-mail',{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify({property_code:h.code,to,kind,doc:{title,html:billDocHtml(kind,d)}})});
+    let o=null;try{o=await res.json()}catch(e){}
+    if(!res.ok||!o||o.sent!==1)throw new Error(BILL_MAIL_ERR[o&&o.error]||'The mail could not be sent.');
+    await ctx.call('maha_billing_docs?id=eq.'+row.id,{method:'PATCH',body:JSON.stringify(kind==='receipt'?{receipt_sent_at:new Date().toISOString()}:{invoice_sent_at:new Date().toISOString()})}).catch(()=>{});
+    provLog('Billing: '+title+' emailed for hotel '+h.code);return true
+  }catch(e){if(!quiet)toast(e.message);return false}}
+/* after invoices turn Paid by any route: email each new receipt (only the ones not sent yet) */
+async function billAutoReceipts(h,ids){
+  if(!h||!ids||!ids.length||!billMailOk(h.set&&h.set.billingEmail))return;
+  try{const ctx=await provBillCtx(h),rows=await ctx.call('maha_billing_docs?select=*&property_id=eq.'+ctx.pid+'&id=in.('+ids.join(',')+')');
+    for(const r of rows||[])if(billIsNv(r)&&r.receipt_no&&!r.receipt_sent_at)await billDocMail(h,ctx,r,'receipt',true)}catch(e){}}
 async function provBillCtx(h){
   if(!MahaAuth.on())throw new Error('Billing needs the cloud sign-in, which is off on this copy.');
   const t=await MahaAuth.fresh();if(!t)throw new Error('Sign in again to use Billing.');
@@ -14039,7 +14081,9 @@ function provSubCard(box,h){
     <div class="btns" style="justify-content:flex-start;align-items:center;gap:8px"><input type="date" id="pbD" value="${esc(sd||'')}" style="max-width:170px"><button type="button" class="btn sm gold" id="pbSave">Save date</button><button type="button" class="btn sm ghost" id="pbClr">Clear date</button></div>
     <label class="chk mt"><input type="checkbox" id="pbRecChg" ${h.set.recurringCharge?'checked':''}> Recurring charge - ${HOTEL_WARN_DAYS} days before this date, auto-create the next invoice so the hotel can Pay with Maha Pay itself. Never charges a card by itself.</label>
     <div class="f mt" style="max-width:220px"><span>Billing period</span><select id="pbRecPeriod">${Object.keys(RECURRING_PERIODS).map(k=>opt(k,RECURRING_PERIODS[k][0],h.set.recurringPeriod||'m12')).join('')}</select></div>
-    <p class="sub">Once that renewal invoice is marked paid, the subscription date itself moves forward by this period and the cycle repeats - never before it is paid.</p>`;
+    <p class="sub">Once that renewal invoice is marked paid, the subscription date itself moves forward by this period and the cycle repeats - never before it is paid.</p>
+    <div class="f mt" style="max-width:440px"><span>Billing email (the owner of the account)</span><div class="btns" style="justify-content:flex-start;align-items:center;gap:8px;flex-wrap:nowrap"><input type="email" id="pbMail" autocapitalize="none" maxlength="254" value="${esc(h.set.billingEmail||'')}" placeholder="${esc(h.set.email||'owner@hotel.com')}"><button type="button" class="btn sm gold" id="pbMailSave">Save</button></div></div>`;
+  $('#pbMailSave',box).onclick=()=>{const v=$('#pbMail',box).value.trim().toLowerCase();if(v&&!billMailOk(v)){toast('This is not a valid email address.');return}if(v)h.set.billingEmail=v;else delete h.set.billingEmail;provLog('Billing email '+(v?'saved':'cleared')+' for hotel '+h.code);saveDB();toast(v?'Billing email saved.':'Billing email cleared.')};
   const done=(msg)=>{saveDB();render();toast(msg)};
   hotelTaxSwitchBind(box,h,()=>render());
   $$('[data-pbe]',box).forEach(b=>b.onclick=()=>{const base=h.set.subUntil&&h.set.subUntil>iso(new Date())?P(h.set.subUntil):P(iso(new Date()));base.setMonth(base.getMonth()+(+b.dataset.pbe));const v=iso(base);h.set.subUntil=v;delete h.set.subRevokedAt;provLog('Subscription of hotel '+h.code+' extended to '+fd(v));done(h.code+' subscription extended to '+fd(v)+'.')});
@@ -14060,7 +14104,9 @@ async function recurringAutoInvoice(h){
     if(h.set.recurringInvoicedFor&&h.set.recurringInvoicedFor===h.set.subUntil){
       const ctx0=await provBillCtx(h);
       const prevNo='AUTO-'+h.code+'-'+h.set.recurringInvoicedFor.replace(/-/g,'');
-      const prev=await ctx0.call('maha_billing_docs?select=status&property_id=eq.'+ctx0.pid+'&kind=eq.invoice&no=eq.'+encodeURIComponent(prevNo));
+      /* the database gives every invoice its own number, so the renewal invoice is found by the period it covers (the AUTO- number is only a fallback for older records) */
+      let prev=await ctx0.call('maha_billing_docs?select=status&property_id=eq.'+ctx0.pid+'&kind=eq.invoice&period_from=eq.'+addD(h.set.recurringInvoicedFor,1)+'&note=like.'+encodeURIComponent('Recurring charge*')+'&order=created_at.desc&limit=1');
+      if(!(prev&&prev[0]))prev=await ctx0.call('maha_billing_docs?select=status&property_id=eq.'+ctx0.pid+'&kind=eq.invoice&no=eq.'+encodeURIComponent(prevNo));
       if(prev&&prev[0]&&prev[0].status==='paid'){
         const months=(RECURRING_PERIODS[h.set.recurringPeriod]||RECURRING_PERIODS.m12)[1];
         const base=P(h.set.subUntil);base.setMonth(base.getMonth()+months);const nv=iso(base);
@@ -14075,7 +14121,7 @@ async function recurringAutoInvoice(h){
   try{
     const ctx=await provBillCtx(h);
     const no='AUTO-'+h.code+'-'+h.set.subUntil.replace(/-/g,'');
-    const dup=await ctx.call('maha_billing_docs?select=id&property_id=eq.'+ctx.pid+'&kind=eq.invoice&no=eq.'+encodeURIComponent(no));
+    const dup=await ctx.call('maha_billing_docs?select=id&property_id=eq.'+ctx.pid+'&kind=eq.invoice&or=(no.eq.'+encodeURIComponent(no)+',and(period_from.eq.'+addD(h.set.subUntil,1)+',note.like.'+encodeURIComponent('Recurring charge*')+'))');
     if(dup&&dup.length){h.set.recurringInvoicedFor=h.set.subUntil;saveDB();return}
     /* the same amount and currency already on record for this hotel - the latest Subscription document if there is
        one, else the latest Invoice (many hotels are billed as a plain invoice, never a "subscription" document) */
@@ -14088,7 +14134,8 @@ async function recurringAutoInvoice(h){
     if(!basis||!(+basis.amount>0)){provLog('Recurring charge: no subscription or invoice amount on record for '+h.code+' - nothing auto-created yet. Add one first.');return}
     /* the new invoice covers the next billing period, starting the day after the current subscription date */
     const pf=addD(h.set.subUntil,1),pt=addD(subAddMonths(pf,subMonthsOf(h)),-1);
-    await ctx.call('maha_billing_docs',{method:'POST',body:JSON.stringify({property_id:ctx.pid,kind:'invoice',tax_mode:hotelTaxMode(h),period_from:pf,period_to:pt,no,doc_date:iso(new Date()),due_date:h.set.subUntil,amount:+basis.amount,currency:(basis.currency||h.set.cur||'USD').toUpperCase(),status:'open',note:'Recurring charge - renewal due '+fd(h.set.subUntil)})});
+    const made=await ctx.call('maha_billing_docs',{method:'POST',body:JSON.stringify({property_id:ctx.pid,kind:'invoice',tax_mode:hotelTaxMode(h),period_from:pf,period_to:pt,no,doc_date:iso(new Date()),due_date:h.set.subUntil,amount:+basis.amount,currency:(basis.currency||h.set.cur||'USD').toUpperCase(),status:'open',note:'Recurring charge - renewal due '+fd(h.set.subUntil)})});
+    if(made&&made[0]&&billIsNv(made[0]))billDocMail(h,ctx,made[0],'invoice',true);
     h.set.recurringInvoicedFor=h.set.subUntil;provLog('Recurring charge: invoice '+no+' auto-created for hotel '+h.code+' ('+m2(+basis.amount)+' '+(basis.currency||'').toUpperCase()+')');saveDB()
   }catch(e){}
 }
@@ -14122,10 +14169,10 @@ function provBillForm(h,ctx,kind,row,after){
     const body={kind,...(inv&&!row?{tax_mode:hotelTaxMode(h)}:{no}),doc_date:$('#pfD',m).value||iso(new Date()),due_date:$('#pfU',m)?($('#pfU',m).value||null):null,period_from:sub?($('#pfF',m).value||null):null,period_to:sub?($('#pfT',m).value||null):null,amount:+$('#pfA',m).value||0,currency:($('#pfC',m).value||'USD').toUpperCase(),paid_for:$('#pfP',m)?($('#pfP',m).value.trim()||null):null,note:$('#pfO',m).value.trim()||null,status:$('#pfS',m).value};
     if(kind==='quote'){const its=[...m.querySelectorAll('#pfQi .qirow')].map(r=>({name:r.querySelector('[data-q=name]').value.trim(),sub:r.querySelector('[data-q=sub]').value.trim(),cad:r.querySelector('[data-q=cad]').value,amt:+r.querySelector('[data-q=amt]').value||0})).filter(i=>i.name);const tm=quoteTermsFromText($('#pfTm',m).value);body.details={items:its,terms:tm};if(its.length)body.amount=Math.round(its.reduce((a,i)=>a+i.amt,0)*100)/100}
     if(sub&&!body.period_to){$('#pfE',m).textContent='Choose the period end date.';return}
-    try{let gotNo=no;if(row)await ctx.call('maha_billing_docs?id=eq.'+row.id,{method:'PATCH',body:JSON.stringify(body)});else{const made=await ctx.call('maha_billing_docs',{method:'POST',body:JSON.stringify(Object.assign({property_id:ctx.pid},body))});gotNo=(made&&made[0]&&made[0].no)||no}
+    try{let gotNo=no,made0=null;if(row)await ctx.call('maha_billing_docs?id=eq.'+row.id,{method:'PATCH',body:JSON.stringify(body)});else{const made=await ctx.call('maha_billing_docs',{method:'POST',body:JSON.stringify(Object.assign({property_id:ctx.pid},body))});made0=made;gotNo=(made&&made[0]&&made[0].no)||no}
       if(kind==='payment'&&body.paid_for&&body.status==='paid'){try{await ctx.call('maha_billing_docs?property_id=eq.'+ctx.pid+'&kind=eq.invoice&no=eq.'+encodeURIComponent(body.paid_for),{method:'PATCH',body:JSON.stringify({status:'paid'})})}catch(x){}}
       if(sub&&body.status==='active'){h.set.subUntil=body.period_to;delete h.set.subRevokedAt;saveDB()}
-      provLog('Billing: '+PB_KINDS[kind].toLowerCase()+' '+gotNo+(row?' updated':' added')+' for hotel '+h.code);if(inv&&!row)toast('Tax Invoice '+gotNo+' issued');closeModal(m);after()}catch(x){$('#pfE',m).textContent='Could not save: '+x.message}}}
+      provLog('Billing: '+PB_KINDS[kind].toLowerCase()+' '+gotNo+(row?' updated':' added')+' for hotel '+h.code);if(inv&&!row)toast('Tax Invoice '+gotNo+' issued');closeModal(m);after();if(inv&&!row&&body.status==='open'&&body.tax_mode==='nvat'){const nr=Array.isArray(made0)?made0[0]:null;if(nr)billDocMail(h,ctx,nr,'invoice',true).then(ok=>{if(ok){toast('Invoice '+gotNo+' emailed to '+h.set.billingEmail);after()}})}}catch(x){$('#pfE',m).textContent='Could not save: '+x.message}}}
 async function provBillRecords(box,h){
   const TABS=[['overview','Overview'],['quote','Quotes'],['subscription','Subscriptions'],['invoice','Invoices'],['payment','Payments Made'],['statements','Statements']];
   box.innerHTML='<h3>Billing records</h3><p class="sub">Loading...</p>';let ctx,rows=[];
@@ -14134,21 +14181,24 @@ async function provBillRecords(box,h){
   let files=[];try{files=await ctx.call('maha_billing_files?select=doc_id&property_id=eq.'+ctx.pid)}catch(e){}
   const fc=id=>files.filter(f=>f.doc_id===id).length;
   const of=k=>rows.filter(d=>d.kind===k),redraw=()=>provBillRecords(box,h);
-  const act=r=>`<td class="nowrap"><button class="btn sm ghost" data-fl="${r.id}">Files${fc(r.id)?' ('+fc(r.id)+')':''}</button> ${r.kind==='invoice'&&r.status==='open'?`<button class="btn sm ghost" data-mp="${r.id}">Mark paid</button> `:''}<button class="btn sm ghost" data-ed="${r.id}">Edit</button> <button class="btn sm red" data-dl="${r.id}">Delete</button></td>`;
+  const act=r=>`<td class="nowrap"><button class="btn sm ghost" data-fl="${r.id}">Files${fc(r.id)?' ('+fc(r.id)+')':''}</button> ${r.kind==='invoice'&&r.status==='open'?`<button class="btn sm ghost" data-mp="${r.id}">Mark paid</button> `:''}<button class="btn sm ghost" data-ed="${r.id}">Edit</button> <button class="btn sm red" data-dl="${r.id}">Delete</button>${billIsNv(r)?` <button class="btn sm ghost" data-bd="inv:${r.id}">Invoice PDF</button> <button class="btn sm ghost" data-bm="inv:${r.id}">${r.invoice_sent_at?'Resend invoice':'Email invoice'}</button>${r.receipt_no?` <button class="btn sm ghost" data-bd="rcp:${r.id}">Receipt PDF</button> <button class="btn sm ghost" data-bm="rcp:${r.id}">${r.receipt_sent_at?'Resend receipt':'Email receipt'}</button>`:''}`:''}</td>`;
   const tbl=(cols,list)=>`<div style="overflow-x:auto"><table class="grid"><tr>${cols.map(c=>`<th${c[2]?' class="n"':''}>${c[0]}</th>`).join('')}<th></th></tr>${list.map(r=>`<tr>${cols.map(c=>`<td${c[2]?' class="n"':''}>${c[1](r)}</td>`).join('')}${act(r)}</tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="empty">Nothing here yet.</td></tr>`}</table></div>`;
   let body='';
   if(PB_TAB==='overview'){const cur={};rows.forEach(d=>{const c=cur[d.currency]||(cur[d.currency]={due:0,n:0,credit:0});if(d.kind==='invoice'&&d.status==='open'){c.due+=+d.amount;c.n++}if(d.kind==='payment'&&d.status==='open')c.credit+=+d.amount});const last=of('payment').filter(d=>d.status!=='void')[0],ks=Object.keys(cur);
     body=`<p class="sub">What the hotel sees on its Overview page.</p>${ks.length?`<table class="grid"><tr><th>Currency</th><th class="n">Available credits</th><th class="n">Balance payable</th></tr>${ks.map(c=>`<tr><td>${esc(c)}</td><td class="n">${billMoney(cur[c].credit,c)}</td><td class="n">${billMoney(cur[c].due,c)} (${cur[c].n} invoice${cur[c].n===1?'':'s'})</td></tr>`).join('')}</table>`:'<p class="sub">No balance yet.</p>'}<p style="margin:12px 0 0">Last payment: ${last?`<b>${billMoney(last.amount,last.currency)}</b> &middot; ${fd(last.doc_date)} &middot; ${esc(last.no)}${last.paid_for?' &middot; for '+esc(last.paid_for):''}`:'none yet'}</p>`}
   else if(PB_TAB==='statements'){const bal={};const ev=rows.filter(d=>(d.kind==='invoice'||d.kind==='payment')&&d.status!=='void').sort((a,b)=>a.doc_date<b.doc_date?-1:a.doc_date>b.doc_date?1:a.created_at<b.created_at?-1:1).map(d=>{bal[d.currency]=(bal[d.currency]||0)+(d.kind==='invoice'?+d.amount:-d.amount);return Object.assign({},d,{run:bal[d.currency]})}).reverse();
     body=`<p class="sub">Invoices and payments in date order, as the hotel sees them.</p><div style="overflow-x:auto"><table class="grid"><tr><th>Date</th><th>Type</th><th>No.</th><th class="n">Charged</th><th class="n">Paid</th><th class="n">Balance</th></tr>${ev.map(r=>`<tr><td>${fd(r.doc_date)}</td><td>${r.kind==='invoice'?'Invoice':'Payment'}</td><td>${esc(r.no)}</td><td class="n">${r.kind==='invoice'?billMoney(r.amount,r.currency):''}</td><td class="n">${r.kind==='payment'?billMoney(r.amount,r.currency):''}</td><td class="n">${billMoney(r.run,r.currency)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nothing here yet.</td></tr>'}</table></div>`}
-  else{const k=PB_TAB;const cols={quote:[['Quote #',r=>esc(r.no)],['Date',r=>fd(r.doc_date)],['Valid until',r=>r.due_date?fd(r.due_date):'-'],['Status',r=>billPill(r.status)],['Amount',r=>billMoney(r.amount,r.currency),1]],subscription:[['Plan',r=>esc(r.no)],['From',r=>r.period_from?fd(r.period_from):'-'],['Until',r=>r.period_to?fd(r.period_to):'-'],['Status',r=>billPill(r.status)],['Amount',r=>billMoney(r.amount,r.currency),1],['Note',r=>esc(r.note||'')]],invoice:[['Invoice #',r=>esc(r.no)],['Date',r=>fd(r.doc_date)],['Due',r=>r.due_date?fd(r.due_date):'-'],['Status',r=>billPill(r.status)],['Amount',r=>billMoney(r.amount,r.currency),1]],payment:[['Payment #',r=>esc(r.no)],['Date',r=>fd(r.doc_date)],['Paid for',r=>esc(r.paid_for||'-')],['Status',r=>billPill(r.status)],['Amount',r=>billMoney(r.amount,r.currency),1]]}[k];
+  else{const k=PB_TAB;const cols={quote:[['Quote #',r=>esc(r.no)],['Date',r=>fd(r.doc_date)],['Valid until',r=>r.due_date?fd(r.due_date):'-'],['Status',r=>billPill(r.status)],['Amount',r=>billMoney(r.amount,r.currency),1]],subscription:[['Plan',r=>esc(r.no)],['From',r=>r.period_from?fd(r.period_from):'-'],['Until',r=>r.period_to?fd(r.period_to):'-'],['Status',r=>billPill(r.status)],['Amount',r=>billMoney(r.amount,r.currency),1],['Note',r=>esc(r.note||'')]],invoice:[['Invoice #',r=>esc(r.no)],['Date',r=>fd(r.doc_date)],['Due',r=>r.due_date?fd(r.due_date):'-'],['Status',r=>billPill(r.status)],['Receipt #',r=>r.receipt_no?esc(r.receipt_no):'-'],['Amount',r=>billMoney(r.amount,r.currency),1]],payment:[['Payment #',r=>esc(r.no)],['Date',r=>fd(r.doc_date)],['Paid for',r=>esc(r.paid_for||'-')],['Status',r=>billPill(r.status)],['Amount',r=>billMoney(r.amount,r.currency),1]]}[k];
     body=`<div class="btns" style="justify-content:flex-start;margin:0 0 8px"><button type="button" class="btn gold sm" id="pbAdd">Add ${PB_KINDS[k].toLowerCase()}</button></div>${tbl(cols,of(k))}`}
   box.innerHTML=`<h3>Billing records</h3><p class="sub">Everything here shows on the hotel's Backend &gt; Billing pages.</p><div class="btns" style="justify-content:flex-start;flex-wrap:wrap;margin:0 0 12px">${TABS.map(t=>`<button type="button" class="btn sm ${PB_TAB===t[0]?'gold':'ghost'}" data-pbt="${t[0]}">${t[1]}</button>`).join('')}</div>${body}`;
   $$('[data-pbt]',box).forEach(b=>b.onclick=()=>{PB_TAB=b.dataset.pbt;redraw()});
   if($('#pbAdd',box))$('#pbAdd',box).onclick=()=>provBillForm(h,ctx,PB_TAB,null,redraw);
   $$('[data-fl]',box).forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.fl);if(r)provBillFiles(h,ctx,r,redraw)});
   $$('[data-ed]',box).forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.ed);if(r)provBillForm(h,ctx,r.kind,r,redraw)});
-  $$('[data-mp]',box).forEach(b=>b.onclick=async()=>{try{await ctx.call('maha_billing_docs?id=eq.'+b.dataset.mp,{method:'PATCH',body:JSON.stringify({status:'paid'})});provLog('Billing: invoice marked paid for hotel '+h.code);redraw()}catch(e){toast('Could not save: '+e.message)}});
+  $$('[data-mp]',box).forEach(b=>b.onclick=async()=>{try{const out=await ctx.call('maha_billing_docs?id=eq.'+b.dataset.mp,{method:'PATCH',body:JSON.stringify({status:'paid'})});provLog('Billing: invoice marked paid for hotel '+h.code);redraw();
+    const pr=out&&out[0];if(billIsNv(pr)&&pr.receipt_no){const ok=await billDocMail(h,ctx,pr,'receipt',true);toast(ok?'Receipt '+pr.receipt_no+' emailed to '+h.set.billingEmail:'Receipt '+pr.receipt_no+' made. Add the Billing email to send it.');redraw()}}catch(e){toast('Could not save: '+e.message)}});
+  $$('[data-bd]',box).forEach(b=>b.onclick=()=>{const p=b.dataset.bd.split(':'),r=rows.find(x=>x.id===p[1]);if(r)billDocOpen(h,ctx,r,p[0]==='rcp'?'receipt':'invoice')});
+  $$('[data-bm]',box).forEach(b=>b.onclick=async()=>{const p=b.dataset.bm.split(':'),r=rows.find(x=>x.id===p[1]);if(!r)return;b.disabled=true;const k=p[0]==='rcp'?'receipt':'invoice',ok=await billDocMail(h,ctx,r,k,false);if(ok){toast((k==='receipt'?'Receipt':'Invoice')+' emailed to '+h.set.billingEmail);redraw()}else b.disabled=false});
   $$('[data-dl]',box).forEach(b=>b.onclick=async()=>{if(!await dlgConfirm('Delete this billing record?'))return;try{await ctx.call('maha_billing_docs?id=eq.'+b.dataset.dl,{method:'DELETE'});provLog('Billing: record deleted for hotel '+h.code);redraw()}catch(e){toast('Could not delete: '+e.message)}})}
 /* Two clearly separate blocks: the hotel's subscription date, then its billing ledger. Each person's own access
    term is admin'd under People & access (set.users / the Hotels list Access action) - not repeated here. */
@@ -14208,7 +14258,7 @@ VIEWS['prov.nonvat']=el=>{
       try{for(const id of r.doc_ids)await patch('maha_billing_docs?id=eq.'+id,{status:'paid',paid_for:'Bank transfer'});
         for(const x of same(r))await patch('maha_billing_slips?id=eq.'+x.id,{status:'paid',handled_at:new Date().toISOString()});
         const parts=r.group_id?(r.property_ids||[]).map(i=>props.find(q=>q.id===i)).filter(Boolean):[{id:r.property_id,property_code:p.property_code}];
-        for(const q of parts){const hh=DB.hotels&&DB.hotels[q.property_code];if(hh)subApplyPaid(hh,docs.filter(d=>r.doc_ids.includes(d.id)&&(!r.group_id||d.property_id===q.id)),true)}
+        for(const q of parts){const hh=DB.hotels&&DB.hotels[q.property_code];if(hh){subApplyPaid(hh,docs.filter(d=>r.doc_ids.includes(d.id)&&(!r.group_id||d.property_id===q.id)),true);billAutoReceipts(hh,docs.filter(d=>r.doc_ids.includes(d.id)&&(!r.group_id||d.property_id===q.id)).map(d=>d.id))}}
         provLog('Billing: payment confirmed for '+(r.group_id?'a chain of '+(r.property_ids||[]).length+' hotels':'hotel '+(p.property_code||'')));toast('Confirmed.');VIEWS['prov.nonvat'](el);provClaimsRefresh()}catch(e){toast('Could not save: '+e.message)}});
     $$('[data-sr]',box).forEach(b=>b.onclick=async()=>{const r=rows.find(x=>x.id===b.dataset.sr);if(!r)return;const p=r.maha_properties||{};
       const why=await dlgAsk('Why was the payment not received? The hotel sees this reason and the payment window comes back.','No payment found for this amount.');if(why==null)return;
