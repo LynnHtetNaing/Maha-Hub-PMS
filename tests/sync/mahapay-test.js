@@ -82,7 +82,8 @@ T('the MAHA PAY tile is one title under Credit Card, not repeated under every pa
 T('Recurring charge now has a billing period (Monthly / 3 months / 6 months / Annually), and the subscription date only rolls forward to the next period once the renewal invoice this hotel paid itself is actually marked paid - never just because it was created',
   pms.includes("const RECURRING_PERIODS={m1:['Monthly',1],m3:['Every 3 months',3],m6:['Every 6 months',6],m12:['Annually',12]};") &&
   pms.includes('id="pbRecPeriod"') &&
-  pms.includes("const prev=await ctx0.call('maha_billing_docs?select=status&property_id=eq.'+ctx0.pid+'&kind=eq.invoice&no=eq.'+encodeURIComponent(prevNo));") &&
+  pms.includes("let prev=await ctx0.call('maha_billing_docs?select=status&property_id=eq.'+ctx0.pid+'&kind=eq.invoice&period_from=eq.'+addD(h.set.recurringInvoicedFor,1)") &&
+  pms.includes("prev=await ctx0.call('maha_billing_docs?select=status&property_id=eq.'+ctx0.pid+'&kind=eq.invoice&no=eq.'+encodeURIComponent(prevNo));") &&
   pms.includes("if(prev&&prev[0]&&prev[0].status==='paid'){") &&
   pms.includes("const months=(RECURRING_PERIODS[h.set.recurringPeriod]||RECURRING_PERIODS.m12)[1];"));
 

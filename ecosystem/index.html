@@ -14258,7 +14258,7 @@ VIEWS['prov.nonvat']=el=>{
       try{for(const id of r.doc_ids)await patch('maha_billing_docs?id=eq.'+id,{status:'paid',paid_for:'Bank transfer'});
         for(const x of same(r))await patch('maha_billing_slips?id=eq.'+x.id,{status:'paid',handled_at:new Date().toISOString()});
         const parts=r.group_id?(r.property_ids||[]).map(i=>props.find(q=>q.id===i)).filter(Boolean):[{id:r.property_id,property_code:p.property_code}];
-        for(const q of parts){const hh=DB.hotels&&DB.hotels[q.property_code];if(hh){const ds=docs.filter(d=>r.doc_ids.includes(d.id)&&(!r.group_id||d.property_id===q.id));subApplyPaid(hh,ds,true);billAutoReceipts(hh,ds.map(d=>d.id))}}
+        for(const q of parts){const hh=DB.hotels&&DB.hotels[q.property_code];if(hh){subApplyPaid(hh,docs.filter(d=>r.doc_ids.includes(d.id)&&(!r.group_id||d.property_id===q.id)),true);billAutoReceipts(hh,docs.filter(d=>r.doc_ids.includes(d.id)&&(!r.group_id||d.property_id===q.id)).map(d=>d.id))}}
         provLog('Billing: payment confirmed for '+(r.group_id?'a chain of '+(r.property_ids||[]).length+' hotels':'hotel '+(p.property_code||'')));toast('Confirmed.');VIEWS['prov.nonvat'](el);provClaimsRefresh()}catch(e){toast('Could not save: '+e.message)}});
     $$('[data-sr]',box).forEach(b=>b.onclick=async()=>{const r=rows.find(x=>x.id===b.dataset.sr);if(!r)return;const p=r.maha_properties||{};
       const why=await dlgAsk('Why was the payment not received? The hotel sees this reason and the payment window comes back.','No payment found for this amount.');if(why==null)return;
