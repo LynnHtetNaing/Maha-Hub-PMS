@@ -7,11 +7,11 @@
 //   - a no-reply mail from the Maha Hub brand; each send is recorded in maha_pms_mail_log (who, to whom, which document, the result); at most 60 mails an hour per person.
 // Secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, BREVO_API_KEY (the same ones pms-send-mail uses).
 // Optional: PMS_MAIL_FROM (default noreply@maha-hub.com), PMS_MAIL_FROM_NAME (default Maha Hub), PMS_DOC_BASE (default https://crm.maha-hub.com/d/), MAHA_ALLOWED_ORIGIN.
-// Deploy with JWT verification off (--no-verify-jwt): the function checks the signed-in person itself.
+// One self-contained file: it can be pasted into Supabase > Edge Functions > Deploy a new function (Via Editor), with "Verify JWT" switched OFF: the function checks the signed-in person itself.
 // Never log addresses, subjects, message text or keys.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { esc } from "../_shared/confirmation-mail.ts";
+const esc = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const ALLOWED_ORIGINS = [...new Set([
   "https://maha-hub.com", "https://www.maha-hub.com", "https://solutions.maha-hub.com", "https://pms.maha-hub.com", "https://console.maha-hub.com",
