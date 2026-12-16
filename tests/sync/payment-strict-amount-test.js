@@ -1,0 +1,12 @@
+/* PMS payment window: a payment is always the whole outstanding amount; the amount cannot be edited, and trying to says to use Advance Payment */
+const fs = require('fs'), path = require('path');
+const pms = fs.readFileSync(path.join(__dirname, '../../ecosystem/index.html'), 'utf8');
+let fail = 0; const T = (n, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fail++; };
+T('one message for every place: full amount, a smaller amount is an Advance Payment', pms.includes("const PAY_STRICT_MSG='A payment is always for the full outstanding amount. To take a smaller amount, use Advance Payment instead.';"));
+T('the Payment window locks the amount box and the calculator (not for Advance Payment, Refund or another paying currency)', pms.includes("const strictAmt=!adv&&!payRef&&!(cs&&cs.cur!==bCur(B));") && pms.includes("id=\"pyA\" class=\"n niamt\" inputmode=\"decimal\" placeholder=\"0.00\" value=\"${cs&&cs.cur!==bCur(B)?'':defAmt()}\" ${strictAmt?'readonly data-strict=\"1\"':''}>") && pms.includes("id=\"pyCalc\" title=\"Calculator\" ${strictAmt?'disabled':''}"));
+T('the Maha Pay amount box is locked the same way', pms.includes("id=\"mpAmt\" class=\"n niamt\" inputmode=\"decimal\" placeholder=\"0.00\" value=\"${cs&&cs.cur!==bCur(B)?'':defAmt()}\" ${strictAmt?'readonly data-strict=\"1\"':''}>"));
+T('trying to edit the locked amount (focus, click, key, paste) shows the message under the box', pms.includes("const bindStrict=sel=>{$$('[data-strict]',m).forEach(i=>{const say=ev=>{") && pms.includes("bindStrict('#pyE');") && pms.includes("bindStrict('#mpErr');"));
+T('posting also refuses an amount that is not the outstanding amount', pms.includes("if(!adv&&!cur.refund&&!FX&&Math.abs(r2(a)-r2(folioBal(B,folio)))>0.004){e.textContent=PAY_STRICT_MSG;return}"));
+T('the amount of a normal payment line cannot be edited in the Transaction window either (an advance payment and a deposit can)', pms.includes("const payStrict=(l.kind==='pay'||l.kind==='payrec')&&!l.adv&&!l.deposit&&!l.refund;") && pms.includes("canAmt?(payStrict?'readonly data-strict=\"1\"':''):'disabled'") && pms.includes("if(canAmt&&!payStrict){const v=Math.abs("));
+T('Correct payment and Void still open the settled lines again', /releaseSettled\(B,l\.group,'Opened again because the payment was corrected'\)/.test(pms) && /releaseSettled\(B,l\.group,'Opened again because the payment was voided'\)/.test(pms));
+if (fail) { console.log(fail + ' failed'); process.exit(1); } console.log('all passed');
