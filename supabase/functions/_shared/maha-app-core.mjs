@@ -7203,6 +7203,7 @@ async function checkOut(B){
   if(!need('checkout'))return false;const res=resOf(B);
   if(B.status!=='inhouse'){toast('Only in-house guests can be checked out.');return false}
   if(noticeGate(res,'Check-out'))return false;
+  {const sn=bsSenders(B);if(sn.length){toast('Rooms '+sn.map(x=>x.room).join(', ')+' still post to this room. Check them out first.');return false}}
   const b=bal(B);if(ruleOn(H,'requireZeroBalanceCheckout')&&Math.abs(b)>0.004){toast(`Outstanding ${m2(b)} ${bCur(B)}. Settle the folio to 0.00 before check-out.`);return false}
   if(B.dep>H.set.bd){if(!await dlgConfirm(`Departure is ${fd(B.dep)}. Check out early today?`))return false;B.earlyOut=true;const nd=H.set.bd>B.arr?H.set.bd:addD(B.arr,1);dates(nd,B.dep).forEach(d=>delete B.nightly[d]);B.dep=nd}
   B.status='out';B.statusDate=H.set.bd;B.checkoutTime=Date.now();const rm=RM(B.room);if(rm){rm.hk='dirty';rm.hkOcc='vac';rm.hkNote='Vacant dirty after check-out'}
@@ -8648,6 +8649,42 @@ const codeOn=(B,d)=>(B.nightCodes&&B.nightCodes[d])||B.rateCode;
 const ownRate=B=>{const st=dates(B.arr,B.dep).filter(d=>codeOn(B,d)===B.rateCode&&+B.nightly[d]>0&&!nightFxOn(B,d));return st.length?+B.nightly[st[st.length-1]]:rateFor(H,B.type,B.rateCode)};
 const amountFor=(B,code,d)=>{if(rateKindOf(code)==='comp')return 0;if(code===B.rateCode)return ownRate(B);if(bForeign(B)&&d&&B.nightly[d]!==undefined)return +B.nightly[d];return rateFor(H,B.type,code)};
 function setNightCode(B,d,code,amt,fx){B.nightly[d]=r2(amt);if(fx&&fx.cur&&fx.cur!==bCur(B)){B.nightFx=B.nightFx||{};B.nightFx[d]={cur:fx.cur,rate:+fx.rate>0?+fx.rate:1}}else if(B.nightFx){delete B.nightFx[d];if(!Object.keys(B.nightFx).length)delete B.nightFx}if(code===B.rateCode){if(B.nightCodes)delete B.nightCodes[d]}else{B.nightCodes=B.nightCodes||{};B.nightCodes[d]=code}if(B.nightCodes&&!Object.keys(B.nightCodes).length)delete B.nightCodes}
+function bsMarks(B){let h='';(B.bsetup||[]).filter(x=>x.on!==false&&x.mode==='room').forEach(x=>{const T=bookingById(x.toId);if(T)h+=' <span class="bstag">Room nights post to room '+esc(T.room||'')+(B.bsetup.length>1?' (folio '+x.folio+')':'')+'</span>'});
+  (B.bsetup||[]).filter(x=>x.on!==false&&x.mode==='company').forEach(x=>{h+=' <span class="bstag">Room nights post to the company ledger</span>'});
+  const sn=bsSenders(B);if(sn.length)h+=' <span class="bstag">Receives room nights from '+sn.map(x=>esc(x.room||'')).join(', ')+'</span>';return h}
+function billingSetUp(B,after){
+  const g=G(B.guestId),r=resOf(B);let f=1;
+  const m=modal('Billing Set Up','<div id="bsB"></div>',{w:980,cls:'bsmodal'});const q=x=>m.querySelector(x);m._wrap._onclose=()=>after&&after();
+  const draft=n=>{const ru=bsRuleOf(B,n);return ru?JSON.parse(JSON.stringify(ru)):{folio:n,mode:'room',toId:'',limit:0,until:'',r1:'',r2:'',r3:'',codes:BS_CODES().map(c=>({...c,on:true})),on:true,isNew:true}};
+  let D=draft(f);
+  const cands=()=>allBookings().filter(b=>b.id!==B.id&&b.room&&['inhouse','confirmed'].includes(b.status)&&!skipOcc(b)).sort((a,b)=>String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
+  const paint=()=>{const T=D.mode==='room'&&D.toId?bookingById(D.toId):null,out=D.isNew?0:bsRoutedAmt(D,B);
+    q('#bsB').innerHTML=`<div class="bstabs">${[1,2,3,4].map(n=>`<button type="button" class="bstab ${n===f?'on':''}" data-bf="${n}">Folio ${n}</button>`).join('')}</div>
+    <div class="bsg"><b>${esc(gName(g))}</b><span class="sub">Room ${esc(B.room||'—')} · Folio# ${B.internal} · ${fd(B.arr)} – ${fd(B.dep)}</span></div>
+    <div class="bssum"><div><label>Limit amount</label><input id="bsL" class="n" inputmode="decimal" value="${m2(D.limit||0)}"></div><div><label>Until</label>${ufDate('bsU',D.until||'')}</div><div><label>Outstanding amount</label><input class="n" value="${m2(out)}" disabled></div></div>
+    <div class="bsm"><label><input type="radio" name="bsM" value="room" ${D.mode==='room'?'checked':''}> Charge to room</label><label><input type="radio" name="bsM" value="company" ${D.mode==='company'?'checked':''}> Company / Agent</label></div>
+    <div class="bsg4"><div><label>Room</label><select id="bsR" ${D.mode==='room'?'':'disabled'}><option value="">Select a room</option>${cands().map(b=>`<option value="${b.id}" ${b.id===D.toId?'selected':''}>${esc(b.room)} – ${esc(gName(G(b.guestId)))}</option>`).join('')}</select></div>
+      <div><label>Arrival</label><input value="${T?fd(T.arr):''}" disabled></div><div><label>Departure</label><input value="${T?fd(T.dep):''}" disabled></div><div><label>Guest name</label><input value="${T?esc(gName(G(T.guestId))):''}" disabled></div></div>
+    <div class="bsg4"><div style="grid-column:span 2"><label>Company / Agent</label><input value="${D.mode==='company'&&r.companyId?esc(coTag(CO(r.companyId))):''}" disabled></div><div><label>A/R #</label><input value="" disabled></div><div><label>Folio</label><input value="Folio ${f}" disabled></div></div>
+    <div class="bsg3"><div><label>Remark 1</label><input id="bsR1" maxlength="80" value="${esc(D.r1||'')}"></div><div><label>Remark 2</label><input id="bsR2" maxlength="80" value="${esc(D.r2||'')}"></div><div><label>Remark 3</label><input id="bsR3" maxlength="80" value="${esc(D.r3||'')}"></div></div>
+    <div class="bsh">Charges that go there</div>
+    <table class="grid"><tr><th></th><th>Code</th><th>Description</th><th class="n">Limit amount</th><th>Expiry date</th></tr>${(D.codes||[]).map((c,i)=>`<tr><td><input type="checkbox" data-bc="${i}" ${c.on!==false?'checked':''}></td><td><b>${esc(c.code)}</b></td><td>${esc(c.desc)}</td><td class="n"><input class="n bsci" data-bl="${i}" inputmode="decimal" value="${m2(c.limit||0)}"></td><td>${ufDate('bsE'+i,c.exp||'')}</td></tr>`).join('')}</table>
+    <div class="bsact"><button type="button" class="btn sm ghost" id="bsDel" ${D.isNew?'disabled':''}>Remove</button><span class="fsp"></span><button type="button" class="btn sm ghost" id="bsX">Close</button><button type="button" class="btn sm gold" id="bsS">Save</button></div>`;
+    $$('[data-dp]',m).forEach(b=>b.onclick=()=>{const h=m.querySelector('.dph[data-for="'+b.dataset.dp+'"]');const c=parseDMY(m.querySelector('#'+b.dataset.dp).value);if(c)h.value=c;try{h.showPicker()}catch(e){h.focus();h.click()}});
+    $$('.dph',m).forEach(h=>h.onchange=()=>{if(!h.value)return;const t=m.querySelector('#'+h.dataset.for);if(t)t.value=fd(h.value)});
+    $$('[data-bf]',m).forEach(b=>b.onclick=()=>{keep();f=+b.dataset.bf;D=draft(f);paint()});
+    $$('[name=bsM]',m).forEach(x=>x.onchange=()=>{keep();D.mode=x.value;paint()});
+    q('#bsX').onclick=()=>closeModal(m);
+    q('#bsDel').onclick=()=>{if(D.isNew)return;B.bsetup=(B.bsetup||[]).filter(x=>x.folio!==f);histB(B,'Billing Set Up removed (folio '+f+')');log('Billing Set Up removed RSVN '+r.no,B.id);saveDB();toast('Billing Set Up removed.');closeModal(m)};
+    q('#bsS').onclick=()=>{keep();
+      if(D.mode==='room'){const T0=bookingById(D.toId);if(!T0){toast('Select the room that receives the room nights.');return}if(bsRuleOf(T0,1)&&bsRuleOf(T0,1).mode==='room'&&bsRuleOf(T0,1).on!==false){toast('Room '+T0.room+' posts its own room nights to another room. Choose a different room.');return}if(bCur(T0)!==bCur(B)){toast('The two rooms use different currencies.');return}}
+      else if(!r.companyId){toast('Put a company or travel agent on the reservation first.');return}
+      const ru={folio:f,mode:D.mode,toId:D.mode==='room'?D.toId:'',limit:r2(+D.limit||0),until:D.until||'',r1:D.r1,r2:D.r2,r3:D.r3,codes:D.codes,on:true};
+      B.bsetup=(B.bsetup||[]).filter(x=>x.folio!==f);B.bsetup.push(ru);
+      histB(B,'Billing Set Up folio '+f+': '+(ru.mode==='room'?'room nights to room '+((bookingById(ru.toId)||{}).room||''):'room nights to the company ledger'));log('Billing Set Up RSVN '+r.no+' folio '+f,B.id);saveDB();toast('Billing Set Up saved.');closeModal(m)}};
+  const keep=()=>{if(!q('#bsL'))return;D.limit=r2(+String(q('#bsL').value).replace(/,/g,'')||0);D.until=parseDMY(q('#bsU').value)||'';D.toId=q('#bsR').value||D.toId;D.r1=q('#bsR1').value;D.r2=q('#bsR2').value;D.r3=q('#bsR3').value;
+    (D.codes||[]).forEach((c,i)=>{const ck=m.querySelector('[data-bc="'+i+'"]');c.on=!!(ck&&ck.checked);c.limit=r2(+String(m.querySelector('[data-bl="'+i+'"]').value).replace(/,/g,'')||0);c.exp=parseDMY(m.querySelector('#bsE'+i).value)||''})};
+  paint()}
 function advanceRate(B,after){
   const g=G(B.guestId);let month=(B.arr>H.set.bd?B.arr:H.set.bd).slice(0,7),sel=null,pick=null,ed=null,kw='';
   const m=modal('Advance rate setup – '+esc(gName(g))+', Stay: '+fd(B.arr)+' – '+fd(B.dep)+', Room# '+esc(B.room||'—'),'<div id="arBody"></div>',{w:1180,cls:'armodal arnew'});
@@ -8938,23 +8975,23 @@ function folioPane(el,id,onRe){
    /* a checked-out folio (Folio Inquiry, or a checked-out guest opened from Billing / Folio) has nothing left to post, pay, transfer, split, offset or lock -
       show only what still works, all on the outside as plain buttons, with no "More" to dig through */
    const simple=B.status==='out';
-   const IC2={fPost:'plus',fPay:'cash',fAdv:'wallet',fMove:'arrows-exchange',fInv:'printer',fDet:'file-text',fView:'plus',fRate:'adjustments',fSplit:'arrows-split',fOff:'circle-minus',fReg:'id',fNot:'bell',fLog:'history',fBack:'arrow-left',fCCI:'arrow-back-up',fOut:'logout'};
-   const LB={fPost:'Post',fPay:'Payment',fAdv:'Advance',fMove:'Transfer',fInv:'Print',fDet:'Detail',fView:'Add Folio',fRate:'Rate setup',fSplit:'Split selected line',fOff:'Offset selected line',fReg:'Registration card',fNot:'Notices',fLog:'User logs',fBack:'Check back in',fCCI:'Cancel check-in',fOut:'Check out'};
+   const IC2={fPost:'plus',fPay:'cash',fAdv:'wallet',fMove:'arrows-exchange',fInv:'printer',fDet:'file-text',fView:'plus',fRate:'adjustments',fBS:'arrows-exchange',fSplit:'arrows-split',fOff:'circle-minus',fReg:'id',fNot:'bell',fLog:'history',fBack:'arrow-left',fCCI:'arrow-back-up',fOut:'logout'};
+   const LB={fPost:'Post',fPay:'Payment',fAdv:'Advance',fMove:'Transfer',fInv:'Print',fDet:'Detail',fView:'Add Folio',fRate:'Rate setup',fBS:'Billing Set Up',fSplit:'Split selected line',fOff:'Offset selected line',fReg:'Registration card',fNot:'Notices',fLog:'User logs',fBack:'Check back in',fCCI:'Cancel check-in',fOut:'Check out'};
    const tbF=(id,icon,title,dis,blocked)=>{const lk=id==='fLock',ic3=lk?(icon==='unlock'?'lock-open':'lock'):(IC2[id]||'plus'),lb=lk?(icon==='unlock'?'Unlock folio':'Lock folio'):(LB[id]||title);
     const main=['fPost','fPay','fAdv','fMove','fInv','fDet','fOut','fBack'].includes(id)||(simple&&['fNot','fLog'].includes(id));
     FB[id]=`<button type="button" class="${main?'fbtn'+(id==='fOut'?' out':''):'fmi'}${blocked?' blocked':''}" id="${id}" title="${esc(title)}" aria-label="${esc(title)}" ${dis?'disabled':''}${blocked?' aria-disabled="true"':''}>${tbi(ic3,main?18:17)}<span>${esc(lb)}</span></button>`;return ''};
    void `${tbF('fView','grid','Add Folio',folNum(B)>=4)}${tbF('fPost','plus','Post new transaction. After check-out: Rebate or Adjust (+)',B.status==='inhouse'?(closed||!can('post')):B.status!=='out')}${tbF('fMove','move','Transfer selected line to another room',closed||!can('move')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}
-    ${tbF('fDet','detail','Reservation detail')}${tbF('fRate','cal','Advance rate setup')}${tbF('fPay','pay','Payment – freezes this folio and posts one red receipt line. Also Refund',(B.status==='out'?false:(closed||!can('pay')))||['cancelled','noshow'].includes(B.status))}${tbF('fAdv','wallet','Advance payment – credit on this folio, grey (+) and red receipt (−) on Folio 4',closed||!can('pay')||['cancelled','noshow','out'].includes(B.status))}
+    ${tbF('fDet','detail','Reservation detail')}${tbF('fRate','cal','Advance rate setup')}${tbF('fBS','swap','Billing Set Up',B.status!=='inhouse'||closed||!can('post'))}${tbF('fPay','pay','Payment – freezes this folio and posts one red receipt line. Also Refund',(B.status==='out'?false:(closed||!can('pay')))||['cancelled','noshow'].includes(B.status))}${tbF('fAdv','wallet','Advance payment – credit on this folio, grey (+) and red receipt (−) on Folio 4',closed||!can('pay')||['cancelled','noshow','out'].includes(B.status))}
     ${tbF('fSplit','split','Split selected transaction',closed||!can('post')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel))}${tbF('fOff','offset','Offset (freeze) selected transaction',closed||!can('corrpost')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}${tbF('fLock',folLocked(B,act)?'unlock':'lock',folLocked(B,act)?'Unlock Folio '+act:'Lock Folio '+act,closed||!can('post'))}${tbF('fInv','print','Print the red receipt, a one-line guest folio for the advance credit, or a guest folio of this folio',!can('print'))}
     ${tbF('fReg','card','Print registration card',!can('print'))}${tbF('fNot','bell','Notifications')}${tbF('fLog','log','User logs of this folio')}${back?tbF('fBack','left','Check back in (Auto)',!can('checkin')):''}${B.status==='inhouse'?(cancelCheckInBlock(B)?`${tbF('fCCI','undo','Cancel Check-In – blocked: '+CCI_BLOCK_MSG,false,true)}`:tbF('fCCI','undo','Cancel Check-In – back to Reservation, room becomes VD',!can('checkin'))):''}${tbF('fOut','out','Check out',!can('checkout')||B.status!=='inhouse')}`;
    const mainKeys=simple?['fInv','fDet','fNot','fLog']:['fPost','fPay','fAdv','fMove','fInv','fDet'];
-   const rows=simple?'':['fView','fRate','fSplit','fOff','fLock','fReg','fNot','fLog','fCCI'].map(k=>FB[k]||'').join('');
+   const rows=simple?'':['fView','fRate','fBS','fSplit','fOff','fLock','fReg','fNot','fLog','fCCI'].map(k=>FB[k]||'').join('');
    const more=rows?`<span class="fmore"><button type="button" class="fbtn" id="fMoreB" aria-haspopup="menu" aria-expanded="false"><span>More</span>${tbi('chevron-down',16)}</button><div class="fmm" id="fMoreM" role="menu" hidden>${rows}</div></span>`:'';
    return `<div class="toolbar ftb ftbn">${mainKeys.map(k=>FB[k]||'').join('')}${more}<span class="fsp"></span>${FB.fBack||''}${simple?'':FB.fOut||''}</div>`};
   el.innerHTML=`${FTB()}
    <div class="fhead"><div class="fhl"><div class="fline1">${ic('user',16)} <button class="pnic" id="fProf" title="Guest profile">${ic('idc',18)}</button> <b>#${B.internal}</b> <a class="gname" id="fName">${esc(gName(g))}${B.copyOf?'(Copy)':''}</a>
       RM# <span class="rmb">${esc(B.room||'—')}</span> ${fd(B.arr)} - ${fd(B.dep)} <span class="sub">Status</span> ${stBadge(B)}</div>
-      ${sharersHtml(B)}<div class="fline2">${co?esc(coTag(co)):''}</div><div class="ftot">Total Amount: <b class="${total!==0?'red':''}">${m2(total)}</b>${bForeign(B)?` <span class="curtag" title="1 ${esc(bCur(B))} = ${B.curRate} ${esc(curMain())}">${esc(bCur(B))}</span>`:''}</div>
+      ${sharersHtml(B)}<div class="fline2">${co?esc(coTag(co)):''}${bsMarks(B)}</div><div class="ftot">Total Amount: <b class="${total!==0?'red':''}">${m2(total)}</b>${bForeign(B)?` <span class="curtag" title="1 ${esc(bCur(B))} = ${B.curRate} ${esc(curMain())}">${esc(bCur(B))}</span>`:''}</div>
       ${closed?'<div class="lockbar sm">Closed by Close Day. This folio is read-only. A rebate, refund or void needs approval.</div>':B.status==='out'?'<div class="lockbar sm">Checked out (O). The room is vacant dirty (VD). Check in back returns the guest to the same room while it is still vacant, until Close Day.</div>':''}</div>
     <div class="fhr"><div class="rmk">Remark <span>${ic('detail',12)}</span></div><div class="rmkb">${B.ohRm!==undefined?esc(B.ohRm).split(String.fromCharCode(10)).join("<br>"):esc(rateLine(B))+"<br>"+esc(B.remark)}</div></div></div>
    ${pendingBanner(B)}<div class="folios" data-n="${folNum(B)}">${(one?[1]:[1,2,3,4]).map(f=>{const ls=one?B.lines.filter(l=>!(l.folio===4&&(l.kind==='payoff'||l.kind==='payrec'))).sort((a,b)=>(a.time||0)-(b.time||0)):B.lines.filter(l=>l.folio===f).sort(lineOrder),fb=one?r2(sum(ls,l=>l.amt)):folioBal(B,f),mx=folioMixed(B,ls);
@@ -9025,7 +9062,7 @@ function folioPane(el,id,onRe){
   ;($('#fLock',el)||{}).onclick=async ()=>{if(!need('post'))return;const a=actNow();B.locks=B.locks||{};const on=!B.locks[a];if(on&&!await dlgConfirm(`Lock Folio ${a}? Nothing can be posted, paid, moved, split or changed in it until it is unlocked.`))return;B.locks[a]=on;histB(B,(on?'Locked':'Unlocked')+' folio '+a);log(`${on?'Locked':'Unlocked'} folio ${a} RSVN ${r.no}`,B.id);reopen();toast(on?`Folio ${a} locked`:`Folio ${a} unlocked`)};
   ;($('#fMove',el)||{}).onclick=()=>moveToRoom(B,curLine(),reopen,actNow());
   ;($('#fDet',el)||{}).onclick=()=>{const m=modal('Guest information','<div id="rdB"></div>',{w:1240,cls:'rdmodal'});m._wrap._onclose=reopen;reservationScreen($('#rdB',m),r,B,{compact:false})};
-  ;($('#fRate',el)||{}).onclick=()=>advanceRate(B,reopen);($('#fInv',el)||{}).onclick=()=>invoiceChooser(B);($('#fReg',el)||{}).onclick=()=>{if(need('print'))printRegCard(B)};
+  ;($('#fRate',el)||{}).onclick=()=>advanceRate(B,reopen);($('#fBS',el)||{}).onclick=()=>billingSetUp(B,reopen);($('#fInv',el)||{}).onclick=()=>invoiceChooser(B);($('#fReg',el)||{}).onclick=()=>{if(need('print'))printRegCard(B)};
   ;($('#fNot',el)||{}).onclick=()=>notifForm(r);($('#fLog',el)||{}).onclick=()=>folioLogs(B);
   ;($('#fOut',el)||{}).onclick=async()=>{if(await checkOut(B))reopen()};
   {const mb=$('#fMoreB',el),mm=$('#fMoreM',el);if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function fx(e){if(!mb.isConnected){document.removeEventListener('click',fx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function fk(e){if(!mb.isConnected){document.removeEventListener('keydown',fk);return}if(e.key==='Escape')close()})}}
@@ -9972,7 +10009,9 @@ function postRoomNight(b,bd,s,who,remark){
     const bf=r2(bA+bC),roomAmt=r2(full-bf);
     const dest=typeof chargeTarget==='function'?chargeTarget(b,'100'):b;
     const nx=nightFxOn(b,bd)?b.nightFx[bd]:null,roomFx=nx?(()=>{const main=curMain(),rp=nx.cur===main?1:+nx.rate,rr=bCur(b)===main?1:bRate(b);return rp>0&&rr>0?{fc:nx.cur,fa:r2(roomAmt*rr/rp),fr:rp,eq:r2(roomAmt*rr)}:undefined})():undefined;
-    addLine(H,dest,{bd,shift:s,user:who||'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:b.room,amt:roomAmt,kind:'room',night:bd,remark:remark||'',fx:roomFx});
+    const rl=addLine(H,dest,{bd,shift:s,user:who||'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:b.room,amt:roomAmt,kind:'room',night:bd,remark:remark||'',fx:roomFx});
+    if(dest!==b){rl.via=b.id;rl.viaFolio=1}
+    else{const ru=bsActive(b,'100',1,bd);if(ru&&ru.mode==='company'&&resOf(b).companyId&&roomAmt>0.004)postPayment(H,b,'930',roomAmt,{bd,shift:s,user:who||'Auto-Post',folio:1,ref:'Billing Set Up',remark:'Billing Set Up: company / agent'})}
     if(bf>0.004){
       const D=ensureDummyBooking(H);
       [[bA,'201','ABF - Adult',pax.a],[bC,'202','ABF - Child',pax.c]].forEach(([amt,code,desc,n])=>{if(amt<=0.004)return;
@@ -14531,7 +14570,17 @@ function applyApprovalCore(ap){const B=bookingById(ap.bookingId);if(!B){toast('T
   if(ap.action==='post'){if(bal(B)>=-0.004){toast('The folio changed: there is no overpayment now.');return false}
     addLine(H,B,{bd:H.set.bd,shift:curShift(),user:asU,folio:ap.folio||1,code:ap.code,desc:ap.desc,ref:ap.ref||'',amt:ap.amt,kind:'post',remark:(ap.remark||'')+ok,vat:!!ap.vat});log('Approved adjust (+) '+ap.code+' RSVN '+resOf(B).no,B.id);return true}
   return false}
-function chargeTarget(B,code){const r=resOf(B);if(!r||!r.groupId)return B;const g=(H.groups||[]).find(x=>x.id===r.groupId);if(!g)return B;
+/* Billing Set Up (per folio of the SENDING room): the room night posted by Close Day goes to another room's folio, or to the company ledger.
+   B.bsetup=[{folio,mode:'room'|'company',toId,limit,until,r1,r2,r3,codes:[{code,desc,limit,exp}]}] */
+const BS_CODES=()=>[{code:'100',desc:'Room Charge',limit:0,exp:''}];
+const bsRuleOf=(B,folio)=>((B&&B.bsetup)||[]).find(x=>x.folio===(folio||1));
+function bsRoutedAmt(rule,B){let t=0;allBookings().forEach(x=>x.lines.forEach(l=>{if(l.via===B.id&&l.viaFolio===rule.folio)t+=l.amt}));return r2(t)}
+function bsActive(B,code,folio,bd){const ru=bsRuleOf(B,folio);if(!ru||ru.on===false)return null;const d=bd||H.set.bd;if(ru.until&&d>ru.until)return null;
+  const cr=(ru.codes||[]).find(c=>c.code===code&&c.on!==false);if(!cr||(cr.exp&&d>cr.exp))return null;
+  if(+ru.limit>0&&bsRoutedAmt(ru,B)>=+ru.limit-0.004)return null;return ru}
+function bsTarget(B,code,folio,bd){const ru=bsActive(B,code,folio,bd);if(!ru||ru.mode!=='room')return null;const T=bookingById(ru.toId);return T&&T.status==='inhouse'&&T.id!==B.id?T:null}
+function bsSenders(T){return allBookings().filter(b=>b.status==='inhouse'&&b.id!==T.id&&(b.bsetup||[]).some(x=>x.on!==false&&x.mode==='room'&&x.toId===T.id))}
+function chargeTarget(B,code,folio){const bt=bsTarget(B,code,folio||1);if(bt)return bt;const r=resOf(B);if(!r||!r.groupId)return B;const g=(H.groups||[]).find(x=>x.id===r.groupId);if(!g)return B;
   const tc=TCODES.find(c=>c.code===code)||{};const hit=(g.routing||[]).find(x=>x.on!==false&&(x.match==='ALL'||x.match===code||x.match===(tc.dept||'')||x.match===(tc.tab||'')));
   if(!hit||hit.to!=='master')return B;return bookingById(g.masterId)||B}
 function fillTpl(tpl,map){return String(tpl||'').replace(/\{\{(\w+)\}\}/g,(_,k)=>map[k]==null?'':String(map[k]))}
