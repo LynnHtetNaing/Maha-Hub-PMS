@@ -157,6 +157,15 @@ export default {
     /* the booking pages: crm.maha-hub.com/book/talk (a 10 minute call) and /book/demo (60 minutes) */
     { const m = /^\/book\/(talk|demo)$/.exec(bare.toLowerCase()); if (m && host === String(env.CRM_HOST || '').toLowerCase()) return replyPage(env, 'book', m[1]); }
 
+    /* the Main page (the system chooser) is kept for later but switched off while the PMS stands alone: MAIN_OPEN must be "1" to show it.
+       Closed, its address and the old /solutions and /ecosystem paths answer with the Maha 404; the files a mail link needs (reset-password) still load. */
+    const mainClosed = String(env.MAIN_OPEN || '') !== '1';
+    if (mainClosed) {
+      const onMain = host === String(env.MAIN_HOST || '').toLowerCase() && host !== '';
+      if (low === '/solutions' || low === '/ecosystem') return mahaNotFound(request, env);
+      if (onMain && (bare === '/' || low === '/signin' || low === '/manifest.json' || /^\/(solutions|ecosystem)(\/|-|$)/.test(low))) return mahaNotFound(request, env);
+    }
+
     /* a system's own address: "/" opens the system, no redirect; the files it needs load as usual */
     const own = hostDoc(host, env);
     /* the installed app: on the PMS and Main addresses the old start page /solutions-PMS is a 404, so the app starts at "/" there */
