@@ -18620,7 +18620,17 @@ async function guestPayCharge(code,publishable,amount,currency,ref,guest,cardEl)
   const t=await MahaAuth.fresh();if(!t)throw new Error('Sign in again, then try once more.');
   const res=await fetch(MahaAuth.base()+'/functions/v1/stripe-guest-pay',{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t.access_token},body:JSON.stringify({action:'charge',property_code:code,amount,currency,ref,guest,payment_method_id:paymentMethod.id})});
   const d=await res.json().catch(()=>null);
-  if(!res.ok||!d)throw new Error((d&&d.error==='needs_3ds')?'This card needs 3D Secure - send a Payment Link instead.':(d&&d.error==='not_configured')?"Set up this hotel's Stripe keys first.":'The charge did not go through.');
+  if(!res.ok||!d)throw new Error((d&&d.error==='not_configured')?"Set up this hotel's Stripe keys first.":'The charge did not go through.');
+  if(d.requires_action&&d.client_secret){
+    /* 3D Secure: the bank's own step opens over the window; the result is then confirmed by Stripe on the server, never trusted from the browser */
+    const r=await stripe.handleNextAction({clientSecret:d.client_secret});
+    if(r.error)throw new Error(r.error.message||'The bank did not approve this card.');
+    const t2=await MahaAuth.fresh();if(!t2)throw new Error('Sign in again, then try once more.');
+    const vr=await fetch(MahaAuth.base()+'/functions/v1/stripe-guest-pay',{method:'POST',headers:{'Content-Type':'application/json','apikey':MAHA_AUTH_CONFIG.publishableKey,'Authorization':'Bearer '+t2.access_token},body:JSON.stringify({action:'verify',property_code:code,payment_intent_id:d.payment_intent_id})});
+    const vd=await vr.json().catch(()=>null);
+    if(!vr.ok||!vd||!vd.ok)throw new Error('The bank did not approve this card.');
+    return true;
+  }
   if(!d.ok)throw new Error('The charge did not go through (status: '+d.status+').');
   return true;
 }
