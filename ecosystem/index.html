@@ -17861,7 +17861,14 @@ function rpFilterReports(root,q){q=rpNorm(q);
     $$('.ritem',grp).forEach(it=>{const m=!q||rpNorm(it.dataset.rsrch).includes(q);it.hidden=!m;if(m)any=true});
     if(q){grp.hidden=!any;if(any){l.hidden=false;h.setAttribute('aria-expanded','true')}}
     else{grp.hidden=false;l.hidden=!RP.open[h.dataset.rg];h.setAttribute('aria-expanded',!!RP.open[h.dataset.rg])}})}
-function defaultRange(def){const bd=H.set.bd,lt=H.set.lockedThrough;switch(def.mode){case 'today':case 'future':return {from:bd,to:bd};case 'past':return {from:lt,to:lt};case 'pastOne':return {from:lt,to:lt};case 'upTo':return {from:bd,to:bd};case 'futureRange':return {from:bd,to:addD(bd,13)};default:return {from:monthStart(lt),to:lt}}}
+/* The date a report opens with, by report code. closed = the latest closed day (what the night shift submits to accounting); mtd = 1st of the month up to the latest closed day;
+   next30 / next14 = from the business date forward (forward-looking reports). A report not listed here opens by its mode (below). */
+const RP_DEFAULT={AC_01:'closed',AC_02:'closed',AC_03:'closed',AC_09:'closed',AC_10:'closed',AC_13:'closed',AC_15:'closed',AC_18:'closed',AC_19:'closed',FO_09:'closed',FB_04:'closed',
+  AC_04:'mtd',AC_05:'mtd',AC_07:'mtd',AC_08:'mtd',AC_12:'mtd',AC_14:'mtd',AC_16:'mtd',AC_17:'mtd',ST_01:'mtd',ST_02:'mtd',ST_03:'mtd',ST_04:'mtd',AN_02:'mtd',RV_01:'mtd',RV_02:'mtd',
+  AN_01:'next30',AN_03:'next30',RS_05:'next14',RS_08:'next14'};
+function defaultRange(def){const bd=H.set.bd,lt=H.set.lockedThrough||addD(bd,-1),k=RP_DEFAULT[def.code];
+  if(k==='closed')return {from:lt,to:lt};if(k==='mtd')return {from:monthStart(lt),to:lt};if(k==='next30')return {from:bd,to:addD(bd,29)};if(k==='next14')return {from:bd,to:addD(bd,13)};
+  switch(def.mode){case 'today':case 'future':return {from:bd,to:bd};case 'past':return {from:lt,to:lt};case 'pastOne':return {from:lt,to:lt};case 'upTo':return {from:bd,to:bd};case 'futureRange':return {from:bd,to:addD(bd,13)};default:return {from:monthStart(lt),to:lt}}}
 function renderReports(root,overlay){
   if(!DB.session||!H){root.innerHTML=`<div class="rpsignin"><div class="rpempty"><div class="gstk">${gateStack('hub')}</div><h2>Sign in first</h2><p>Open Maha PMS in the other tab and sign in, then press Report again.</p></div></div>`;return}
   if(!can('reports')){root.innerHTML='<div class="rpempty"><h2>No permission</h2><p>Ask the provider to open Reports for your account.</p></div>';return}
