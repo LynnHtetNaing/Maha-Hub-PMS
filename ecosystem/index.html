@@ -17584,10 +17584,10 @@ const REPORTS=[
  {g:'Manager',code:'MG_05',title:'Room Recapitulation Report',mode:'pastOne',run:p=>{const d=p.to;const rows=H.roomTypes.map(t=>{const rs=H.rooms.filter(r=>r.type===t.code),ooo=rs.filter(r=>r.ooo&&d>=r.ooo.from&&d<=r.ooo.to).length,ih=inHouseOn(d).filter(b=>b.type===t.code),comp=ih.filter(b=>b.comp==='COMP').length,hu=ih.filter(b=>b.comp==='HOUSE').length,rev=sum(allLinesH(H).filter(l=>l.code==='100'&&l.night===d&&bline(l).b.type===t.code),l=>l.amt);
      return {t:'r',c:[t.code,t.name,rs.length,ih.length,rs.length-ooo-ih.length,ooo,comp,hu,sum(ih,b=>b.adults+b.children),m2(rev),m2(ih.length?rev/ih.length:0)],_:{n:rs.length,o:ih.length,rev}}});
    return {cols:[C('Code',7),C('Room Type',16),C('Rooms',7,'r'),C('Occupied',8,'r'),C('Vacant',7,'r'),C('OOO',6,'r'),C('Comp',6,'r'),C('House',6,'r'),C('Pax',6,'r'),C('Revenue',13,'r'),C('ADR',11,'r')],rows:rows.concat([{t:'g',c:['','GrandTotal',sum(rows,r=>r._.n),sum(rows,r=>r._.o),'','','','','',m2(sum(rows,r=>r._.rev)),'']}])}}},
- {g:'Manager',code:'MG_06',title:'Daily Market Segment Report',mode:'pastOne',run:p=>{const d=p.to;const seg=(m,f,t)=>{const ls=allLinesH(H).filter(l=>l.code==='100'&&l.kind==='room'&&l.bd>=f&&l.bd<=t&&bline(l).b.market===m);return {n:ls.length,rev:sum(ls,l=>l.amt)}};
+ {g:'Manager',code:'MG_06',title:'Daily Market Segment Report',mode:'range',run:p=>{const d=p.to;const seg=(m,f,t)=>{const ls=allLinesH(H).filter(l=>l.code==='100'&&l.kind==='room'&&l.bd>=f&&l.bd<=t&&bline(l).b.market===m);return {n:ls.length,rev:sum(ls,l=>l.amt)}};
    const ms=MARKETS.filter(m=>seg(m,yearStart(d),d).n);
-   return {cols:[C('Market',12),C('Rooms Today',10,'r'),C('Revenue Today',13,'r'),C('Rooms MTD',10,'r'),C('Revenue MTD',13,'r'),C('ADR MTD',10,'r'),C('Rooms YTD',10,'r'),C('Revenue YTD',13,'r')],
-    rows:ms.map(m=>{const a=seg(m,d,d),b=seg(m,monthStart(d),d),c=seg(m,yearStart(d),d);return {t:'r',c:[m,a.n,m2(a.rev),b.n,m2(b.rev),m2(b.n?b.rev/b.n:0),c.n,m2(c.rev)]}})}}},
+   return {cols:[C('Market',12),C('Rooms Period',10,'r'),C('Revenue Period',13,'r'),C('Rooms MTD',10,'r'),C('Revenue MTD',13,'r'),C('ADR MTD',10,'r'),C('Rooms YTD',10,'r'),C('Revenue YTD',13,'r')],
+    rows:ms.map(m=>{const a=seg(m,p.from,d),b=seg(m,monthStart(d),d),c=seg(m,yearStart(d),d);return {t:'r',c:[m,a.n,m2(a.rev),b.n,m2(b.rev),m2(b.n?b.rev/b.n:0),c.n,m2(c.rev)]}})}}},
  {g:'Manager',code:'MG_07',title:'Trial Balance (Guest Ledger)',mode:'pastOne',run:p=>{const d=p.to,all=allLinesH(H);const open=r2(sum(all.filter(l=>l.bd<d),l=>l.amt)),ch=r2(sum(all.filter(l=>l.bd===d&&isCharge(l)),l=>l.amt)),py=r2(sum(all.filter(l=>l.bd===d&&!isCharge(l)),l=>l.amt)),close=r2(open+ch+py);
    return {cols:[C('Account',50),C('Debit',25,'r'),C('Credit',25,'r')],rows:[{t:'r',c:['Opening guest ledger balance',open>=0?m2(open):'',open<0?m2(-open):'']},{t:'r',c:['Charges posted',m2(ch),'']},{t:'r',c:['Payments and deposits received','',m2(-py)]},{t:'g',c:['Closing guest ledger balance',close>=0?m2(close):'',close<0?m2(-close):'']},
      {t:'n',text:'Closing balance should equal the total of all open folios (guest outstanding plus deposits held). A full general-ledger trial balance needs the accounting back office.'}]}}},
@@ -17606,11 +17606,11 @@ const REPORTS=[
  {g:'F&B',code:'FB_01',title:'Breakfast In House Report',mode:'upTo',run:p=>{const d=p.to,items=inHouseOn(addD(d,-1)).filter(b=>b.meal&&b.dep>=d).sort((a,b)=>a.room.localeCompare(b.room));
    return {cols:[C('Room#',10),C('Guest Name',30),C('Meal Type',12),C('Adults',10,'r'),C('Children',10,'r'),C('VIP',10),C('Dep Date',18)],
     rows:items.map(b=>({t:'r',c:[b.room,gName(G(b.guestId)),b.meal,b.adults,b.children,G(b.guestId).vip,fd(b.dep)]})).concat([{t:'g',c:['GrandTotal','',items.length+' rooms',sum(items,b=>b.adults),sum(items,b=>b.children),'','']}])}}},
- {g:'F&B',code:'FB_02',title:'F&B Posting Journal Details',mode:'pastOne',run:p=>{const ls=chargeLines(p.to,p.to).filter(l=>tcOf(l.code).dept==='F&B');
-   return {cols:[C('Time',7),C('Room#',7),C('Guest Name',18),C('Code',6),C('Outlet',14),C('Reference#',12),C('Amount',12,'r'),C('User',14),C('Shift',10)],
-    rows:ls.map(l=>{const x=bline(l);return {t:'r',c:[tm(l.time),x.b.room||'',gName(x.g),l.code,tcOf(l.code).outlet||'',l.ref,m2(l.amt),l.user,sh1(l.shiftName)]}}).concat([{t:'g',c:['GrandTotal','','','','','',m2(sum(ls,l=>l.amt)),'','']}]),foot:'F&B charged to rooms only. Outlet POS is not connected yet.'}}},
- {g:'F&B',code:'FB_03',title:'Outlet Report',mode:'pastOne',run:p=>{const d=p.to,outs=TCODES.filter(c=>c.outlet);const v=(c,f,t)=>r2(sum(chargeLines(f,t).filter(l=>chBase(l.code)===c),l=>l.amt));
-   return {cols:[C('Outlet',30),C('Today',23,'r'),C('Month to Date',23,'r'),C('Year to Date',24,'r')],rows:outs.map(c=>({t:'r',c:[c.outlet,m2(v(c.code,d,d)),m2(v(c.code,monthStart(d),d)),m2(v(c.code,yearStart(d),d))]}))}}},
+ {g:'F&B',code:'FB_02',title:'F&B Posting Journal Details',mode:'range',run:p=>{const ls=chargeLines(p.from,p.to).filter(l=>tcOf(l.code).dept==='F&B').sort(dayTime);
+   return {cols:[C('Date',9),C('Time',6),C('Room#',6),C('Guest Name',17),C('Code',6),C('Outlet',13),C('Reference#',11),C('Amount',12,'r'),C('User',12),C('Shift',8)],
+    rows:ls.map(l=>{const x=bline(l);return {t:'r',c:[fd(l.bd),tm(l.time),x.b.room||'',gName(x.g),l.code,tcOf(l.code).outlet||'',l.ref,m2(l.amt),l.user,sh1(l.shiftName)]}}).concat([{t:'g',c:['GrandTotal','','','','','','',m2(sum(ls,l=>l.amt)),'','']}]),foot:'F&B charged to rooms only. Outlet POS is not connected yet.'}}},
+ {g:'F&B',code:'FB_03',title:'Outlet Report',mode:'range',run:p=>{const d=p.to,outs=TCODES.filter(c=>c.outlet);const v=(c,f,t)=>r2(sum(chargeLines(f,t).filter(l=>chBase(l.code)===c),l=>l.amt));
+   return {cols:[C('Outlet',30),C('Selected Period',23,'r'),C('Month to Date',23,'r'),C('Year to Date',24,'r')],rows:outs.map(c=>({t:'r',c:[c.outlet,m2(v(c.code,p.from,d)),m2(v(c.code,monthStart(d),d)),m2(v(c.code,yearStart(d),d))]}))}}},
  {g:'F&B',code:'FB_04',title:'F&B Revenue Report',mode:'range',run:p=>{const ls=chargeLines(p.from,p.to).filter(l=>tcOf(l.code).dept==='F&B');const rows=[];
    dates(p.from,addD(p.to,1)).forEach(d=>{const a=ls.filter(l=>l.bd===d);if(!a.length)return;const am=sum(a,l=>l.amt),s=taxOfLines(a);rows.push({t:'r',c:[fd(d),a.length,m2(s.net),m2(s.svc),m2(s.vat),m2(am)]})});
    const am=sum(ls,l=>l.amt),s=taxOfLines(ls);return {cols:[C('Date',16),C('Checks',10,'r'),C('Net',18,'r'),C('Service',18,'r'),C(H.set.taxName,18,'r'),C('Total',20,'r')],rows:rows.concat([{t:'g',c:['GrandTotal',ls.length,m2(s.net),m2(s.svc),m2(s.vat),m2(am)]}])}}},
@@ -17879,7 +17879,7 @@ function rpFilterReports(root,q){q=rpNorm(q);
     else{grp.hidden=false;l.hidden=!RP.open[h.dataset.rg];h.setAttribute('aria-expanded',!!RP.open[h.dataset.rg])}})}
 /* The date a report opens with, by report code. closed = the latest closed day (what the night shift submits to accounting); mtd = 1st of the month up to the latest closed day;
    next30 / next14 = from the business date forward (forward-looking reports). A report not listed here opens by its mode (below). */
-const RP_DEFAULT={AC_01:'closed',AC_02:'closed',AC_03:'closed',AC_09:'closed',AC_10:'closed',AC_13:'closed',AC_15:'closed',AC_18:'closed',AC_19:'closed',FO_09:'closed',FB_04:'closed',FO_16:'closed',GV_01:'closed',GV_02:'closed',FO_01:'today',FO_02:'today',
+const RP_DEFAULT={AC_01:'closed',AC_02:'closed',AC_03:'closed',AC_09:'closed',AC_10:'closed',AC_13:'closed',AC_15:'closed',AC_18:'closed',AC_19:'closed',FO_09:'closed',FB_04:'closed',FO_16:'closed',FB_02:'closed',FB_03:'closed',MG_06:'closed',GV_01:'closed',GV_02:'closed',FO_01:'today',FO_02:'today',
   AC_04:'mtd',AC_05:'mtd',AC_07:'mtd',AC_08:'mtd',AC_12:'mtd',AC_14:'mtd',AC_16:'mtd',AC_17:'mtd',ST_01:'mtd',ST_02:'mtd',ST_03:'mtd',ST_04:'mtd',AN_02:'mtd',RV_01:'mtd',RV_02:'mtd',
   AN_01:'next30',AN_03:'next30',RS_05:'next14',RS_08:'next14'};
 function defaultRange(def){const bd=H.set.bd,lt=H.set.lockedThrough||addD(bd,-1),k=RP_DEFAULT[def.code];
@@ -17935,7 +17935,7 @@ function paintTool(root){const d=REPORTS.find(r=>r.code===RP.code);const bd=H.se
      <label>${esc(picked.l)} <select data-ro="${picked.id}" id="rpPickVal">${optChoices(picked).map(c=>`<option value="${esc(c[0])}" ${String(ropt({o:RP.o},picked.id,''))===String(c[0])?'selected':''}>${esc(c[1])}</option>`).join('')}</select></label>`;
   }
   $('#rptool',root).innerHTML=`<div class="rtt"><b>${d.code}</b> ${esc(rtitleFit(d.title))} <span class="sub">· ${RMODE[d.mode]}</span></div><div class="rtc"><div class="rtf">
-   ${d.mode==='now'?'':d.mode==='today'?`<label>Date <input type="date" value="${bd}" disabled></label>`:one?`<label>Date <input type="date" id="rpT" value="${RP.to}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label>`:
+   ${d.mode==='now'?'':d.mode==='today'?`<label>Date <input type="date" value="${bd}" disabled></label>`:one?`<label>${d.mode==='upTo'||d.mode==='pastOne'?'As of':'Date'} <input type="date" id="rpT" value="${RP.to}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label>`:
     `<label>From <input type="date" id="rpF" value="${RP.from}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label><label>To <input type="date" id="rpT" value="${RP.to}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label>`}
    ${d.shiftName?`<label>Shift <select id="rpSN"><option value="">All shifts (whole day)</option>${SHIFTS.map(x=>opt(x,x+' Shift',RP.shiftName)).join('')}</select></label>`:''}${d.shiftFilter?`<label>Shift <select id="rpS"><option value="">All shifts</option>${H.shifts.filter(s=>s.bd===bd).map(s=>opt(s.id,s.name+' – '+s.userName,RP.shift)).join('')}</select></label>`:''}
    ${extraHtml}
