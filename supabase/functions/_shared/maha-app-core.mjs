@@ -9965,20 +9965,33 @@ function archiveDummyLines(h){h=h||H;if(!h||!h.set||!h.set.lockedThrough)return 
 function bfPrices(B,d){const rc=H.rateCodes.find(r=>r.code===(d?codeOn(B,d):B.rateCode));if(!rc||rc.meal!=='ABF')return {a:0,c:0};if(bForeign(B)){const i=curInfo(H,B.cur);return {a:i.bfA,c:i.bfC}}return {a:Math.max(0,+rc.bfAdult||+H.set.bfAdult||0),c:Math.max(0,+rc.bfChild||0)}}
 const abfPax=B=>({a:B.abfAdult==null?Math.max(0,+B.adults||0):Math.max(0,+B.abfAdult||0),c:Math.max(0,+B.abfChild||0)});
 function bfEach(B){const rc=H.rateCodes.find(r=>r.code===B.rateCode);if(!rc||rc.meal!=='ABF')return 0;if(bForeign(B))return curInfo(H,B.cur).bfA;return Math.max(0,+rc.bfAdult||+H.set.bfAdult||0)}
-function postRoom(){const bd=H.set.bd,s=curShift();let n=0;tonightIH().filter(b=>!roomPostedTonight(b)).forEach(b=>{
+/* one room-night charge (code 100, plus the breakfast split) for booking b on night bd; used by Post room (tonight) and by "Post missed room nights" (an earlier night) */
+function postRoomNight(b,bd,s,who,remark){
     const full=r2(b.nightly[bd]!==undefined?billRate(b,bd):rateFor(H,b.type,codeOn(b,bd)));
     const px=bfPrices(b,bd),pax=abfPax(b);let bA=r2(px.a*pax.a),bC=r2(px.c*pax.c);if(bA+bC>full){const k=full/(bA+bC);bA=r2(bA*k);bC=r2(full-bA)}
     const bf=r2(bA+bC),roomAmt=r2(full-bf);
     const dest=typeof chargeTarget==='function'?chargeTarget(b,'100'):b;
     const nx=nightFxOn(b,bd)?b.nightFx[bd]:null,roomFx=nx?(()=>{const main=curMain(),rp=nx.cur===main?1:+nx.rate,rr=bCur(b)===main?1:bRate(b);return rp>0&&rr>0?{fc:nx.cur,fa:r2(roomAmt*rr/rp),fr:rp,eq:r2(roomAmt*rr)}:undefined})():undefined;
-    addLine(H,dest,{bd,shift:s,user:'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:b.room,amt:roomAmt,kind:'room',night:bd,fx:roomFx});
+    addLine(H,dest,{bd,shift:s,user:who||'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:b.room,amt:roomAmt,kind:'room',night:bd,remark:remark||'',fx:roomFx});
     if(bf>0.004){
       const D=ensureDummyBooking(H);
       [[bA,'201','ABF - Adult',pax.a],[bC,'202','ABF - Child',pax.c]].forEach(([amt,code,desc,n])=>{if(amt<=0.004)return;
         addLine(H,b,{bd,shift:s,user:'Auto-Post',folio:2,code,desc,ref:b.room,amt,kind:'post',remark:n+' pax',pkgSplit:true});
         if(D){const dA=bForeign(b)?curToMain(amt,bRate(b)):amt;addLine(H,D,{bd,shift:s,user:'Auto-Post',folio:1,code,desc,ref:b.room,amt:-dA,kind:'post',remark:'Room '+b.room+', '+n+' pax',fx:bForeign(b)?{fc:b.cur,fa:amt,fr:b.curRate,eq:dA}:undefined})}});
     }
-    n++});if(n)log(`Post room: ${n} room charge(s) posted`);return n}
+}
+function postRoom(){const bd=H.set.bd,s=curShift();let n=0;tonightIH().filter(b=>!roomPostedTonight(b)).forEach(b=>{postRoomNight(b,bd,s);n++});if(n)log(`Post room: ${n} room charge(s) posted`);return n}
+/* Nights a guest is still staying past (or through) but that never got a room charge, because the guest was overdue when those days closed.
+   For each in-house guest: every night after the last charged night (or from arrival, if none) up to the night before the business date and the departure. */
+function missedRoomNights(h){const prev=H;H=h;try{const bd=h.set.bd,out=[];
+  allBookingsH(h).filter(b=>b.status==='inhouse'&&!skipOcc(b)&&b.room&&b.arr<bd).forEach(b=>{
+    const done=b.lines.filter(l=>l.kind==='room'&&l.night).map(l=>l.night).sort(),last=done.length?done[done.length-1]:null,from=last?addD(last,1):b.arr,to=b.dep<bd?b.dep:bd;
+    const nights=from<to?dates(from,to).filter(d=>!done.includes(d)):[];
+    if(nights.length)out.push({b,nights})});
+  return out}finally{H=prev}}
+function postMissedRoomNights(h){const prev=H;H=h;try{let nights=0,guests=0;
+  missedRoomNights(h).forEach(x=>{guests++;x.nights.forEach(d=>{postRoomNight(x.b,d,null,'System (missed nights)','Missed night posted later');nights++})});
+  if(nights)log(`Missed room nights: ${nights} night(s) posted for ${guests} guest(s)`);return {guests,nights}}finally{H=prev}}
 /* Room discrepancy: front office status vs the occupancy housekeeping reports (Skip = FO occupied / HK vacant, Sleep = FO vacant / HK occupied) */
 function roomDiscrepancies(){H.disc=H.disc||{};const bd=H.set.bd,out=[];
   H.rooms.filter(rm=>!rm.dummy).forEach(rm=>{const fo=allBookings().some(b=>b.room===rm.no&&b.status==='inhouse'&&!skipOcc(b));let type=null;
@@ -11160,7 +11173,13 @@ VIEWS['prov.shifts']=el=>{
       +row('Mode','','<div class="scseg"><button type="button" data-l="0" class="'+(st.live?'':'on')+'">Report only (test)</button><button type="button" data-l="1" class="'+(st.live?'on':'')+'">Live</button></div>')
       +'<div class="scAuto"><b>What it does</b><ul><li>Posts the room charge to every room in house</li><li>Arrivals not checked in become No-show</li><li>Departures with no balance are checked out</li><li>Departures with a balance are extended one night</li>'+(st.on?'<li>Open shifts are closed and the money is counted automatically, marked Auto</li>':'')+'<li>Anything it cannot fix is listed for the morning staff</li></ul></div>'
     :(st.on?row('Only the Night shift can close the day','Off: any shift can close the day',sw('scNt',st.night))+(strict?row('Morning and Afternoon shifts must run first','',sw('scDy',st.day)):''):''))
-    +'</div><div class="btns suall"><button class="btn gold" id="scSave">Save</button></div><div class="sub" id="psErr" style="color:#b3261e;text-align:right"></div></div>';
+    +'</div><div class="btns suall"><button class="btn gold" id="scSave">Save</button></div><div class="sub" id="psErr" style="color:#b3261e;text-align:right"></div>'
+    +'<div class="stp"><h3 class="scH">Missed room nights</h3>'+row('Post the room charge for nights that were never charged','For guests still in house: each missed night is posted on its real date, at the guest\'s own rate.','<button type="button" class="btn" id="scMiss">Post missed nights</button>')+'</div></div>';
+    $('#scMiss',el).onclick=async()=>{if(!provOnly())return;const L=missedRoomNights(h);
+      if(!L.length){toast('No missed room nights for this hotel.');return}
+      const nn=L.reduce((s,x)=>s+x.nights.length,0);
+      if(!await dlgConfirm(`Post ${nn} missed room night${nn===1?'':'s'} for ${L.length} guest${L.length===1?'':'s'} in ${h.set.name||h.code}?\n\nEach night is posted on its own date, at the guest's rate. Closed days are changed.`))return;
+      const r=postMissedRoomNights(h);provLog(`Missed room nights posted for hotel ${h.code}: ${r.nights} night(s), ${r.guests} guest(s)`);saved();toast(`${r.nights} room night${r.nights===1?'':'s'} posted for ${r.guests} guest${r.guests===1?'':'s'}`)};
     $('#scOn',el).onchange=e=>{st.on=e.target.checked;paint()};
     $$('[data-m]',el).forEach(b=>b.onclick=()=>{st.auto=b.dataset.m==='auto';paint()});
     $$('[data-l]',el).forEach(b=>b.onclick=()=>{st.live=b.dataset.l==='1';paint()});
