@@ -1,0 +1,33 @@
+/* Billing Set Up: the room night of a sending room posts to another room's folio (like the normal automatic room night);
+   the receiving room cannot check out while a room still posts to it. node tests/sync/billing-setup-test.js ecosystem/index.html */
+const path = require('path'), { pathToFileURL } = require('url');
+const sh = path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared');
+let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : '')); if (!ok) fails++; };
+(async () => {
+  const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
+  const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
+  const a = createApp(makeEnv());
+  const o = JSON.parse(a.__ev(`(()=>{var h=emptyHotel('T1','Test Hotel');h.code='T1';shapeHotel(h);h.active=true;h.set.bd='2026-12-18';h.set.lockedThrough='2026-12-17';
+    h.guests=[{id:'g1',title:'',first:'Ann',last:'Born',middle:'',other:'',nationality:'',doc:{},birthday:''}];
+    h.roomTypes=h.roomTypes.filter(t=>t.dummy).concat([{code:'STD',name:'Standard',base:1000,max:2,allot:3}]);
+    h.rooms=h.rooms.filter(r=>r.dummy).concat(['201','202','203'].map(n=>({no:n,type:'STD',floor:'2',hk:'clean',ooo:null})));
+    if(!DB)DB=seedDB();DB.hotels={T1:h};H=h;
+    var mk=function(i,room){var B=newBooking(h,{guestId:'g1',type:'STD',room:room,arr:'2026-12-17',dep:'2026-12-20',status:'inhouse'});h.reservations.push({id:'r'+i,no:i,date:'2026-12-10',contact:'x',reference:'',phone:'',fax:'',email:'',confirmation:'',companyId:'',bookings:[B],notifs:[]});return B};
+    var A=mk(1,'201'),B2=mk(2,'202'),C=mk(3,'203');
+    B2.bsetup=[{folio:1,mode:'room',toId:A.id,limit:0,until:'',codes:[{code:'100',desc:'Room Charge',limit:0,exp:'',on:true}],on:true}];
+    var s=curShift();postRoomNight(A,'2026-12-18',s);postRoomNight(B2,'2026-12-18',s);postRoomNight(C,'2026-12-18',s);
+    var rooms=function(b){return b.lines.filter(function(l){return l.kind==='room'}).length};
+    var viaLine=A.lines.find(function(l){return l.via===B2.id});
+    var first=bsTarget(B2,'100',1)===A,other=bsTarget(C,'100',1)===null;
+    var until=(B2.bsetup[0].until='2026-12-17',bsTarget(B2,'100',1)===null);B2.bsetup[0].until='';
+    var codeoff=(B2.bsetup[0].codes[0].on=false,bsTarget(B2,'100',1)===null);B2.bsetup[0].codes[0].on=true;
+    B2.bsetup[0].limit=1000;var lim=bsTarget(B2,'100',1)===null;B2.bsetup[0].limit=0;
+    var senders=bsSenders(A).map(function(x){return x.room});
+    return JSON.stringify({a:rooms(A),b:rooms(B2),c:rooms(C),via:!!viaLine,desc:viaLine&&viaLine.desc,ref:viaLine&&viaLine.ref,first,other,until,codeoff,lim,senders})})()`));
+  T('receiving room folio gets its own and the sending room night; the sending folio gets none', o.a === 2 && o.b === 0 && o.c === 1, JSON.stringify(o));
+  T('the routed line is the normal Room Charge line (code, description, ref = the sending room)', o.desc === 'Room Charge' && o.ref === '202' && o.via);
+  T('a room without the setup posts to its own folio', o.other);
+  T('the setup stops after Until, when the code is switched off, and when the limit is reached', o.until && o.codeoff && o.lim, JSON.stringify([o.until, o.codeoff, o.lim]));
+  T('the receiving room knows which rooms post to it (check-out block)', o.senders.length === 1 && o.senders[0] === '202', JSON.stringify(o.senders));
+  process.exit(fails ? 1 : 0);
+})();
