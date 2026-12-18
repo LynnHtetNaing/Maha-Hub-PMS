@@ -2677,6 +2677,11 @@ window._svClick=null;
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest?e.target.closest('button'):null;if(b&&/^\s*Save\b/i.test(b.textContent||''))window._svClick={t:Date.now(),label:b.textContent}},true);
 function svNoteCheck(){const c=window._svClick;if(c&&Date.now()-c.t<5000){window._svClick=null;centerNote(savedTextOf('',c.label),'saved')}}
 function toast(m){if(isSavedMsg(m)){window._svClick=null;centerNote(savedTextOf(m),'saved');return}centerNote(String(m==null?'':m),msgKind(String(m)),msgMs(m))}
+/* Every red line under a box (class "err") is shown as the system message instead (the (i) message at the bottom of the screen). A line that only says it is working ("Saving...") stays where it is. */
+(function(){if(typeof MutationObserver==='undefined'||typeof document==='undefined')return;
+  const busy=t=>/(\.\.\.|\u2026)\s*$/.test(t);
+  new MutationObserver(list=>{list.forEach(m=>{const el=m.target;if(!el||el.nodeType!==1||!el.classList||!el.classList.contains('err'))return;
+    const t=(el.textContent||'').trim();if(!t||busy(t))return;el.textContent='';try{toast(t)}catch(x){}})}).observe(document.documentElement,{subtree:true,childList:true,characterData:true})})();
 let MODALS=[];
 /* the close button of every pop-up, alert and warning page: one thin cross, drawn as an icon (the same everywhere) */
 function xIcon(){return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>'}
