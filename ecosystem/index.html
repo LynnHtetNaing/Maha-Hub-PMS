@@ -17318,6 +17318,8 @@ function roomNights(f,t){const ls=allLinesH(H).filter(l=>l.code==='100'&&l.bd>=f
 function stats(f,t){const rn=roomNights(f,t),rooms=sum(dates(f,addD(t,1)),saleable),ls=chargeLines(f,t);
   const dept=k=>r2(sum(ls.filter(l=>tcOf(l.code).dept===k),l=>l.amt));const tot=r2(sum(ls,l=>l.amt));
   return {rooms,occ:rn.n,occp:rooms?rn.n/rooms*100:0,room:rn.rev,fb:dept('F&B'),mini:dept('Minibar'),other:r2(tot-rn.rev-dept('F&B')-dept('Minibar')),tot,adr:rn.n?rn.rev/rn.n:0,revpar:rooms?rn.rev/rooms:0}}
+/* Revenue received = the money actually paid in the period (revenue above is what was posted). Split into payments on folios and reservation deposits taken before arrival; refunds are inside as minus. */
+function recvIn(f,t){const ps=paymentsIn(allLinesH(H).filter(l=>l.bd>=f&&l.bd<=t)).filter(x=>(tcOf(x.l.code)||{}).ptab!=='CITY LEDGER'),dep=r2(sum(ps.filter(x=>x.l.deposit),x=>x.amt)),all=r2(sum(ps,x=>x.amt));return {dep,fol:r2(all-dep),all}}
 const bookingOfLine=l=>{for(const r of H.reservations)for(const b of r.bookings)if(b.lines.includes(l))return b;return null};
 const bline=l=>{const b=bookingOfLine(l);return b?{b,g:G(b.guestId),r:resOf(b)}:{b:{},g:{},r:{}}};
 function grp(items,key,label,row,sub){const out=[];const keys=[...new Set(items.map(key))];keys.forEach(k=>{const its=items.filter(x=>key(x)===k);out.push({t:'h',text:label(k,its)});its.forEach(x=>out.push({t:'r',c:row(x)}));if(sub)out.push({t:'s',c:sub(its,k)})});return out}
@@ -17555,14 +17557,23 @@ const REPORTS=[
     foot:'Opening float '+m2(H.pettyFloat||0)+'. Balance after '+fd(p.to)+' is '+m2(pettyBal(p.to))+'.'}}},
  /* ---------- Manager ---------- */
  {g:'Manager',code:'MG_01',title:'Daily Income Report',mode:'pastOne',run:p=>{const d=p.to,T=[d,d],M=[monthStart(d),d],Y=[yearStart(d),d];const depts=['Room','F&B','Minibar','Other','Paid Out','Deposit'];
-   const rv=(k,[f,t])=>r2(sum(chargeLines(f,t).filter(l=>tcOf(l.code).dept===k),l=>l.amt));const py=(k,[f,t])=>r2(sum(paymentsIn(allLinesH(H).filter(l=>l.bd>=f&&l.bd<=t)).filter(x=>x.l.method===k),x=>x.amt));
-   const meth=TCODES.filter(c=>c.type==='p').map(c=>c.desc);
-   return {cols:[C('Description',40),C('Today',20,'r'),C('Month to Date',20,'r'),C('Year to Date',20,'r')],rows:[{t:'h',text:'Revenue (inclusive)'}].concat(depts.map(k=>({t:'r',c:[k,m2(rv(k,T)),m2(rv(k,M)),m2(rv(k,Y))]})),
-     [{t:'s',c:['Total Revenue',m2(sum(depts,k=>rv(k,T))),m2(sum(depts,k=>rv(k,M))),m2(sum(depts,k=>rv(k,Y)))]},{t:'h',text:'Collections'}],meth.filter(k=>py(k,Y)).map(k=>({t:'r',c:[k,m2(py(k,T)),m2(py(k,M)),m2(py(k,Y))]})),
-     [{t:'s',c:['Total Collections',m2(sum(meth,k=>py(k,T))),m2(sum(meth,k=>py(k,M))),m2(sum(meth,k=>py(k,Y)))]}],[{t:'h',text:'Refunds, rebates and adjust (+) (already inside the figures above)'}],psPeriodRows(T,M,Y))}}},
+   /* Posted = what was charged on the day. Received = money actually paid on the day (deposits included; a bill moved to a city ledger counts when the company pays). They sit side by side. */
+   const rv=(k,[f,t])=>r2(sum(chargeLines(f,t).filter(l=>tcOf(l.code).dept===k),l=>l.amt));const py=(k,[f,t])=>r2(sum(paymentsIn(allLinesH(H).filter(l=>l.bd>=f&&l.bd<=t)).filter(x=>x.l.method===k&&(tcOf(x.l.code)||{}).ptab!=='CITY LEDGER'),x=>x.amt));
+   const meth=TCODES.filter(c=>c.type==='p'&&c.ptab!=='CITY LEDGER').map(c=>c.desc);const P=[T,M,Y];
+   const post=k=>P.flatMap(r=>[m2(rv(k,r)),'']),rec=f=>P.flatMap(r=>['',m2(f(r))]);
+   const totP=P.map(r=>r2(sum(depts,k=>rv(k,r)))),totR=P.map(r=>recvIn(...r).all);
+   return {cols:[C('Description',25),C('Today Posted',12.5,'r'),C('Today Received',12.5,'r'),C('MTD Posted',12.5,'r'),C('MTD Received',12.5,'r'),C('YTD Posted',12.5,'r'),C('YTD Received',12.5,'r')],
+    rows:[{t:'h',text:'Revenue Posted (inclusive)'}].concat(depts.map(k=>({t:'r',c:[k,...post(k)]})),
+     [{t:'s',c:['Total Revenue Posted',...totP.flatMap(v=>[m2(v),''])]},{t:'h',text:'Revenue Received (money actually paid)'}],
+     meth.filter(k=>py(k,Y)).map(k=>({t:'r',c:[k,...rec(r=>py(k,r))]})),
+     [{t:'r',c:['of which Reservation Deposits',...rec(r=>recvIn(...r).dep)]},
+      {t:'g',c:['Total (Posted | Received)',...P.flatMap((r,i)=>[m2(totP[i]),m2(totR[i])])]},
+      {t:'s',c:['Not yet paid (Posted - Received)',...P.flatMap((r,i)=>[m2(r2(totP[i]-totR[i])),''])]}],
+     [{t:'h',text:'Refunds, rebates and adjust (+) (already inside the figures above)'}],psPeriodRows(T,M,Y).map(r=>r.c&&r.c.length===4?{...r,c:[r.c[0],r.c[1],'',r.c[2],'',r.c[3],'']}:r))}}},
  {g:'Manager',code:'MG_02',title:'Manager Report',mode:'pastOne',run:p=>{const d=p.to,a=stats(d,d),b=stats(monthStart(d),d),c=stats(yearStart(d),d);const r=(t,k,f=m2)=>({t:'r',c:[t,f(a[k]),f(b[k]),f(c[k])]}),n=x=>String(x),pc=x=>x.toFixed(2)+'%';
    return {cols:[C('Statistics',40),C('Today',20,'r'),C('Month to Date',20,'r'),C('Year to Date',20,'r')],rows:[{t:'h',text:'Rooms'},r('Rooms available','rooms',n),r('Rooms occupied','occ',n),r('Occupancy %','occp',pc),r('Average daily rate (ADR)','adr'),r('RevPAR','revpar'),
      {t:'h',text:'Revenue'},r('Room revenue','room'),r('F&B revenue','fb'),r('Minibar revenue','mini'),r('Other revenue','other'),{t:'s',c:['Total revenue',m2(a.tot),m2(b.tot),m2(c.tot)]},
+     {t:'h',text:'Revenue received (money actually paid)'},{t:'r',c:['Paid on folios',m2(recvIn(d,d).fol),m2(recvIn(monthStart(d),d).fol),m2(recvIn(yearStart(d),d).fol)]},{t:'r',c:['Reservation deposits',m2(recvIn(d,d).dep),m2(recvIn(monthStart(d),d).dep),m2(recvIn(yearStart(d),d).dep)]},{t:'s',c:['Total revenue received',m2(recvIn(d,d).all),m2(recvIn(monthStart(d),d).all),m2(recvIn(yearStart(d),d).all)]},{t:'r',c:['Not yet paid (posted - received)',m2(r2(a.tot-recvIn(d,d).all)),m2(r2(b.tot-recvIn(monthStart(d),d).all)),m2(r2(c.tot-recvIn(yearStart(d),d).all))]},
      {t:'h',text:'Movement (selected date)'},{t:'r',c:['Arrivals',n(allBookings().filter(x=>x.checkinDate===d).length),'','']},{t:'r',c:['Departures',n(allBookings().filter(x=>x.status==='out'&&x.statusDate===d).length),'','']},{t:'r',c:['No-shows',n(allBookings().filter(x=>x.status==='noshow'&&x.arr===d).length),'','']}]}}},
  {g:'Manager',code:'MG_03',title:'Revenue Statistics MTD-YTD',mode:'pastOne',run:p=>{const d=p.to,codes=TCODES.filter(c=>c.type==='c');const v=(c,f,t)=>r2(sum(chargeLines(f,t).filter(l=>l.code===c),l=>l.amt));
    const rows=codes.map(c=>({t:'r',c:[c.code,c.desc,m2(v(c.code,d,d)),m2(v(c.code,monthStart(d),d)),m2(v(c.code,yearStart(d),d))],_:v(c.code,yearStart(d),d)})).filter(r=>r._);
