@@ -13635,21 +13635,22 @@ const REPORTS=[
    return {note:'Guests already checked out are removed from this list.',cols:[C('Room#',4),C('Room Type',5),C('#Rm',3,'r'),C('PAX (a/c)',4,'c'),C('Guest Name',14),C('Arr Date',6),C('Dep Date',6),C('Nts',3,'r'),C('Company / TA',13),C('VIP',3),C('Nationality',7),C('Rate Code',5),C('Exp. Dep',5),C('Balance',8,'r'),C('RSVN#',6)],
     rows:grp(items,b=>b.dep,k=>'Departure Date : '+fd(k),b=>{const g=G(b.guestId),r=resOf(b);return [b.room,b.type,1,pax(b),gName(g),fd(b.arr),fd(b.dep),nights(b),coN(r),g.vip,nat(g),b.rateCode,b.etd,m2(bal(b)),r.no]},
       a=>['SubTotal','',a.length,paxS(a),'','','',sum(a,nights),'','','','','',m2(sum(a,bal)),''])}}},
- {g:'Front Office',code:'FO_01',title:'Actual Arrival Report',mode:'past',run:p=>{const items=allBookings().filter(b=>b.checkinDate&&b.checkinDate>=p.from&&b.checkinDate<=p.to).sort((a,b)=>a.checkinDate.localeCompare(b.checkinDate)||a.room.localeCompare(b.room));
+ {g:'Front Office',code:'FO_01',title:'Actual Arrival Report',mode:'rangeToday',run:p=>{const items=allBookings().filter(b=>b.checkinDate&&b.checkinDate>=p.from&&b.checkinDate<=p.to).sort((a,b)=>a.checkinDate.localeCompare(b.checkinDate)||a.room.localeCompare(b.room));
    return {cols:[C('Room#',4),C('Room Type',5),C('#Rm',3,'r'),C('PAX (a/c)',4,'c'),C('Guest Name',13),C('Arr Date',6),C('Dep Date',6),C('Nts',3,'r'),C('C/I Time',4),C('C/I By',7),C('Company / TA',12),C('VIP',3),C('Nationality',6),C('Market',4),C('Rate Code',4),C('Rate',6,'r'),C('RSVN#',5)],
     rows:grp(items,b=>b.checkinDate,k=>'Arrival Date : '+fd(k),b=>{const g=G(b.guestId),r=resOf(b);return [b.room,b.type,1,pax(b),gName(g),fd(b.arr),fd(b.dep),nights(b),tm(b.checkinTime),b.checkinUser,coN(r),g.vip,nat(g),b.market,b.rateCode,m2(b.nightly[b.arr]||0),r.no]},
       a=>['SubTotal','',a.length,paxS(a),'','','',sum(a,nights),'','','','','','','','',''])}}},
- {g:'Front Office',code:'FO_02',title:'Actual Departure Report',mode:'past',run:p=>{const items=allBookings().filter(b=>b.status==='out'&&b.statusDate>=p.from&&b.statusDate<=p.to).sort((a,b)=>a.statusDate.localeCompare(b.statusDate));
+ {g:'Front Office',code:'FO_02',title:'Actual Departure Report',mode:'rangeToday',run:p=>{const items=allBookings().filter(b=>b.status==='out'&&b.statusDate>=p.from&&b.statusDate<=p.to).sort((a,b)=>a.statusDate.localeCompare(b.statusDate));
    return {cols:[C('Room#',5),C('Room Type',6),C('#Rm',3,'r'),C('PAX (a/c)',5,'c'),C('Guest Name',16),C('Arr Date',7),C('Dep Date',7),C('Nts',4,'r'),C('C/O Time',6),C('Company / TA',15),C('Nationality',8),C('Total Charges',10,'r'),C('RSVN#',6)],
     rows:grp(items,b=>b.statusDate,k=>'Departure Date : '+fd(k),b=>{const g=G(b.guestId),r=resOf(b);return [b.room,b.type,1,pax(b),gName(g),fd(b.arr),fd(b.dep),nights(b),tm(b.checkoutTime),coN(r),nat(g),m2(charges(b)),r.no]},
       a=>['SubTotal','',a.length,paxS(a),'','','',sum(a,nights),'','','',m2(sum(a,charges)),''])}}},
- {g:'Front Office',code:'FO_05',title:'Guest In House Report',mode:'pastOne',run:p=>{const d=p.to,items=inHouseOn(d).sort((a,b)=>a.room.localeCompare(b.room));
+ {g:'Front Office',code:'FO_05',title:'Guest In House Report',mode:'now',run:p=>{const d=p.to,items=inHouseOn(d).sort((a,b)=>a.room.localeCompare(b.room));
    return {cols:[C('Room#',4),C('Room Type',5),C('#Rm',3,'r'),C('PAX (a/c)',4,'c'),C('Guest Name',14),C('Arr Date',6),C('Dep Date',6),C('Nts',3,'r'),C('Company / TA',13),C('VIP',3),C('Nationality',7),C('Market',4),C('Rate Code',5),C('Rate',7,'r'),C('Balance',8,'r'),C('RSVN#',5)],
     rows:items.map(b=>{const g=G(b.guestId),r=resOf(b);return {t:'r',c:[b.room,b.type,1,pax(b),gName(g),fd(b.arr),fd(b.dep),nights(b),coN(r),g.vip,nat(g),b.market,b.rateCode,m2(b.nightly[d]||0),m2(bal(b)),r.no]}}).concat([{t:'g',c:['GrandTotal','',items.length,paxS(items),'','','',sum(items,nights),'','','','','',m2(sum(items,b=>b.nightly[d]||0)),m2(sum(items,bal)),'']}])}}},
- {g:'Front Office',code:'FO_06',title:'In-House Birthday Report',mode:'pastOne',run:p=>{const d=p.to,items=inHouseOn(d).filter(b=>{const g=G(b.guestId);return g.birthday&&g.birthday.slice(5)===d.slice(5)});
-   return {cols:[C('Room#',8),C('Guest Name',24),C('Birthday',10),C('Age',6,'r'),C('Nationality',12),C('Arr Date',10),C('Dep Date',10),C('VIP',8),C('RSVN#',12)],
-    rows:items.map(b=>{const g=G(b.guestId);return {t:'r',c:[b.room,gName(g),fd(g.birthday),+d.slice(0,4)-+g.birthday.slice(0,4),nat(g),fd(b.arr),fd(b.dep),g.vip,resOf(b).no]}}).concat(items.length?[]:[{t:'n',text:'No in-house guest has a birthday on this date.'}])}}},
- {g:'Front Office',code:'FO_07',title:'Flag Report',mode:'pastOne',run:p=>{const rows=[];H.reservations.forEach(r=>r.notifs.forEach(n=>{const b=r.bookings[0];if(iso(new Date(n.at))<=p.to&&(!n.done||iso(new Date(n.done.at))>=p.to))rows.push({r,b,n})}));
+ {g:'Front Office',code:'FO_06',title:'In-House Birthday Report',mode:'futureRange',run:p=>{const items=[];
+    dates(p.from,addD(p.to,1)).forEach(d=>allBookings().filter(b=>b.status==='inhouse'&&!skipOcc(b)&&b.arr<=d&&b.dep>=d).filter(b=>{const g=G(b.guestId);return g.birthday&&g.birthday.slice(5)===d.slice(5)}).sort((a,b)=>a.room.localeCompare(b.room)).forEach(b=>items.push({d,b})));
+   return {cols:[C('Date',10),C('Room#',8),C('Guest Name',20),C('Birthday',10),C('Age',6,'r'),C('Nationality',10),C('Arr Date',10),C('Dep Date',10),C('VIP',6),C('RSVN#',10)],
+    rows:items.map(({d,b})=>{const g=G(b.guestId);return {t:'r',c:[fd(d),b.room,gName(g),fd(g.birthday),+d.slice(0,4)-+g.birthday.slice(0,4),nat(g),fd(b.arr),fd(b.dep),g.vip,resOf(b).no]}}).concat(items.length?[]:[{t:'n',text:'No in-house guest has a birthday in this period.'}])}}},
+ {g:'Front Office',code:'FO_07',title:'Flag Report',mode:'upTo',run:p=>{const rows=[];H.reservations.forEach(r=>r.notifs.forEach(n=>{const b=r.bookings[0];if(iso(new Date(n.at))<=p.to&&(!n.done||iso(new Date(n.done.at))>=p.to))rows.push({r,b,n})}));
    return {cols:[C('Created',10),C('Room#',6),C('Guest Name',16),C('RSVN#',7),C('From',11),C('Shows In',16),C('Message',26),C('Status',8)],
     rows:rows.map(x=>({t:'r',c:[fdt(x.n.at),x.b.room||'',gName(G(x.b.guestId)),x.r.no,x.n.from,x.n.sections.join(', '),x.n.text,x.n.done?'Done':'Open']})).concat(rows.length?[]:[{t:'n',text:'No open flags on this date.'}])}}},
  {g:'Front Office',code:'FO_16',title:'No Show Report',mode:'past',run:p=>{const items=allBookings().filter(b=>b.status==='noshow'&&b.arr>=p.from&&b.arr<=p.to).sort((a,b)=>a.arr.localeCompare(b.arr));
@@ -13797,7 +13798,7 @@ const REPORTS=[
    return {cols:[C('Item',40),C('Value',30,'r'),C('Detail',30)],rows:[{t:'r',c:['Closed by',a.user+(a.auto?' (Auto)':''),fdt(a.at)]},{t:'r',c:['Room charges posted',a.rooms,m2(a.rev)]},{t:'r',c:['No-shows',a.ns,'']},{t:'r',c:['Occupancy',s.occp.toFixed(2)+'%',s.occ+' of '+s.rooms]},{t:'r',c:['Total revenue',m2(s.tot),'']},{t:'h',text:'Shifts'}]
      .concat(sh.map(x=>({t:'r',c:[sh1(x.name)+' – '+x.userName,x.notCounted?'Not counted':m2(x.variance||0),x.status==='closed'?'Closed '+tm(x.closeAt)+(x.auto?' (Auto)':''):'Open']})))}}},
  /* ---------- F&B ---------- */
- {g:'F&B',code:'FB_01',title:'Breakfast In House Report',mode:'pastOne',run:p=>{const d=p.to,items=inHouseOn(addD(d,-1)).filter(b=>b.meal&&b.dep>=d).sort((a,b)=>a.room.localeCompare(b.room));
+ {g:'F&B',code:'FB_01',title:'Breakfast In House Report',mode:'upTo',run:p=>{const d=p.to,items=inHouseOn(addD(d,-1)).filter(b=>b.meal&&b.dep>=d).sort((a,b)=>a.room.localeCompare(b.room));
    return {cols:[C('Room#',10),C('Guest Name',30),C('Meal Type',12),C('Adults',10,'r'),C('Children',10,'r'),C('VIP',10),C('Dep Date',18)],
     rows:items.map(b=>({t:'r',c:[b.room,gName(G(b.guestId)),b.meal,b.adults,b.children,G(b.guestId).vip,fd(b.dep)]})).concat([{t:'g',c:['GrandTotal','',items.length+' rooms',sum(items,b=>b.adults),sum(items,b=>b.children),'','']}])}}},
  {g:'F&B',code:'FB_02',title:'F&B Posting Journal Details',mode:'pastOne',run:p=>{const ls=chargeLines(p.to,p.to).filter(l=>tcOf(l.code).dept==='F&B');
@@ -14039,7 +14040,7 @@ function runReportData(def,p){if(!curMulti(H)||!RP.cv)return def.run(p);const re
 function reportPages(def,p){
   const out=runReportData(def,p),cols=out.cols,rows=(def.viewSum&&ropt(p,'view')==='sum')?(out.rows||[]).filter(r=>r.t!=='r'):(out.rows||[]),land=(def.orient||'land')==='land';const per=land?24:40;
   const pages=[];let cur=[],w=0;rows.forEach(r=>{const rw=r.t==='n'?2:1;if(w+rw>per&&cur.length){pages.push(cur);cur=[];w=0}cur.push(r);w+=rw});pages.push(cur);
-  const audited=p.to<=H.set.lockedThrough,dateLine=def.mode==='today'||p.from===p.to?fd(p.to):fd(p.from)+' To '+fd(p.to);
+  const audited=p.to<=H.set.lockedThrough,dateLine=def.mode==='today'||def.mode==='now'||p.from===p.to?fd(p.to):fd(p.from)+' To '+fd(p.to);
   const now=new Date(),by=user().name;
   const filt=[curMulti(H)&&RP.cv?(RP.cv==='ALL'?'All currencies converted to '+curMain()+' at the rates typed by staff':'Currency: '+RP.cv+(def.cv==='cash'?' (by currency paid in)':' (reservations made in '+RP.cv+')')):'',p.shift?'Shift: '+sh1((H.shifts.find(s=>s.id===p.shift)||{}).name):'',def.shiftName?'Shift : '+(p.shiftName?sh1(p.shiftName):'All shifts'):'',...(def.opts||[]).map(o=>{const v=ropt(p,o.id);if(v==='')return '';const c=(optChoices(o).find(z=>String(z[0])===String(v))||[v,v])[1];return o.l+': '+c}),out.note||''].filter(Boolean).join(' · ');
   const head=`<colgroup>${cols.map(c=>`<col style="width:${c.w}%">`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th class="${c.a}">${esc(c.h)}</th>`).join('')}</tr></thead>`;
@@ -14072,12 +14073,12 @@ function rpFilterReports(root,q){q=rpNorm(q);
     else{grp.hidden=false;l.hidden=!RP.open[h.dataset.rg];h.setAttribute('aria-expanded',!!RP.open[h.dataset.rg])}})}
 /* The date a report opens with, by report code. closed = the latest closed day (what the night shift submits to accounting); mtd = 1st of the month up to the latest closed day;
    next30 / next14 = from the business date forward (forward-looking reports). A report not listed here opens by its mode (below). */
-const RP_DEFAULT={AC_01:'closed',AC_02:'closed',AC_03:'closed',AC_09:'closed',AC_10:'closed',AC_13:'closed',AC_15:'closed',AC_18:'closed',AC_19:'closed',FO_09:'closed',FB_04:'closed',
+const RP_DEFAULT={AC_01:'closed',AC_02:'closed',AC_03:'closed',AC_09:'closed',AC_10:'closed',AC_13:'closed',AC_15:'closed',AC_18:'closed',AC_19:'closed',FO_09:'closed',FB_04:'closed',FO_16:'closed',GV_01:'closed',GV_02:'closed',FO_01:'today',FO_02:'today',
   AC_04:'mtd',AC_05:'mtd',AC_07:'mtd',AC_08:'mtd',AC_12:'mtd',AC_14:'mtd',AC_16:'mtd',AC_17:'mtd',ST_01:'mtd',ST_02:'mtd',ST_03:'mtd',ST_04:'mtd',AN_02:'mtd',RV_01:'mtd',RV_02:'mtd',
   AN_01:'next30',AN_03:'next30',RS_05:'next14',RS_08:'next14'};
 function defaultRange(def){const bd=H.set.bd,lt=H.set.lockedThrough||addD(bd,-1),k=RP_DEFAULT[def.code];
-  if(k==='closed')return {from:lt,to:lt};if(k==='mtd')return {from:monthStart(lt),to:lt};if(k==='next30')return {from:bd,to:addD(bd,29)};if(k==='next14')return {from:bd,to:addD(bd,13)};
-  switch(def.mode){case 'today':case 'future':return {from:bd,to:bd};case 'past':return {from:lt,to:lt};case 'pastOne':return {from:lt,to:lt};case 'upTo':return {from:bd,to:bd};case 'futureRange':return {from:bd,to:addD(bd,13)};default:return {from:monthStart(lt),to:lt}}}
+  if(k==='closed')return {from:lt,to:lt};if(k==='today')return {from:bd,to:bd};if(k==='mtd')return {from:monthStart(lt),to:lt};if(k==='next30')return {from:bd,to:addD(bd,29)};if(k==='next14')return {from:bd,to:addD(bd,13)};
+  switch(def.mode){case 'today':case 'now':case 'future':return {from:bd,to:bd};case 'past':return {from:lt,to:lt};case 'pastOne':return {from:lt,to:lt};case 'upTo':return {from:bd,to:bd};case 'futureRange':return {from:bd,to:addD(bd,13)};default:return {from:monthStart(lt),to:lt}}}
 function renderReports(root,overlay){
   if(!DB.session||!H){root.innerHTML=`<div class="rpsignin"><div class="rpempty"><div class="gstk">${gateStack('hub')}</div><h2>Sign in first</h2><p>Open Maha PMS in the other tab and sign in, then press Report again.</p></div></div>`;return}
   if(!can('reports')){root.innerHTML='<div class="rpempty"><h2>No permission</h2><p>Ask the provider to open Reports for your account.</p></div>';return}
@@ -14111,7 +14112,7 @@ function mobReports(root){const rp=$('.rp',root);if(!rp)return;
   $$('[data-rm]',root).forEach(b=>b.onclick=()=>{$('#rpmMenu',root).hidden=true;const t=$('#'+b.dataset.rm,root);if(t)t.click()});
   if(MOBR())rpSetMs(root,'list');else if(RP.code){paintTool(root);runReport(root)}}
 function paintTool(root){const d=REPORTS.find(r=>r.code===RP.code);const bd=H.set.bd,lt=H.set.lockedThrough;
-  const one=['today','future','pastOne','upTo'].includes(d.mode)&&!['FO_21','FO_41'].includes(d.code),minD=['future','futureRange'].includes(d.mode)?bd:'',maxD=d.mode==='past'?lt:d.mode==='upTo'||d.mode==='pastOne'?bd:'';
+  const one=['today','now','future','pastOne','upTo'].includes(d.mode)&&!['FO_21','FO_41'].includes(d.code),minD=['future','futureRange'].includes(d.mode)?bd:'',maxD=d.mode==='past'?lt:['upTo','pastOne','rangeToday'].includes(d.mode)?bd:'';
   /* Reports with several of their own filters (room type, charge code, payment type, ...) used to show one dropdown
      per filter, which could wrap the toolbar onto several lines. With 2+ filters, one small "Filter" box picks
      WHICH one to set, and the box beside it shows that filter's own choices - whichever was chosen stays applied
@@ -14128,14 +14129,14 @@ function paintTool(root){const d=REPORTS.find(r=>r.code===RP.code);const bd=H.se
      <label>${esc(picked.l)} <select data-ro="${picked.id}" id="rpPickVal">${optChoices(picked).map(c=>`<option value="${esc(c[0])}" ${String(ropt({o:RP.o},picked.id,''))===String(c[0])?'selected':''}>${esc(c[1])}</option>`).join('')}</select></label>`;
   }
   $('#rptool',root).innerHTML=`<div class="rtt"><b>${d.code}</b> ${esc(rtitleFit(d.title))} <span class="sub">· ${RMODE[d.mode]}</span></div><div class="rtc"><div class="rtf">
-   ${d.mode==='today'?`<label>Date <input type="date" value="${bd}" disabled></label>`:one?`<label>Date <input type="date" id="rpT" value="${RP.to}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label>`:
+   ${d.mode==='now'?'':d.mode==='today'?`<label>Date <input type="date" value="${bd}" disabled></label>`:one?`<label>Date <input type="date" id="rpT" value="${RP.to}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label>`:
     `<label>From <input type="date" id="rpF" value="${RP.from}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label><label>To <input type="date" id="rpT" value="${RP.to}" ${minD?'min="'+minD+'"':''} ${maxD?'max="'+maxD+'"':''}></label>`}
    ${d.shiftName?`<label>Shift <select id="rpSN"><option value="">All shifts (whole day)</option>${SHIFTS.map(x=>opt(x,x+' Shift',RP.shiftName)).join('')}</select></label>`:''}${d.shiftFilter?`<label>Shift <select id="rpS"><option value="">All shifts</option>${H.shifts.filter(s=>s.bd===bd).map(s=>opt(s.id,s.name+' – '+s.userName,RP.shift)).join('')}</select></label>`:''}
    ${extraHtml}
    </div><div class="rta"><button class="btn gold rpgo" id="rpRun">${ic('play')} Run report</button>
     <span class="rpsavewrap"><button type="button" class="btn rpact" id="rpSaveBtn" aria-haspopup="menu" aria-expanded="false">${ic('xls')} Save</button><div class="rpsavemenu" id="rpSaveMenu" hidden><button type="button" id="rpX">${ic('xls')} Excel</button><button type="button" id="rpPdf">${ic('pdf')} PDF</button></div></span>
     <button type="button" class="btn rpact apr" id="rpPr">${ic('print')} Print</button></div></div>`;
-  const val=()=>{if($('#rpT',root))RP.to=$('#rpT',root).value;RP.from=$('#rpF',root)?$('#rpF',root).value:RP.to;if(d.mode==='today'){RP.from=RP.to=bd}if(RP.from>RP.to){const t=RP.from;RP.from=RP.to;RP.to=t}if($('#rpS',root))RP.shift=$('#rpS',root).value;if($('#rpSN',root))RP.shiftName=$('#rpSN',root).value;RP.o=RP.o||{};delete RP.o.view;$$('[data-ro]',root).forEach(x=>{RP.o[x.dataset.ro]=x.value})};
+  const val=()=>{if($('#rpT',root))RP.to=$('#rpT',root).value;RP.from=$('#rpF',root)?$('#rpF',root).value:RP.to;if(d.mode==='today'||d.mode==='now'){RP.from=RP.to=bd}if(RP.from>RP.to){const t=RP.from;RP.from=RP.to;RP.to=t}if($('#rpS',root))RP.shift=$('#rpS',root).value;if($('#rpSN',root))RP.shiftName=$('#rpSN',root).value;RP.o=RP.o||{};delete RP.o.view;$$('[data-ro]',root).forEach(x=>{RP.o[x.dataset.ro]=x.value})};
   $('#rpRun',root).onclick=()=>{val();RP.page=1;if(MOBR())rpSetMs(root,'view');runReport(root)};$$('[data-ro]',root).forEach(x=>x.onchange=()=>{if(!MOBR())$('#rpRun',root).click()});
   if($('#rpPickName',root))$('#rpPickName',root).onchange=()=>{val();RP.pickId=$('#rpPickName',root).value;paintTool(root)};
   {const sb=$('#rpSaveBtn',root),sm=$('#rpSaveMenu',root);if(sb&&sm){
