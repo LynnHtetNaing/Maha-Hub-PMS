@@ -6414,7 +6414,8 @@ function routeStart(defView){const r=routeOf();if(r&&DB&&DB.session&&!VIEWS[r.v]
   if(r&&routeAllowed(r.v)){if(DB.session&&!DB.session.provider)try{setArea(areaOfView(r.v))}catch(e){}return r}return {v:defView,arg:null}}
 window.addEventListener('popstate',()=>{try{if(!DB||!DB.session||!(H||DB.session.provider))return;const r=routeOf();if(!r||!routeAllowed(r.v))return;
   ROUTE_SILENT=true;try{go(r.v,r.arg)}finally{ROUTE_SILENT=false}}catch(e){ROUTE_SILENT=false}});
-function go(v,arg){if(v==='inq.guest')v='profile.guests';   /* the old Guest Inquiry is the Guest Profile page */
+function go(v,arg){try{if(document.getElementById('bkp'))closeBkp(true)}catch(e){}   /* opening another screen (e.g. Open folio from the Booking details pop-up) closes that pop-up at the same time */
+  if(v==='inq.guest')v='profile.guests';   /* the old Guest Inquiry is the Guest Profile page */
   try{window.MahaLoader&&MahaLoader.pageOpen()}catch(e){}try{noteGoReset(v,arg)}catch(e){}const providerConsole=DB.session&&DB.session.provider&&!DB.session.inHotel;
   if(isBookStandalone()&&!/^(prov.be.|help.|sys.pick)/.test(String(v))){v='prov.be.amenities';arg=undefined}   /* the Booking Engine on its own never shows a PMS page */
   {const wasBack=go.isBack,stay=go.stay;go.isBack=false;go.stay=false;
