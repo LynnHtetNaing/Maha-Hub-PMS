@@ -2677,6 +2677,11 @@ window._svClick=null;
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest?e.target.closest('button'):null;if(b&&/^\s*Save\b/i.test(b.textContent||''))window._svClick={t:Date.now(),label:b.textContent}},true);
 function svNoteCheck(){const c=window._svClick;if(c&&Date.now()-c.t<5000){window._svClick=null;centerNote(savedTextOf('',c.label),'saved')}}
 function toast(m){if(isSavedMsg(m)){window._svClick=null;centerNote(savedTextOf(m),'saved');return}centerNote(String(m==null?'':m),msgKind(String(m)),msgMs(m))}
+/* Every red line under a box (class "err") is shown as the system message instead (the (i) message at the bottom of the screen). A line that only says it is working ("Saving...") stays where it is. */
+(function(){if(typeof MutationObserver==='undefined'||typeof document==='undefined')return;
+  const busy=t=>/(\.\.\.|\u2026)\s*$/.test(t);
+  new MutationObserver(list=>{list.forEach(m=>{const el=m.target;if(!el||el.nodeType!==1||!el.classList||!el.classList.contains('err'))return;
+    const t=(el.textContent||'').trim();if(!t||busy(t))return;el.textContent='';try{toast(t)}catch(x){}})}).observe(document.documentElement,{subtree:true,childList:true,characterData:true})})();
 let MODALS=[];
 /* the close button of every pop-up, alert and warning page: one thin cross, drawn as an icon (the same everywhere) */
 function xIcon(){return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>'}
@@ -7142,11 +7147,11 @@ function notifForm(res){if(!need('notif'))return;let edit=null,kind='message';
    '<div class="hrow nfhead">'+fld('Date','<input id="nfDate" disabled>')+fld('Time','<input id="nfTime" disabled>')+fld('From','<input id="nfFrom" disabled>')+'<span id="nfToW">'+fld('To','<select id="nfTo">'+NFLAGTO.map(x=>'<option>'+x[1]+'</option>').join('')+'</select>')+'</span></div>'+
    '<div class="form1">'+fld('<span id="nfTL">Message</span>','<textarea id="nfText" rows="3" autofocus></textarea>')+
    '<div class="f" id="nfAlertW"><span>Alert when</span><div class="chks nfg">'+NALERTS.map(s=>'<label class="chk"><input type="checkbox" value="'+s+'" '+(s==='Reservation'?'checked':'')+'> <span>'+s+'</span></label>').join('')+'<label class="chk nfall"><input type="checkbox" value="All"> <span>All</span></label></div></div>'+
-   '<div class="err" id="nfErr"></div><div class="btns nfbtns"><button class="btn gold" id="nfSave">Save</button><button class="btn ghost" id="nfX">Cancel</button></div></div><div id="nfList"></div>',{w:760});
+   '<div class="btns nfbtns"><button class="btn gold" id="nfSave">Save</button><button class="btn ghost" id="nfX">Cancel</button></div></div><div id="nfList"></div>',{w:760});
   const clock=()=>{const d=new Date();$('#nfDate',m).value=fd(d.toISOString().slice(0,10));$('#nfTime',m).value=d.toTimeString().slice(0,5);$('#nfFrom',m).value=user().name||''};
   const tab=k=>{kind=k;edit=null;$$('.nftabs button',m).forEach(b=>b.classList.toggle('on',b.dataset.nk===k));
     $('#nfAlertW',m).hidden=k!=='comment';$('#nfToW',m).hidden=k!=='flag';$('#nfTL',m).textContent=k==='flag'?'Flag detail':kName(k);
-    $('#nfText',m).value='';$('#nfSave',m).textContent='Save';$('#nfErr',m).textContent='';clock();paint()};
+    $('#nfText',m).value='';$('#nfSave',m).textContent='Save';clock();paint()};
   const paint=()=>{const L=$('#nfList',m),own=res.notifs.filter(n=>kindOf(n)===kind);
     L.innerHTML=own.length?'<h3 class="mt">'+kName(kind)+'s</h3><table class="grid nftbl"><tr><th>Date</th><th>Time</th><th>From</th><th>'+(kind==='flag'?'Flag detail':kName(kind))+'</th><th>Shown in</th><th></th></tr>'+own.map(row).join('')+'</table>':'';
     $$('[data-ned]',L).forEach(b=>b.onclick=()=>{const n=res.notifs.find(x=>x.id===b.dataset.ned);if(!n)return;edit=n;$('#nfText',m).value=n.text;
@@ -7158,9 +7163,9 @@ function notifForm(res){if(!need('notif'))return;let edit=null,kind='message';
   tab('message');
   $('#nfX',m).onclick=()=>closeModal(m);
   $('#nfSave',m).onclick=()=>{const t=$('#nfText',m).value.trim();
-    if(!t){$('#nfErr',m).textContent='Write the '+(kind==='flag'?'flag detail':kName(kind).toLowerCase())+' first.';return}
+    if(!t){toast('Write the '+(kind==='flag'?'flag detail':kName(kind).toLowerCase())+' first.');return}
     let S,to=null;
-    if(kind==='comment'){const secs=$$('.chks input:checked',m).map(c=>c.value);if(!secs.length){$('#nfErr',m).textContent='Choose at least one "Alert when".';return}S=secs.includes('All')?['All']:secs}
+    if(kind==='comment'){const secs=$$('.chks input:checked',m).map(c=>c.value);if(!secs.length){toast('Choose at least one "Alert when".');return}S=secs.includes('All')?['All']:secs}
     else if(kind==='flag'){to=$('#nfTo',m).value;S=[to]}
     else S=['Reservation','Check-in'];
     if(edit){edit.text=t;edit.sections=S;edit.kind=kind;edit.to=to;edit.edited={at:Date.now(),by:user().name};log('Notification edited on RSVN '+res.no)}
@@ -7311,7 +7316,7 @@ function hxChartModern(c){
   const dots=pts.map((p,i)=>{const lab=fmt(vals[i]),isNow=i===nowI,fu=B[i].fut;
     return `<g class="hxp-pt${isNow?' now':''}${fu?' fu':''}"><line class="vl" x1="${p[0]}" x2="${p[0]}" y1="${pt}" y2="${base}"/><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="14"><title>${B[i].lab.join(' ')}: ${lab}${fu?' (forecast)':''}</title></circle>${isNow?`<circle class="pulse" cx="${p[0]}" cy="${p[1]}" r="6"/>`:''}<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="${isNow?5.5:3.2}"/><g class="tip"><rect x="${p[0]-34}" y="${Math.max(2,p[1]-34)}" width="68" height="22" rx="7"/><text x="${p[0]}" y="${Math.max(2,p[1]-34)+15}" text-anchor="middle">${lab}</text></g></g>`}).join('');
   return `<svg class="hx-chart hxm" viewBox="0 0 ${Wd} ${Ht}"><defs><linearGradient id="hxgA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--m-acc);stop-opacity:.42"/><stop offset="1" style="stop-color:var(--m-acc);stop-opacity:0"/></linearGradient><linearGradient id="hxgF" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--a3);stop-opacity:.30"/><stop offset="1" style="stop-color:var(--a3);stop-opacity:0"/></linearGradient></defs>${grid}${xl}
-   ${nowI>=0?`<line class="hxnow" x1="${X(nowI)}" x2="${X(nowI)}" y1="${pt+14}" y2="${base}"/><rect class="hxnowp" x="${X(nowI)-27}" y="${pt-8}" width="54" height="19" rx="9.5"/><text class="hxnowt" x="${X(nowI)}" y="${pt+5}" text-anchor="middle">TODAY</text>`:''}
+   ${nowI>=0?`<line class="hxnow" x1="${X(nowI)}" x2="${X(nowI)}" y1="${pt-11}" y2="${base}"/><rect class="hxnowp" x="${X(nowI)-27}" y="${pt-32}" width="54" height="19" rx="9.5"/><text class="hxnowt" x="${X(nowI)}" y="${pt-19}" text-anchor="middle">TODAY</text>`:''}
    ${past.length>1?`<path class="ar" d="${area(past)}" fill="url(#hxgA)"/>`:''}${fut.length>1?`<path class="ar" d="${area(fut)}" fill="url(#hxgF)"/>`:''}
    ${past.length>1?`<path class="ln" pathLength="1" d="${sm(past)}"/>`:''}${fut.length>1?`<path class="lf" d="${sm(fut)}"/>`:''}${dots}</svg>`}
 function hxDonutModern(parts,size,thick,cb,cs,pctOn){size=Math.min(size,160);
@@ -7321,7 +7326,7 @@ function hxDonutModern(parts,size,thick,cb,cs,pctOn){size=Math.min(size,160);
   const lab=pctOn&&th>=20?(()=>{let acc=0;return live.map(p=>{const f=p[1]/tot,mid=(acc+f/2)*2*Math.PI-Math.PI/2;acc+=f;if(f<0.08)return '';const x=size/2+R*Math.cos(mid),y=size/2+R*Math.sin(mid);return `<text x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" style="pointer-events:none">${Math.round(f*100)}%</text>`}).join('')})():'';
   return `<div class="hx-dn hxdm" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${R}" fill="none" class="hxtrack" stroke-width="${th}"/>${seg}${lab}</svg><div class="c"><b>${cb}</b><small>${cs||''}</small></div></div>`}
 function hxChartSvg(bd){const B=hxBuckets(bd),vals=B.map(b=>hxVal(HX.type,hxAgg(b.list)));
-  const Wd=1240,Ht=300,pl=62,pr=14,pt=14,pb=44;const mxRaw=Math.max(...vals,1);const mag=Math.pow(10,Math.floor(Math.log10(mxRaw)));const step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>mxRaw/s<=6)||mag*10;const mx=Math.ceil(mxRaw/step)*step;
+  const Wd=1240,Ht=300,pl=62,pr=14,pt=36,pb=44;const mxRaw=Math.max(...vals,1);const mag=Math.pow(10,Math.floor(Math.log10(mxRaw)));const step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>mxRaw/s<=6)||mag*10;const mx=Math.ceil(mxRaw/step)*step;
   const X=i=>pl+i*(Wd-pl-pr)/(B.length-1),Y=v=>pt+(Ht-pt-pb)*(1-v/mx);
   const fmt=v=>HX.type==='occ'?v.toFixed(0)+'%':HX.type==='los'?v.toFixed(1):Math.round(v).toLocaleString('en-US');
   let grid='';for(let v=0;v<=mx+1e-9;v+=step){grid+=`<line x1="${pl-6}" x2="${pl}" y1="${Y(v)}" y2="${Y(v)}" stroke="#9aa6af"/><text x="${pl-10}" y="${Y(v)+3.5}" text-anchor="end" font-size="10.5" fill="#44525c">${fmt(v)}</text>`}
@@ -8572,44 +8577,55 @@ function newReservation(el,pre,walkin,o){
   const pg=!(o&&o.popup),dis_=(id,ic_,t,cls)=>`<button type="button" class="fbtn${cls||''}" id="${id}" title="${t}" aria-label="${t}" disabled>${tbi(ic_,18)}<span>${t}</span></button>`;
   el.innerHTML=(pg?pageHead(walkin?'Walk-In':'New Reservation'):'')+`<div class="rscreen${pg?'':' nres'}">
    ${pg?`<div class="toolbar rtbn"><button type="button" class="fbtn" id="nSave" title="Save reservation" aria-label="Save reservation">${tbi('device-floppy',18)}<span>Save</span></button>${dis_('aCI','login','Check in',' acc')}${dis_('aCan','x','Cancel',' dng')}${dis_('aMail','mail','Mail')}${dis_('aDep','cash','Deposit')}${dis_('aProf','user-circle','Guest profile')}${dis_('aRate','adjustments','Rate setup')}${dis_('aMore','chevron-down','More')}</div>`:''}
-   <div class="hrow">${fld('Reservation#',`<input value="New" disabled>`)}${fld('RSVN date',`<input value="${fd(H.set.bd)}" disabled>`)}${fld('Reference / OTA booking no.',`<input id="nRef" placeholder="OTA or GDS booking number" autocomplete="off">`,'w2')}${fld('Confirmation No.',`<input id="nCf" disabled value="${esc(confNo(H.code,H.set.nextRsv))}">`)}${fld('Phone no.',`<input id="nP">`)}${fld('Email',`<input id="nE">`,'w2')}</div>
+   <div class="hrow">${fld('Reservation#',`<input value="New" disabled>`)}${fld('RSVN date',`<input value="${fd(H.set.bd)}" disabled>`)}${fld('Contact name',`<input id="nCn" disabled>`,'w2')}
+     ${fld('Reference / OTA booking no.',`<input id="nRef" placeholder="OTA or GDS booking number" autocomplete="off">`,'w2')}${fld('Phone no.',`<input id="nP">`)}${fld('Fax no.',`<input id="nFx">`)}${fld('Email',`<input id="nE">`,'w2')}${fld('Confirmation No.',`<input id="nCf" disabled value="${esc(confNo(H.code,H.set.nextRsv))}">`)}</div>
    <div class="rgrid">
     <div class="rcol">
      <div class="pn"><div class="pnh grey">${ic('bed',15)} Rooms</div><div class="pnb kv2">
-      ${fld('Booking type',`<select id="nBt">${opt('FD','FD (definite)')}${walkin?'':opt('FT','FT (tentative)')}</select>`)}
-      ${fld('Arrival',`<input type="date" id="nA" value="${arr}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${dep}">`)}
-      ${fld('Room type',`<select id="nRt">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
-      ${fld('Adults / children',`<div class="two"><input type="number" id="nAd" value="2" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}${fld('Breakfast pax: adult / child',`<div class="two"><input type="number" id="nAbA" value="2" min="0"><input type="number" id="nAbC" value="0" min="0"></div>`,'nabf')}
-      ${fld('Rate code',`<select id="nRc">${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
+       ${fld('Hotel code',`<input value="${H.code}" disabled>`)}${fld('Booking type',`<select id="nBt">${opt('FD','FD (definite)')}${walkin?'':opt('FT','FT (tentative)')}</select>`)}
+       ${fld('Arrival',`<input type="date" id="nA" value="${arr}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${dep}">`)}
+       ${fld('Room nights',`<input id="nNts" disabled>`)}${fld('# of room',`<input value="1" disabled>`)}
+       ${fld('Adult# / Child#',`<div class="two"><input type="number" id="nAd" value="2" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}${fld('Breakfast pax: adult / child',`<div class="two"><input type="number" id="nAbA" value="2" min="0"><input type="number" id="nAbC" value="0" min="0"></div>`,'nabf')}
+       ${fld('Room type',`<select id="nRt">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
+       ${fld('Rate code',`<select id="nRc">${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
     ${fld('Room',`<select id="nRm"></select>`)}
      </div></div>
+     <div class="pn"><div class="pnh orange">Meal</div><div class="pnb kv2">${fld('Meal type',`<input id="nMeal" disabled>`)}</div></div>
     </div>
     <div class="rcol wide">
      <div class="pn"><div class="pnh blue">Customer</div><div class="pnb g4">
-      ${fld('Last name',`<input id="nL" autofocus>`)}${fld('First name',`<input id="nF">`)}
-      ${fld('Title',`<select id="nT">${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('Nationality',`<input id="nN" value="${esc(H.set.nat)}" autocomplete="off" placeholder="Type or choose a country or nationality">`)}
-      ${fld('Returning guest',`<input id="nG" placeholder="Type a name to search" autocomplete="off">`,'span2')}</div></div>
+       ${fld('Last name',`<input id="nL" autofocus>`)}${fld('First name',`<input id="nF">`)}
+       ${fld('Title',`<select id="nT">${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('VIP',`<label class="vipsw"><input type="checkbox" id="nVip"><i></i></label>`)}</div></div>
      <div class="pn"><div class="pnh lblue">Production</div><div class="pnb g4">
-      ${fld('Market',`<select id="nMk">${MARKETS.map(x=>opt(x,x,walkin?'WIN':'FIT')).join('')}</select>`)}${fld('BK channel',`<select id="nChn">${CHANNELS.map(x=>opt(x,x,walkin?'WIN':'EML')).join('')}</select>`)}
-      ${fld('BK source',`<select id="nSrc">${SOURCES.map(x=>opt(x,x,walkin?'WALK-IN':'DIRECT')).join('')}</select>`)}
-      ${fld('Company / T/A',`<select id="nCo">${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'c6')).join('')}</select>`,'span2')}
-      ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}${fld('Bill name',`<input id="nBn" placeholder="Another address">`)}
-      ${fld('Bill address',`<input id="nBa" placeholder="Street, city">`,'span2')}${fld('Bill tax ID',`<input id="nBtx">`)}${fld('Bill branch',`<input id="nBbr">`)}
-      ${fld('Remark',`<input id="nRem">`,'span2')}</div></div>
+       ${fld('Market',`<select id="nMk">${MARKETS.map(x=>opt(x,x,walkin?'WIN':'FIT')).join('')}</select>`)}${fld('BK country',`<input id="nBkc" value="${esc(H.set.country.slice(0,3).toUpperCase())}">`)}
+       ${fld('BK channel',`<select id="nChn">${CHANNELS.map(x=>opt(x,x,walkin?'WIN':'EML')).join('')}</select>`)}${fld('BK source',`<select id="nSrc">${SOURCES.map(x=>opt(x,x,walkin?'WALK-IN':'DIRECT')).join('')}</select>`)}
+       ${fld('Country',`<input id="nCty">`)}${fld('Nationality',`<input id="nN" value="${esc(H.set.nat)}" autocomplete="off">`)}
+       ${fld('Sales mgr.',`<select id="nSm">${SALES.map(x=>opt(x,x)).join('')}</select>`)}${fld('Guest type',`<input id="nGt">`)}
+       ${fld('Company / T/A',`<select id="nCo">${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'c6')).join('')}</select>`,'span2')}
+       ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}${fld('Bill name',`<input id="nBn">`)}
+       ${fld('Bill address',`<input id="nBa">`,'span2')}${fld('Bill tax ID',`<input id="nBtx">`)}${fld('Bill branch',`<input id="nBbr">`)}
+       ${fld('Passport',`<input id="nPass">`)}${fld('Member ID',`<input disabled>`)}${fld('Booker ID',`<input disabled value="0">`)}</div></div>
+     <div class="pn"><div class="pnh lblue">Services</div><div class="pnb g4">
+       ${fld('Upg from',`<input id="nUpg">`)}${fld('View',`<input id="nView">`)}
+       ${fld('Exp. AR',`<input id="nEta" value="14:00">`)}${fld('Exp. DP',`<input id="nEtd" value="12:00">`)}
+       ${fld('Arrival flight / time',`<div class="two"><input id="nFa"><input id="nFat"></div>`)}${fld('Depart flight / time',`<div class="two"><input id="nFd"><input id="nFdt"></div>`)}
+       ${fld('Services',`<input id="nSvc">`,'span2')}</div></div>
+     <div class="rgrid2">
+      <div class="pn"><div class="pnh green">$ Payment</div><div class="pnb g4">${fld('Paycode',`<input disabled>`)}${fld('Credit card#',`<input disabled>`)}${fld('Exp.',`<input disabled>`)}${fld('Deposit',`<input value="0.00" disabled class="n">`)}</div></div>
+      <div class="pn"><div class="pnh red">Remark</div><div class="pnb"><textarea id="nRem" rows="3"></textarea></div></div>
+     </div>
     </div>
    </div>
-   <div class="quote" id="nQ"></div><div class="err" id="nErr"></div>
    ${pg?'':'<div class="btns"><button class="btn gold" id="nSave">Save reservation</button><button class="btn ghost" id="nX">Cancel</button></div>'}</div>`;
   const q=s=>$(s,el);let selCur=curMain(),selRate=1;
   attachCombo(q('#nN'),()=>NATION_ITEMS);
-  attachCombo(q('#nG'),()=>H.guests.filter(g=>g.profileId&&g.profileId!=='GROUP').map(g=>({value:gName(g)+' #'+g.profileId,label:g.nationality||''})));
   const upd=()=>{const a=q('#nA').value,d=q('#nD').value,t=q('#nRt').value;const cur=q('#nRm').value||pre.room;
     q('#nRm').innerHTML=(walkin?'':'<option value=""></option>')+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
     {const rcb=H.rateCodes.find(x=>x.code===q('#nRc').value),on=!!(rcb&&rcb.meal==='ABF'),bx=el.querySelector('.nabf');if(bx)bx.style.display=on?'':'none'}const comp_=rateKindOf(q('#nRc').value)==='comp';q('#nRate').disabled=comp_;if(comp_)q('#nRate').value=0;else if(!q('#nRate').dataset.touched)q('#nRate').value='';
     const n=a&&d?diff(a,d):0,rt=+q('#nRate').value||0,free=H.rooms.filter(r=>r.type===t&&n>0&&roomFree(r.no,a,d)).length;
     {const cb=commBoxes(rt,CO(q('#nCo').value));q('#nCmL').textContent=cb.cLabel;q('#nCm').value=cb.cVal;q('#nNtL').textContent=cb.nLabel;q('#nNt').value=cb.nVal;q('#nCm').title=q('#nNt').title=cb.tip;const tb=totalBoxes(Array(Math.max(0,n)).fill(rt),CO(q('#nCo').value));q('#nTot').value=tb.rVal;q('#nTcL').textContent=tb.cLabel;q('#nTc').value=tb.cVal;q('#nTnL').textContent=tb.nLabel;q('#nTn').value=tb.nVal;q('#nTc').title=q('#nTn').title=tb.tip}
     if(q('#nRateL'))q('#nRateL').textContent='Rate per night'+(selCur!==curMain()?' ('+selCur+')':'');if(q('#nDepL'))q('#nDepL').textContent='Deposit amount'+(selCur!==curMain()?' ('+selCur+')':'');
-    q('#nQ').innerHTML=n>0?`<b>${n} night${n>1?'s':''}</b> × ${m2(rt)} = <b>${m2(rt*n)} ${selCur}</b> (inclusive of service charge and ${H.set.taxName}) · ${free} ${t} room${free===1?'':'s'} free`:'<span class="bad">Departure must be after arrival.</span>'};
+    q('#nNts').value=n>0?n:'';q('#nMeal').value=(rcb_=>rcb_&&rcb_.meal||'')(H.rateCodes.find(x=>x.code===q('#nRc').value))};
   ['nA','nD','nRt','nRc'].forEach(id=>q('#'+id).addEventListener('change',()=>{if(id!=='nA'&&id!=='nD')delete q('#nRate').dataset.touched;if(id==='nA'&&q('#nD').value<=q('#nA').value)q('#nD').value=addD(q('#nA').value,1);upd()}));
   q('#nRate').oninput=()=>{q('#nRate').dataset.touched=1;upd()};
   if(q('#nCurB')){const paintCur=()=>{q('#nCurB').innerHTML=esc(selCur)+' &#9662;';q('#nCurB').classList.toggle('on',selCur!==curMain());q('#nCurR').textContent=selCur!==curMain()?'1 '+selCur+' = '+selRate+' '+curMain():'';$$('[data-cu]',el).forEach(x=>x.classList.toggle('on',x.dataset.cu===selCur))};
@@ -8624,12 +8640,11 @@ function newReservation(el,pre,walkin,o){
   const syncBill=()=>{if(q('#nBill').dataset.touched)return;const co=CO(q('#nCo').value);q('#nBill').value=co&&co.code!=='WIN'&&co.code!=='DIR'?'company':'guest'};
   const syncRef=()=>{const auto=refIsAuto(CO(q('#nCo').value)),rf=q('#nRef');if(auto){rf.value=refNo(H.code,H.set.nextRef);rf.disabled=true;rf.title='Automatic reference, given by the system'}else{if(rf.disabled)rf.value='';rf.disabled=false;rf.title=''}};
   q('#nCo').addEventListener('change',()=>{syncBill();syncRef();upd()});q('#nBill').addEventListener('change',()=>{q('#nBill').dataset.touched='1'});
-  q('#nG').onchange=()=>{const m=q('#nG').value.match(/#(\d+)$/);const g=m&&H.guests.find(x=>String(x.profileId)===m[1]);if(g){q('#nT').value=g.title;q('#nL').value=g.last;q('#nF').value=g.first;q('#nN').value=g.nationality;q('#nP').value=g.phone;q('#nE').value=g.email;q('#nG').dataset.gid=g.id}};
   q('#nN').addEventListener('change',()=>{q('#nN').value=natResolve(q('#nN').value)});
   syncBill();syncRef();
   ['input','change'].forEach(ev=>el.addEventListener(ev,e=>{if(e.target&&e.target.classList)e.target.classList.remove('badf')}));
   upd();if(q('#nX'))q('#nX').onclick=()=>{if(o&&o.cancel)o.cancel();else go('fo.status')};
-  q('#nSave').onclick=()=>{const err=q('#nErr');if(!need('res.create'))return;
+  q('#nSave').onclick=()=>{if(!need('res.create'))return;
     const last=q('#nL').value.trim(),a=q('#nA').value,d=q('#nD').value,t=q('#nRt').value,room=q('#nRm').value||null,rt=+q('#nRate').value,rcd=q('#nRc').value,rco=H.rateCodes.find(x=>x.code===rcd);
     $$('.badf',el).forEach(x=>x.classList.remove('badf'));
     const bads=[],mark=(id,msg)=>bads.push([id,msg]);
@@ -8645,22 +8660,21 @@ function newReservation(el,pre,walkin,o){
     if(FULL&&rateKindOf(rcd)!=='comp'&&String(q('#nRate').value).trim()==='')mark('nRate','rate per night');
     else{const re_=rateError(rt,rateKindOf(rcd),selCur);if(re_)mark('nRate',re_.replace(/\.$/,''))}
     const depN=0;
-    if(bads.length){bads.forEach(x=>q('#'+x[0]).classList.add('badf'));const msg='Please fill or correct the boxes outlined in red: '+bads.map(x=>x[1]).join('; ')+'.';err.textContent=msg;toast(msg);const f=q('#'+bads[0][0]);f.scrollIntoView({block:'center',behavior:'smooth'});f.focus({preventScroll:true});return}
-    err.textContent='';
-    const finish=sh=>{let g=q('#nG').dataset.gid&&H.guests.find(x=>x.id===q('#nG').dataset.gid);
-    if(!g||g.last!==last){g={id:'g'+uid(),profileId:H.set.nextProfile++,title:q('#nT').value,last,first:q('#nF').value.trim(),middle:'',other:'',jobTitle:'',company:'',nationality:natResolve(q('#nN').value),country:'',gender:'',birthday:'',vip:'',occupation:'',socialId:'',email:q('#nE').value.trim(),phone:q('#nP').value.trim(),address:'',pdpa:false,photo:'',remark:'',doc:{type:'',no:'',place:'',ptype:'',issued:'',expiry:'',visaType:'',visaNo:'',visaPlace:'',visaIssue:'',visaExpiry:'',stayExpiry:''},card:null};H.guests.push(g)}
-    const r={id:'r'+uid(),no:H.set.nextRsv++,date:H.set.bd,contact:g.last+', '+g.first,reference:q('#nRef').value.trim(),phone:g.phone,fax:'',email:g.email,confirmation:'0',companyId:q('#nCo').value,bookings:[],notifs:[],createdShift:curShift().name,createdUser:user().name};{const c_=CO(q('#nCo').value);r.commPct=commPct(c_);r.commBasis=commBasis(c_)}stampHotelNumbers(H,r);
+    if(bads.length){bads.forEach(x=>q('#'+x[0]).classList.add('badf'));const msg='Please fill or correct the boxes outlined in red: '+bads.map(x=>x[1]).join('; ')+'.';toast(msg);const f=q('#'+bads[0][0]);f.scrollIntoView({block:'center',behavior:'smooth'});f.focus({preventScroll:true});return}
+    const finish=sh=>{let g=null;
+    if(!g||g.last!==last){g={id:'g'+uid(),profileId:H.set.nextProfile++,title:q('#nT').value,last,first:q('#nF').value.trim(),middle:'',other:'',jobTitle:'',company:'',nationality:natResolve(q('#nN').value),country:'',gender:'',birthday:'',vip:q('#nVip').checked?'VIP':'',occupation:'',socialId:'',email:q('#nE').value.trim(),phone:q('#nP').value.trim(),address:'',pdpa:false,photo:'',remark:'',doc:{type:'',no:'',place:'',ptype:'',issued:'',expiry:'',visaType:'',visaNo:'',visaPlace:'',visaIssue:'',visaExpiry:'',stayExpiry:''},card:null};H.guests.push(g)}
+    const r={id:'r'+uid(),no:H.set.nextRsv++,date:H.set.bd,contact:g.last+', '+g.first,reference:q('#nRef').value.trim(),phone:g.phone,fax:q('#nFx').value.trim(),email:g.email,confirmation:'0',companyId:q('#nCo').value,bookings:[],notifs:[],createdShift:curShift().name,createdUser:user().name};{const c_=CO(q('#nCo').value);r.commPct=commPct(c_);r.commBasis=commBasis(c_)}stampHotelNumbers(H,r);
     const B=newBooking(H,{guestId:g.id,type:t,room,arr:a,dep:d,rateCode:rcd,status:q('#nBt').value==='FT'?'tentative':'confirmed',market:q('#nMk').value,channel:q('#nChn').value,source:q('#nSrc').value,adults:+q('#nAd').value||1,children:+q('#nCh').value||0,abfAdult:(rco&&rco.meal==='ABF'&&(+q('#nAbA').value||0)!==(+q('#nAd').value||1))?Math.max(0,+q('#nAbA').value||0):null,abfChild:(rco&&rco.meal==='ABF')?Math.max(0,+q('#nAbC').value||0):0,remark:q('#nRem').value.trim()});
-    Object.keys(B.nightly).forEach(k=>B.nightly[k]=rt);B.bkType=q('#nBt').value;
+    Object.keys(B.nightly).forEach(k=>B.nightly[k]=rt);B.bkType=q('#nBt').value;B.bkCountry=q('#nBkc').value.trim();B.salesMgr=q('#nSm').value;B.gstType=q('#nGt').value.trim();B.upgFrom=q('#nUpg').value.trim();B.view=q('#nView').value.trim();B.eta=q('#nEta').value.trim();B.etd=q('#nEtd').value.trim();B.flightArr=q('#nFa').value.trim();B.flightArrTime=q('#nFat').value.trim();B.flightDep=q('#nFd').value.trim();B.flightDepTime=q('#nFdt').value.trim();B.services=q('#nSvc').value.trim();g.country=q('#nCty').value.trim();g.doc.no=q('#nPass').value.trim();
     if(selCur!==curMain()){B.cur=selCur;B.curRate=selRate;histB(B,'Currency '+selCur+' at 1 '+selCur+' = '+selRate+' '+curMain())}
     B.billTo=q('#nBill').value;r.billTo=B.billTo;B.bill={name:q('#nBn').value.trim(),addr:q('#nBa').value.trim(),tax:q('#nBtx').value.trim(),branch:q('#nBbr').value.trim()};
     r.bookings.push(B);H.reservations.push(r);histB(B,'Reservation created');log(`Created RSVN ${r.no}`,B.id);saveDB();
     if(depN>0){postPayment(H,B,q('#nPay').value,depN,{...lineCtx(sh),folio:1,deposit:true,adv:true,ref:q('#nPref').value.trim(),remark:''});histB(B,'Reservation deposit '+m2(depN));log('Reservation deposit '+m2(depN)+' RSVN '+r.no,B.id);saveDB()}
     if(!walkin)autoConfirmMail(B);
     if(o&&o.saved&&!walkin){o.saved(B,r,depN);return}
-    go('res.open',B.id);for(let i=NAVSTACK.length-1;i>=0;i--)if(NAVSTACK[i].v==='res.new'||NAVSTACK[i].v==='res.walkin')NAVSTACK.splice(i,1);toast(`Reservation ${r.no} created`)};   /* check-in is a separate step (reservation page or Room Grid) */
+    {const ld=document.createElement('div');ld.className='nrload';ld.innerHTML='<i></i><span>Saving</span>';el.appendChild(ld);setTimeout(()=>{newReservation(el,pre,walkin,o);toast(`Reservation ${r.no} created`)},700)}};   /* check-in is a separate step (reservation page or Room Grid) */
     /* a deposit is checked BEFORE anything is saved, so the reservation is never saved without the deposit the staff typed */
-    if(depN>0){if(!can('pay')){err.textContent='You cannot take a deposit because payment is locked for your account. Set the deposit to 0, or ask the provider to open Payment for you.';return}
+    if(depN>0){if(!can('pay')){toast('You cannot take a deposit because payment is locked for your account.');return}
       if(curShift()&&curShift().noShift)noShiftGate('payment',finish);else finish(null)}else finish(null)};
 }
 
@@ -14741,10 +14755,10 @@ function gpBlocksHtml(g,rooms){const bl=g.blocks||[];const picked=t=>rooms.filte
    (rows||'<tr><td colspan="12" class="empty">No room types yet.</td></tr>')+(bl.length?'<tr class="tot"><td></td><td colspan="4">Sum total</td><td class="n">'+sr+'</td><td class="n">'+sc+'</td><td></td><td class="n">'+(rn?m2(rev/rn):'0.00')+'</td><td class="n">'+m2(rev)+'</td><td></td><td></td></tr>':'')+'</table>'}
 function gpBlockAdd(g,after){const m=modal('Add room type','<div class="form2">'+fld('Room type','<select id="gbT">'+H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name)).join('')+'</select>')+fld('Book type','<select id="gbK">'+opt('GD','GD (definite)')+opt('GT','GT (tentative)')+'</select>')+
    fld('Arrival','<input type="date" id="gbA" value="'+g.arr+'">')+fld('Departure','<input type="date" id="gbD" value="'+g.dep+'">')+fld('Reserved','<input type="number" id="gbR" min="0" value="1">')+fld('COMP','<input type="number" id="gbC" min="0" value="0">')+
-   fld('Rate code','<select id="gbRc">'+H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')+'</select>')+fld('Daily rate','<input type="number" id="gbRt" min="0" value="0">')+'</div><div class="err" id="gbE"></div><div class="btns"><button class="btn gold" id="gbS">Add</button><button class="btn ghost" id="gbX">Cancel</button></div>',{w:600});
+   fld('Rate code','<select id="gbRc">'+H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')+'</select>')+fld('Daily rate','<input type="number" id="gbRt" min="0" value="0">')+'</div><div class="btns"><button class="btn gold" id="gbS">Add</button><button class="btn ghost" id="gbX">Cancel</button></div>',{w:600});
   $('#gbX',m).onclick=()=>closeModal(m);
   $('#gbS',m).onclick=()=>{if(!need('res.create'))return;const a=$('#gbA',m).value,d=$('#gbD',m).value,r=Math.max(0,Math.floor(+$('#gbR',m).value||0)),c=Math.max(0,Math.floor(+$('#gbC',m).value||0)),t=$('#gbT',m).value;
-    if(!(a&&d&&a<d)){$('#gbE',m).textContent='Departure must be after arrival.';return}if(r+c<1){$('#gbE',m).textContent='Enter the number of rooms.';return}
+    if(!(a&&d&&a<d)){toast('Departure must be after arrival.');return}if(r+c<1){toast('Enter the number of rooms.');return}
     g.blocks=g.blocks||[];g.blocks.push({id:'bk'+uid(),type:t,bk:$('#gbK',m).value,arr:a,dep:d,reserved:r,comp:c,rateCode:$('#gbRc',m).value,rate:Math.max(0,+$('#gbRt',m).value||0)});
     log('Room block '+t+' x'+(r+c)+' added to group '+g.name);closeModal(m);saveDB();after&&after();toast('Room type added')}}
 function gpNewGuest(last,first){return {id:'g'+uid(),profileId:H.set.nextProfile++,title:'',last,first,middle:'',other:'',jobTitle:'',company:'',nationality:'',country:'',gender:'',birthday:'',vip:'',occupation:'',socialId:'',email:'',phone:'',address:'',pdpa:false,photo:'',remark:'',doc:{type:'',no:'',place:'',ptype:'',issued:'',expiry:'',visaType:'',visaNo:'',visaPlace:'',visaIssue:'',visaExpiry:'',stayExpiry:''},card:null}}
@@ -14769,9 +14783,9 @@ function gpTemplate(g,after){const T=g.tpl=g.tpl||{};
     if(f[2]==='ta')return '<label class="f" style="grid-column:1/-1"><span>'+f[1]+'</span><textarea id="'+id+'" rows="3">'+esc(v)+'</textarea></label>';
     return fld(f[1],'<input id="'+id+'" value="'+esc(v)+'">')};
   const m=modal('Master Template – '+g.name,GP_TPL.map(p=>'<div class="pn"><div class="pnh '+p[2]+'" style="display:flex;align-items:center"><span>'+p[1]+'</span><label class="chk" style="margin:0 0 0 auto" title="Update this panel on every room"><input type="checkbox" data-tp="'+p[0]+'"></label></div><div class="pnb g4">'+p[3].map(f=>inp(p,f)).join('')+'</div></div>').join('')+
-   '<div class="err" id="gtE"></div><div class="btns"><button class="btn gold" id="gtS">Update all rooms</button><button class="btn ghost" id="gtX">Close</button></div>',{w:860});
+   '<div class="btns"><button class="btn gold" id="gtS">Update all rooms</button><button class="btn ghost" id="gtX">Close</button></div>',{w:860});
   $('#gtX',m).onclick=()=>closeModal(m);
-  $('#gtS',m).onclick=()=>{if(!need('res.edit'))return;const on=$$('[data-tp]:checked',m).map(c=>c.dataset.tp);if(!on.length){$('#gtE',m).textContent='Tick the panels to update.';return}
+  $('#gtS',m).onclick=()=>{if(!need('res.edit'))return;const on=$$('[data-tp]:checked',m).map(c=>c.dataset.tp);if(!on.length){toast('Tick the panels to update.');return}
     GP_TPL.forEach(p=>p[3].forEach(f=>{T[f[0]]=$('#gt_'+f[0],m).value}));
     const n=gpTplApply(g,on);
     log('Master template on group '+g.name+': '+n+' room(s)');saveDB();closeModal(m);after&&after();toast(n+' room'+(n===1?'':'s')+' updated')}}
