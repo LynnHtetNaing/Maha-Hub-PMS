@@ -80,6 +80,16 @@ const handle = async (req: Request): Promise<Response> => {
     return json(req, { paid, status: data.status });
   }
 
+  if (action === "verify") {
+    // after the guest finishes the bank's 3D Secure step: ask Stripe (never the browser) whether the payment really succeeded
+    const pid = clip(b.payment_intent_id, 80);
+    if (!pid || !/^pi_/.test(pid)) return json(req, { error: "bad_request" }, 400);
+    const res = await fetch("https://api.stripe.com/v1/payment_intents/" + encodeURIComponent(pid), { headers: { Authorization: "Bearer " + secret } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return json(req, { error: "send_failed" }, 502);
+    return json(req, { ok: data.status === "succeeded", status: data.status });
+  }
+
   const cur = (clip(b.currency, 3) || "USD").toLowerCase();
   const ref = clip(b.ref, 60), guest = clip(b.guest, 80);
   const desc = [guest, ref].filter(Boolean).join(" · ").slice(0, 200) || clip(prop.name, 120);
@@ -92,6 +102,7 @@ const handle = async (req: Request): Promise<Response> => {
     set("success_url", base + "#/bill.folio?maha_pay=1");
     set("cancel_url", base + "#/bill.folio?maha_pay=cancelled");
     set("payment_method_types[0]", "card");
+    set("payment_method_options[card][request_three_d_secure]", "any");   // ask the bank for 3D Secure on every guest card payment
     set("line_items[0][quantity]", "1");
     set("line_items[0][price_data][currency]", cur);
     set("line_items[0][price_data][unit_amount]", String(unitAmount(amount, cur)));
@@ -116,7 +127,8 @@ const handle = async (req: Request): Promise<Response> => {
   set("currency", cur);
   set("payment_method", pm);
   set("confirm", "true");
-  set("off_session", "true");
+  set("payment_method_types[0]", "card");
+  set("payment_method_options[card][request_three_d_secure]", "any");   // 3D Secure on every guest card payment: the guest is on screen, so the bank step can be shown
   set("description", "Maha Pay – " + desc);
   set("metadata[ref]", ref);
   set("metadata[guest]", guest);
@@ -124,8 +136,9 @@ const handle = async (req: Request): Promise<Response> => {
     method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded" }, body,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) return json(req, { error: (data.error && data.error.code === "authentication_required") ? "needs_3ds" : "send_failed" }, res.status === 402 ? 402 : 502);
-  return json(req, { sent: 1, ok: data.status === "succeeded", status: data.status });
+  if (!res.ok) return json(req, { error: "send_failed" }, res.status === 402 ? 402 : 502);
+  if (data.status === "requires_action") return json(req, { sent: 1, ok: false, status: data.status, requires_action: true, client_secret: data.client_secret, payment_intent_id: data.id });
+  return json(req, { sent: 1, ok: data.status === "succeeded", status: data.status, payment_intent_id: data.id });
 };
 
 Deno.serve(async (req) => {
