@@ -193,6 +193,8 @@ table.grid tr.click{cursor:pointer}@media (hover:hover){table.grid tr.click:hove
 .roomtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.rtile{background:#fff;border:1px solid var(--line);border-radius:5px;padding:10px;cursor:pointer;display:flex;flex-direction:column;text-align:left}.rtile b{font-size:20px}.rtile em{font-style:normal;font-weight:700}@media (hover:hover){.rtile:hover{border-color:var(--gold)}}
 .fhead{display:grid;grid-template-columns:1fr 360px;gap:10px;background:#fff;border:1px solid var(--line);border-radius:5px;padding:8px 10px;margin-bottom:8px}.fline1{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}.fline1 .pnic{margin:0}.gname{color:#1966b3;font-weight:700;cursor:pointer;text-decoration:underline}
 .acmodal .acg{display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-bottom:10px}.acmodal label{display:block;font-size:12px;opacity:.75;font-weight:600;margin-bottom:3px}.acmodal input:not([type=date]),.acmodal select{width:100%;height:34px}.acmodal .acbt{display:flex;gap:8px;align-items:flex-end}.acmodal .dpk input:not(.dph){width:calc(100% - 34px)}
+.bstabs{display:flex;gap:8px;margin:14px 0 4px}.bstab{padding:7px 20px;border:1px solid #d5e5dc;border-radius:9px;background:#fff;font-weight:600;cursor:pointer}.bstab.on{background:#0e7a57;color:#fff;border-color:#0e7a57}
+.gpb .gpbh{display:flex;gap:18px;align-items:center;margin:14px 0 8px;flex-wrap:wrap}.gpb tr.on td{background:rgba(212,154,56,.18)}
 .bstag{display:inline-block;background:#fbecc9;color:#8a5a06;font-weight:700;font-size:12px;border-radius:999px;padding:2px 10px;margin-left:8px}
 .bsmodal .bstabs{display:flex;gap:8px}.bsmodal .bstab{padding:7px 20px;border:1px solid var(--line,#d5e5dc);border-radius:9px;background:#fff;font-weight:600;cursor:pointer}.bsmodal .bstab.on{background:#0e7a57;color:#fff;border-color:#0e7a57}
 .bsmodal .bsg{display:flex;gap:14px;align-items:center;margin:14px 0 10px}.bsmodal .bssum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:rgba(14,122,87,.07);border-radius:12px;padding:12px}
@@ -18473,6 +18475,21 @@ VIEWS['fo.roster']=el=>{rosterFrom=rosterFrom||weekStart(H.set.bd);const days=[.
     log('Duty roster '+status+' · '+rosterDept+' · '+fd(days[0]));refresh();toast(status==='approved'?'Roster approved':'Roster published')};
   $('#rsPub',el).onclick=()=>saveCells('published');if($('#rsOk',el))$('#rsOk',el).onclick=()=>{if(!canApprove()){toast('A manager or the provider approves the roster.');return}saveCells('approved')};
 };
+/* group rooming list actions: one press for every room of the group */
+async function gpAction(act,g,rooms,after){const L=rooms.map(x=>x.b);let n=0,skip=0;
+  if(act==='xl'){const rows=[['Folio#','Room','Type','Guest','Pax','Arrival','Departure','Status','Balance']].concat(L.map(b=>[b.internal,b.room||'',b.type,gName(G(b.guestId)),pax(b),fd(b.arr),fd(b.dep),b.status,m2(bal(b))]));
+    downloadText('rooming-list-'+String(g.name||'group').replace(/[^\w-]+/g,'_')+'.csv','\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv');toast('Rooming list exported.');return}
+  if(act==='auto'){if(!need('res.create'))return;L.filter(b=>!b.room&&['confirmed','tentative'].includes(b.status)).forEach(b=>{const r=autoRoom(b);if(!r){skip++;return}b.room=r.no;histB(b,'Room '+r.no+' assigned (group auto assignment)');log('Assigned room '+r.no+' RSVN '+resOf(b).no+' (group)',b.id);n++});}
+  else if(act==='un'){if(!need('res.create'))return;const t=L.filter(b=>b.room&&['confirmed','tentative'].includes(b.status));if(!t.length){toast('No room to un-assign.');return}if(!await dlgConfirm('Un-assign the rooms of '+t.length+' reservation(s)?',{title:'Un-assign rooms',yes:'Un-assign',no:'Keep rooms'}))return;t.forEach(b=>{const prev=b.room;b.room=null;histB(b,'Room '+prev+' un-assigned (group)');log('Un-assigned room '+prev+' RSVN '+resOf(b).no+' (group)',b.id);n++})}
+  else if(act==='ci'){const t=L.filter(b=>['confirmed','tentative'].includes(b.status));if(!t.length){toast('No guest to check in.');return}if(!await dlgConfirm('Check in '+t.length+' guest(s) of this group?',{title:'Check in all',yes:'Check in all',no:'Cancel'}))return;t.forEach(b=>{if(b.room&&checkIn(b,true))n++;else skip++})}
+  else if(act==='cc'){const t=L.filter(b=>b.status==='inhouse');if(!t.length){toast('No in-house guest.');return}if(!await dlgConfirm('Cancel the check-in of '+t.length+' guest(s)? Their rooms become vacant dirty (VD).',{title:'Cancel check-in all',yes:'Cancel check-in',no:'Keep',danger:true}))return;t.forEach(b=>{if(cancelCheckInBlock(b)){skip++;return}applyCancelCheckIn(b,RM(b.room));histB(b,'Check-in cancelled (group)');log('Cancelled check-in RSVN '+resOf(b).no+' (group)',b.id);n++})}
+  saveDB();toast(n+' done'+(skip?', '+skip+' skipped (no free room, blocked or not ready)':'')+'.');if(after)after()}
+function gpBillingHtml(g,M,rooms){
+  const list=[{b:M,master:true}].concat(rooms.map(x=>({b:x.b}))).filter(x=>x.master||(x.b.status==='inhouse'&&gpShow.inh)||(x.b.status==='out'&&gpShow.out)||!['inhouse','out'].includes(x.b.status));
+  const tot=r2(sum(list,x=>bal(x.b)));
+  return `<div class="gpb"><div class="gpbh"><label class="chk"><input type="checkbox" data-gshow="rate" ${gpShow.rate?'checked':''}> <span>Show rate and rate code</span></label><label class="chk"><input type="checkbox" data-gshow="inh" ${gpShow.inh?'checked':''}> <span>Show in-house guests</span></label><label class="chk"><input type="checkbox" data-gshow="out" ${gpShow.out?'checked':''}> <span>Show checked out guests</span></label><span class="fsp"></span><span>Total amount: <b class="${tot!==0?'red':''}">${m2(tot)}</b></span></div>
+   <table class="grid cpct"><tr><th>Folio#</th><th>Room</th><th>Type</th><th>Guest name</th><th>#Pax</th><th>Arrival</th><th>Departure</th>${gpShow.rate?'<th>Rate code</th><th class="n">Rate</th>':''}<th class="n">Folio 1</th><th class="n">Folio 2</th><th class="n">Folio 3</th><th class="n">Folio 4</th><th class="n">Total</th></tr>
+   ${list.map(x=>{const b=x.b;return `<tr class="click ${x.master?'on':''}" data-gfol="${b.id}"><td>${b.internal}</td><td><b>${esc(b.room||'—')}</b></td><td>${esc(b.type)}</td><td>${x.master?'Group master folio':esc(gName(G(b.guestId)))}</td><td>${x.master?'':pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td>${gpShow.rate?`<td>${x.master?'':esc(b.rateCode)}</td><td class="n">${x.master?'':m2(rateFor(H,b.type,b.rateCode))}</td>`:''}${[1,2,3,4].map(f=>`<td class="n">${m2(folioBal(b,f))}</td>`).join('')}<td class="n"><b>${m2(bal(b))}</b></td></tr>`}).join('')}</table></div>`}
 function ensureGroupMaster(g){let B=g.masterId&&bookingById(g.masterId);if(B)return B;
   let guest=(H.guests||[]).find(x=>x.profileId==='GROUP');
   if(!guest){guest={id:'gGRP',profileId:'GROUP',title:'',last:'Master',first:'Group',middle:'',other:'',jobTitle:'',company:'',nationality:'',country:'',gender:'',birthday:'',vip:'',occupation:'',socialId:'',email:'',phone:'',address:'',pdpa:false,photo:'',remark:'Group master folio',doc:{type:'',no:'',place:'',ptype:'',issued:'',expiry:'',visaType:'',visaNo:'',visaPlace:'',visaIssue:'',visaExpiry:'',stayExpiry:''},card:null};H.guests.push(guest)}
@@ -18480,7 +18497,7 @@ function ensureGroupMaster(g){let B=g.masterId&&bookingById(g.masterId);if(B)ret
   B.groupMaster=true;B.status='inhouse';B.statusDate=H.set.bd;B.nightly={};dates(B.arr,B.dep).forEach(d=>B.nightly[d]=0);
   const res={id:'r'+uid(),no:H.set.nextRsv++,date:H.set.bd,contact:g.name,reference:'GROUP',phone:'',fax:'',email:'',confirmation:'',companyId:g.companyId||'',bookings:[B],notifs:[],groupId:g.id,createdShift:'',createdUser:user().name};stampHotelNumbers(H,res,{keepRef:true});
   H.reservations.push(res);g.masterId=B.id;return B}
-let grpSel=null;
+let grpSel=null,gpTab='room',gpShow={rate:false,inh:true,out:true};
 VIEWS['res.group']=el=>{
   const list=H.groups||[];
   el.innerHTML=pageHead('Group Reservation',`<button class="btn gold" id="gpNew">New group</button>`,'act')+`<div class="panel scroll"><table class="grid"><tr><th>Name</th><th>Arrival</th><th>Departure</th><th></th></tr>
@@ -18489,12 +18506,19 @@ VIEWS['res.group']=el=>{
     const rooms=[];H.reservations.forEach(r=>{if(r.groupId!==g.id)return;r.bookings.forEach(b=>{if(!b.groupMaster)rooms.push({r,b})})});
     const M=ensureGroupMaster(g);
     pane.innerHTML=`<div class="panel pad"><h3>${esc(g.name)}</h3><p class="sub">${fd(g.arr)} – ${fd(g.dep)} · ${esc(coTag(CO(g.companyId))||'No company')}</p>
-      <div class="btns"><button class="btn" id="gpRoom">Add to rooming list</button><button class="btn gold" id="gpFol">Open master folio</button></div>
-      <h3 class="mt">Rooming list</h3><table class="grid cpct"><tr><th>Guest</th><th>Room</th><th>Type</th><th>Status</th><th></th></tr>
-      ${rooms.map(x=>`<tr><td>${esc(gName(G(x.b.guestId)))}</td><td>${esc(x.b.room||'—')}</td><td>${esc(x.b.type)}</td><td>${stBadge(x.b)}</td><td><button class="btn sm ghost" data-go="${x.b.id}">Reservation</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No rooms on this group yet.</td></tr>'}</table>
-      <h3 class="mt">Charge routing</h3><p class="sub">Charges that match a rule post to the master folio. The guest room keeps everything else. Payments stay on the room unless you route ALL.</p>
+      <div class="btns"><button class="btn" id="gpRoom">Add to rooming list</button><button class="btn gold" id="gpFol">Open master folio</button><button class="btn" id="gpPay">Payment</button></div>
+      <div class="bstabs">${[['room','Rooming list'],['bill','Group billing'],['route','Charge routing']].map(t=>`<button type="button" class="bstab ${gpTab===t[0]?'on':''}" data-gt="${t[0]}">${t[1]}</button>`).join('')}</div>
+      ${gpTab==='bill'?gpBillingHtml(g,M,rooms):''}
+      <div ${gpTab==='room'?'':'hidden'}><h3 class="mt">Rooming list</h3><div class="btns"><button class="btn sm" id="gpAuto">Auto room assignment</button><button class="btn sm" id="gpUn">Un-assign rooms</button><button class="btn sm gold" id="gpCI">Check in all guests</button><button class="btn sm" id="gpCC">Cancel check-in all guests</button><button class="btn sm ghost" id="gpXl">Export Excel</button></div><table class="grid cpct"><tr><th>Guest</th><th>Room</th><th>Type</th><th>Status</th><th></th></tr>
+      ${rooms.map(x=>`<tr><td>${esc(gName(G(x.b.guestId)))}</td><td>${esc(x.b.room||'—')}</td><td>${esc(x.b.type)}</td><td>${stBadge(x.b)}</td><td><button class="btn sm ghost" data-go="${x.b.id}">Reservation</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No rooms on this group yet.</td></tr>'}</table></div>
+      <div ${gpTab==='route'?'':'hidden'}><h3 class="mt">Charge routing</h3><p class="sub">Charges that match a rule post to the master folio. The guest room keeps everything else. Payments stay on the room unless you route ALL.</p>
       <div class="form2">${fld('Match',`<input id="rtM" placeholder="100, Room, F&B or ALL">`)}${fld('',`<button class="btn" id="rtAdd">Route to master</button>`)}</div>
-      <ul>${(g.routing||[]).map((x,i)=>`<li>${esc(x.match)} → master <button class="btn sm ghost" data-rtd="${i}">Remove</button></li>`).join('')||'<li class="sub">No routing yet.</li>'}</ul></div>`;
+      <ul>${(g.routing||[]).map((x,i)=>`<li>${esc(x.match)} → master <button class="btn sm ghost" data-rtd="${i}">Remove</button></li>`).join('')||'<li class="sub">No routing yet.</li>'}</ul></div></div>`;
+    $$('[data-gt]',pane).forEach(b=>b.onclick=()=>{gpTab=b.dataset.gt;paint(g.id)});
+    $$('[data-gshow]',pane).forEach(c=>c.onchange=()=>{gpShow[c.dataset.gshow]=c.checked;paint(g.id)});
+    $$('[data-gfol]',pane).forEach(r=>r.onclick=()=>go('bill.open',r.dataset.gfol));
+    $('#gpAuto',pane).onclick=()=>gpAction('auto',g,rooms,()=>paint(g.id));$('#gpUn',pane).onclick=()=>gpAction('un',g,rooms,()=>paint(g.id));$('#gpCI',pane).onclick=()=>gpAction('ci',g,rooms,()=>paint(g.id));$('#gpCC',pane).onclick=()=>gpAction('cc',g,rooms,()=>paint(g.id));$('#gpXl',pane).onclick=()=>gpAction('xl',g,rooms);
+    $('#gpPay',pane).onclick=()=>payModal(M,()=>paint(g.id),1,'pay');
     $('#gpFol',pane).onclick=()=>go('bill.open',M.id);
     $$('[data-go]',pane).forEach(b=>b.onclick=()=>go('res.open',b.dataset.go));
     $$('[data-rtd]',pane).forEach(b=>b.onclick=()=>{g.routing.splice(+b.dataset.rtd,1);log('Routing removed on group '+g.name);saveDB();paint(g.id)});
