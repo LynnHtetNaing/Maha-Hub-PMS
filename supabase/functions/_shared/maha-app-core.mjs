@@ -2536,7 +2536,7 @@ const RULE_META=[
   {k:'requireVCForCheckIn',title:'Vacant-clean room for check-in',blurb:'Check-in requires a vacant clean (VC) room — not dirty, inspected-only, OOO or occupied.'},
   {k:'blockFutureArrivalCheckIn',title:'Block early check-in without amend',blurb:'Arrival must be on or before business date; early arrival needs an amendment first.'},
   {k:'closeDayNightOnly',title:'Close Day on Night shift only',blurb:'Post room and Close Day run only when signed in on the Night shift (provider in-hotel still allowed).'},
-  {k:'requireFullNewReservation',title:'New Reservation: all key boxes required',blurb:'Save is refused until Title, Last name, BK source, Company, Market, Booking type, Rate code, Room, Rate per night and Pax are filled; missing boxes get a red outline. Off: only last name, valid dates, a free room and a valid rate are required, and Room may stay on Assign later.'},
+  {k:'requireFullNewReservation',title:'New Reservation: all key boxes required',blurb:'Save is refused until Title, Last name, BK source, Company, Market, Booking type, Rate code, Rate per night and Pax are filled; missing boxes get a red outline. Room may stay on Assign later for a normal reservation; only a walk-in must have a room. Off: only last name, valid dates and a valid rate are required.'},
   {k:'postRoomAfterChecks',title:'Post room only after every other check',blurb:'The Post room button opens only when every other Close Day check is green; Close Day opens last, after Post room. Off: Post room can be pressed at any time on the Night shift.'},
   {k:'guestFolioHidesRemark',title:'Printed guest folio hides remarks and card details',blurb:'A printed guest folio never shows a remark or card details; receipts and tax invoices still show them for their own payment. Off: payment remarks and card details print on the guest folio.'},
   {k:'flexibleShiftLogin',title:'Flexible shift sign-in',blurb:'Off: a person who did not close a shift continues it at the next sign-in. On: they choose any shift (Morning, Afternoon, Night) each time, continue an unclosed one or open another, and Close Day closes the shifts left open at their expected cash. Not linked to the opening cash rule. People who sign in without a shift are not affected.',off:true},
@@ -7686,7 +7686,7 @@ function depositReceived(B){const lines=(B.lines||[]).filter(l=>l.deposit&&(l.ki
 const openMsgs=B=>{const r=resOf(B);return r&&r.notifs?r.notifs.filter(n=>!n.done).length:0};
 function roomReady(B){const rm=B.room&&RM(B.room);return !!(rm&&roomIsVC(rm,B.id))}
 function stIcons(B,mode){const m=stayMark(B);const a=[];     /* a = the buttons (always first, at the left); b = the signs (VIP, room ready, channel, messages, deposit), at the right */
-  if(canCheckBack(B))a.push(`<button class="sic back" data-back="${B.id}" title="Check back in (Auto)">${ic('left',14)}<small>Auto</small></button>`);
+  if(canCheckBack(B))a.push(`<button class="sic back" data-back="${B.id}" title="Check back in: puts the guest back in the room with the same rate and folio">${ic('left',14)}<small>Back in</small></button>`);
   a.push(`<button class="sic" data-prc="${B.id}" title="Print registration card">${ic('print',15)}</button>`);
   if(mode==='arr')a.push(`<button class="sic ok" data-ci="${B.id}" title="Check in">${ic('bed',15)}</button>`);
   if(mode==='dep')a.push(`<button class="sic ok" data-co2="${B.id}" title="Check out">${ic('out',15)}</button>`);
@@ -8577,7 +8577,7 @@ function newReservation(el,pre,walkin,o){
   attachCombo(q('#nN'),()=>NATION_ITEMS);
   attachCombo(q('#nG'),()=>H.guests.filter(g=>g.profileId&&g.profileId!=='GROUP').map(g=>({value:gName(g)+' #'+g.profileId,label:g.nationality||''})));
   const upd=()=>{const a=q('#nA').value,d=q('#nD').value,t=q('#nRt').value;const cur=q('#nRm').value||pre.room;
-    q('#nRm').innerHTML=(walkin?'':'<option value="">'+(ruleOn(H,'requireFullNewReservation')?'Select a room':'Assign later')+'</option>')+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
+    q('#nRm').innerHTML=(walkin?'':'<option value="">'+'Assign later'+'</option>')+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
     {const rcb=H.rateCodes.find(x=>x.code===q('#nRc').value),on=!!(rcb&&rcb.meal==='ABF'),bx=el.querySelector('.nabf');if(bx)bx.style.display=on?'':'none'}const comp_=rateKindOf(q('#nRc').value)==='comp';q('#nRate').disabled=comp_;if(comp_)q('#nRate').value=0;else if(!q('#nRate').dataset.touched)q('#nRate').value='';
     const n=a&&d?diff(a,d):0,rt=+q('#nRate').value||0,free=H.rooms.filter(r=>r.type===t&&n>0&&roomFree(r.no,a,d)).length;
     {const cb=commBoxes(rt,CO(q('#nCo').value));q('#nCmL').textContent=cb.cLabel;q('#nCm').value=cb.cVal;q('#nNtL').textContent=cb.nLabel;q('#nNt').value=cb.nVal;q('#nCm').title=q('#nNt').title=cb.tip;const tb=totalBoxes(Array(Math.max(0,n)).fill(rt),CO(q('#nCo').value));q('#nTot').value=tb.rVal;q('#nTcL').textContent=tb.cLabel;q('#nTc').value=tb.cVal;q('#nTnL').textContent=tb.nLabel;q('#nTn').value=tb.nVal;q('#nTc').title=q('#nTn').title=tb.tip}
@@ -8612,7 +8612,7 @@ function newReservation(el,pre,walkin,o){
     if(!a)mark('nA','arrival date');
     if(!d||(a&&d<=a))mark('nD','departure (must be after arrival)');
     else if(a&&a<H.set.bd)mark('nA','arrival (cannot be before the business date)');
-    if(!room){if(walkin||FULL)mark('nRm','a room')}   /* a room that is dirty (VD / VI) can be sold: its clean state never stops a save */
+    if(!room){if(walkin)mark('nRm','a room')}   /* a room that is dirty (VD / VI) can be sold: its clean state never stops a save */
     else if(room&&a&&d&&d>a&&!roomFree(room,a,d))mark('nRm','room '+room+' is not free for these dates');
     if(FULL&&!(+q('#nAd').value>=1))mark('nAd','pax (at least 1 adult)');
     if(FULL&&rateKindOf(rcd)!=='comp'&&String(q('#nRate').value).trim()==='')mark('nRate','rate per night');
