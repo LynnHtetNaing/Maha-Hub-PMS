@@ -25,13 +25,19 @@ const set = (sel, v) => `(()=>{const e=document.querySelector(${JSON.stringify(s
 async function pms() {
   await b.size(W, H, 1.5);
   await b.go(BASE + '/ecosystem/index.html'); await b.sleep(4500);
+  /* the PMS no longer ships a built-in hotel: make a sample hotel here, then fill it with the built-in demo stays */
+  console.log(await b.eval(`(()=>{const bd=iso(new Date());const h=emptyHotel({code:'SAMPLE',name:'Sample Hotel',cur:'THB',bd});h.users=[mkUser('u1','manager','Manager','Manager','manager123'),mkUser('u2','frontdesk','Front Desk','Front Office','front123')];h.roomTypes=[{code:'STD',name:'Standard',base:1800,max:2},{code:'DLX',name:'Deluxe',base:2600,max:3},{code:'STE',name:'Suite',base:4200,max:4}];h.rooms=[];for(let f=1;f<=4;f++)for(let n=1;n<=8;n++)h.rooms.push({no:String(f*100+n),type:f<3?'STD':(f===3?'DLX':'STE'),floor:String(f),hk:'clean',ooo:null});h.active=true;shapeHotel(h);DB.hotels.SAMPLE=h;H=h;const res=demoDataRun(h,bd,{budget:2500000});saveDB();return 'seeded '+res.added})()`));
+  await b.go(BASE + '/ecosystem/index.html'); await b.sleep(4500);
   await b.eval(`document.querySelector('#lgCards [data-sys="hub"]').click()`); await b.sleep(1500);
   await b.eval(set('#lgUser', 'manager')); await b.eval(set('#lgPass', 'manager123')); await b.eval(set('#lgCash', '0'));
+  await b.eval(`(()=>{const s=document.querySelector('#lgShiftSel');if(!s)return false;const o=[...s.options].find(x=>x.value&&/now/.test(x.textContent))||[...s.options].find(x=>x.value);if(o){s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}))}return true})()`);   /* the shift is now chosen at sign-in */
   await b.eval(`document.querySelector('#lgGo').click()`); await b.sleep(4500);
+  await b.eval(`(()=>{const x=[...document.querySelectorAll('button')].find(e=>/^Yes, open/.test(e.textContent.trim()));if(x)x.click()})()`); await b.sleep(3500);   /* the 'is this the shift you want' box, if it shows */
+  await b.eval(`(()=>{const x=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()==='Skip');if(x)x.click()})()`); await b.sleep(3500);   /* the opening cash box */
   await b.eval(`(()=>{const x=[...document.querySelectorAll('button')].find(e=>/Frontend/.test(e.textContent));if(x)x.click()})()`); await b.sleep(3500);   /* the area box: Frontend */
   /* the Modern look, with sample names only (no real hotel or guest name) */
   console.log(await b.eval(`(()=>{H.set.skin='modern';H.name=H.set.name='Sample Hotel';H.legal='Sample Hotel Co., Ltd.';H.addr='Sample address';(H.guests||[]).forEach((g,i)=>{g.last='Sample '+String.fromCharCode(65+(i%26));g.first='Guest';g.middle='';});try{saveDB&&saveDB()}catch(e){};applySkin();renderShell();return 'skin '+document.documentElement.getAttribute('data-skin')})()`)); await b.sleep(1500);
-  const views = [['fo.dash', 'pms-dashboard'], ['fo.status', 'pms-status'], ['fo.grid', 'pms-grid'], ['rm.hkstatus', 'pms-housekeeping']];   /* only a few; each shows its page with its title, without the menu and the top bar */
+  const views = [['fo.dash', 'pms-dashboard'], ['rm.roomstatus', 'pms-status'], ['fo.grid', 'pms-grid'], ['rm.hkstatus', 'pms-housekeeping']];   /* only a few; each shows its page with its title, without the menu and the top bar */
   for (const [v, name] of views) {
     try {
       await b.eval(`go(${JSON.stringify(v)})`); await b.sleep(2200);
