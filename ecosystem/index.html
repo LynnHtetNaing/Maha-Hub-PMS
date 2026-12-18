@@ -137,7 +137,7 @@ table.grid tr.click{cursor:pointer}@media (hover:hover){table.grid tr.click:hove
 .f{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-sm)}.f>span{color:#44535d;font-weight:600;font-size:var(--fs-sm)}.f input,.f select,.f textarea{width:100%}
 .form1{display:grid;gap:10px}.form2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.form4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.span2{grid-column:span 2}.span3{grid-column:span 3}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}.btns.end{justify-content:flex-end}.err{color:#b3261e;font-weight:600;min-height:18px;margin-top:6px}.two{display:flex;gap:4px}.two>*{flex:1}
-.chks{display:flex;flex-wrap:wrap;gap:6px 14px}.chk{display:flex;align-items:center;gap:5px;font-size:12px}.quote{background:#f4f8f5;border:1px dashed #a6c6b4;padding:8px 10px;border-radius:4px;margin-top:10px}
+.chks{display:flex;flex-wrap:wrap;gap:6px 14px}.chk{display:flex;align-items:center;gap:5px;font-size:12px}.chk input[type=checkbox]{accent-color:#1a8f63}.nftabs{margin-bottom:12px}.nfhead{margin-bottom:10px}.nfhead [hidden],#nfAlertW[hidden]{display:none}.nfbtns{margin-top:14px;padding-bottom:4px}.nftbl{margin-top:6px}.nftbl td,.nftbl th{padding:6px 8px}.nftbl .nact{white-space:nowrap;text-align:right}.quote{background:#f4f8f5;border:1px dashed #a6c6b4;padding:8px 10px;border-radius:4px;margin-top:10px}
 /* modal */
 .mwrap{position:fixed;inset:0;background:rgba(16,32,40,.45);display:flex;align-items:safe center;justify-content:center;padding:4vh 1vw;overflow:auto}
 .modal{background:#fff;border-radius:6px;width:min(640px,97vw);box-shadow:0 20px 50px rgba(0,0,0,.3);max-height:92vh;display:flex;flex-direction:column}.mhead{display:flex;align-items:center;justify-content:space-between;background:#dfe9f1;padding:8px 12px;font-weight:700;border-radius:6px 6px 0 0}
@@ -6337,7 +6337,7 @@ const RULE_META=[
   {k:'requireVCForCheckIn',title:'Vacant-clean room for check-in',blurb:'Check-in requires a vacant clean (VC) room — not dirty, inspected-only, OOO or occupied.'},
   {k:'blockFutureArrivalCheckIn',title:'Block early check-in without amend',blurb:'Arrival must be on or before business date; early arrival needs an amendment first.'},
   {k:'closeDayNightOnly',title:'Close Day on Night shift only',blurb:'Post room and Close Day run only when signed in on the Night shift (provider in-hotel still allowed).'},
-  {k:'requireFullNewReservation',title:'New Reservation: all key boxes required',blurb:'Save is refused until Title, Last name, BK source, Company, Market, Booking type, Rate code, Rate per night and Pax are filled; missing boxes get a red outline. Room may stay on Assign later for a normal reservation; only a walk-in must have a room. Off: only last name, valid dates and a valid rate are required.'},
+  {k:'requireFullNewReservation',title:'New Reservation: all key boxes required',blurb:'Save is refused until Title, Last name, BK source, Company, Market, Booking type, Rate code, Rate per night and Pax are filled; missing boxes get a red outline. Room may stay blank for a normal reservation; only a walk-in must have a room. Off: only last name, valid dates and a valid rate are required.'},
   {k:'postRoomAfterChecks',title:'Post room only after every other check',blurb:'The Post room button opens only when every other Close Day check is green; Close Day opens last, after Post room. Off: Post room can be pressed at any time on the Night shift.'},
   {k:'guestFolioHidesRemark',title:'Printed guest folio hides remarks and card details',blurb:'A printed guest folio never shows a remark or card details; receipts and tax invoices still show them for their own payment. Off: payment remarks and card details print on the guest folio.'},
   {k:'flexibleShiftLogin',title:'Flexible shift sign-in',blurb:'Off: a person who did not close a shift continues it at the next sign-in. On: they choose any shift (Morning, Afternoon, Night) each time, continue an unclosed one or open another, and Close Day closes the shifts left open at their expected cash. Not linked to the opening cash rule. People who sign in without a shift are not affected.',off:true},
@@ -10934,22 +10934,39 @@ function noticeGate(res,section){
 /* Housekeeping screens: notices ticked Housekeeping (or All) of the guests who are in house, with the room number */
 function showHkNotifs(){try{(H.reservations||[]).forEach(r=>{(r.bookings||[]).filter(b=>b.status==='inhouse'&&b.room).forEach(b=>showNotifs(r,'Housekeeping',{room:b.room}))})}catch(e){console.error(e)}}
 const NSECTIONS=['Reservation','Check-in','Front desk','Billing / Folio','Cashier','Housekeeping','Check-out','Guest inquiry','All'];
-function notifForm(res){if(!need('notif'))return;let edit=null;
-  const row=n=>'<div class="notif '+(n.done?'done':'')+'"><div class="nfrom">From : '+esc(n.from)+' &middot; '+esc(n.sections.join(', '))+(n.done?' &middot; done by '+esc(n.done.user):'')+'</div><div class="ntext">'+esc(n.text)+'</div><div class="nact"><button class="btn sm ghost" data-ned="'+n.id+'">Edit</button><button class="btn sm ghost" data-ndl="'+n.id+'">Delete</button></div></div>';
-  const m=modal('New notification','<div class="form1">'+fld('Message','<textarea id="nfText" rows="4" autofocus></textarea>')+
-   '<div class="f"><span>Show in (choose one, several or All)</span><div class="chks nfg">'+NSECTIONS.map(s=>'<label class="chk'+(s==='All'?' nfall':'')+'"><input type="checkbox" value="'+s+'" '+(s==='Reservation'?'checked':'')+'> <span>'+s+'</span></label>').join('')+'</div></div>'+
-   '<div class="err" id="nfErr"></div><div class="btns"><button class="btn gold" id="nfSave">Save notification</button><button class="btn ghost" id="nfX">Cancel</button></div></div><div id="nfList"></div>',{w:640});
-  const paint=()=>{const L=$('#nfList',m);L.innerHTML=res.notifs.length?'<h3 class="mt">On this reservation</h3>'+res.notifs.map(row).join(''):'';
-    $$('[data-ned]',L).forEach(b=>b.onclick=()=>{const n=res.notifs.find(x=>x.id===b.dataset.ned);if(!n)return;edit=n;$('#nfText',m).value=n.text;$$('.chks input',m).forEach(c=>c.checked=n.sections.includes('All')?c.value==='All':n.sections.includes(c.value));$('#nfSave',m).textContent='Save changes';$('#nfText',m).focus()});
-    $$('[data-ndl]',L).forEach(b=>b.onclick=async()=>{if(!await dlgConfirm('Delete this notice?'))return;const i=res.notifs.findIndex(x=>x.id===b.dataset.ndl);if(i<0)return;res.notifs.splice(i,1);if(edit&&edit.id===b.dataset.ndl){edit=null;$('#nfText',m).value='';$('#nfSave',m).textContent='Save notification'}log('Notification deleted on RSVN '+res.no);saveDB();paint();toast('Notice deleted')})};
-  paint();
+const NKINDS=[['message','Message'],['comment','Comment'],['flag','Flag']],NFLAGTO=[['Front desk','Front desk'],['Housekeeping','Housekeeping'],['Cashier','Cashier']];
+const NALERTS=['Reservation','Check-in','Front desk','Housekeeping','Check-out','Cashier','Guest inquiry'];
+function notifForm(res){if(!need('notif'))return;let edit=null,kind='message';
+  const kindOf=n=>n.kind||'message',kName=k=>(NKINDS.find(x=>x[0]===k)||NKINDS[0])[1];
+  const row=n=>'<tr class="'+(n.done?'done':'')+'"><td>'+esc(fd(new Date(n.at).toISOString().slice(0,10)))+'</td><td>'+esc(new Date(n.at).toTimeString().slice(0,5))+'</td><td>'+esc(n.from||'')+'</td><td>'+esc(n.text)+(kindOf(n)==='flag'&&n.to?' <span class="muted">&rarr; '+esc(n.to)+'</span>':'')+'</td><td>'+esc(n.sections.join(', '))+(n.done?' &middot; done by '+esc(n.done.user):'')+'</td><td class="nact"><button class="btn sm ghost" data-ned="'+n.id+'">Edit</button> <button class="btn sm ghost" data-ndl="'+n.id+'">Delete</button></td></tr>';
+  const m=modal('Notifications','<div class="ttabs nftabs">'+NKINDS.map(k=>'<button type="button" data-nk="'+k[0]+'" class="'+(k[0]==='message'?'on':'')+'">'+k[1]+'</button>').join('')+'</div>'+
+   '<div class="hrow nfhead">'+fld('Date','<input id="nfDate" disabled>')+fld('Time','<input id="nfTime" disabled>')+fld('From','<input id="nfFrom" disabled>')+'<span id="nfToW">'+fld('To','<select id="nfTo">'+NFLAGTO.map(x=>'<option>'+x[1]+'</option>').join('')+'</select>')+'</span></div>'+
+   '<div class="form1">'+fld('<span id="nfTL">Message</span>','<textarea id="nfText" rows="3" autofocus></textarea>')+
+   '<div class="f" id="nfAlertW"><span>Alert when</span><div class="chks nfg">'+NALERTS.map(s=>'<label class="chk"><input type="checkbox" value="'+s+'" '+(s==='Reservation'?'checked':'')+'> <span>'+s+'</span></label>').join('')+'<label class="chk nfall"><input type="checkbox" value="All"> <span>All</span></label></div></div>'+
+   '<div class="err" id="nfErr"></div><div class="btns nfbtns"><button class="btn gold" id="nfSave">Save</button><button class="btn ghost" id="nfX">Cancel</button></div></div><div id="nfList"></div>',{w:760});
+  const clock=()=>{const d=new Date();$('#nfDate',m).value=fd(d.toISOString().slice(0,10));$('#nfTime',m).value=d.toTimeString().slice(0,5);$('#nfFrom',m).value=user().name||''};
+  const tab=k=>{kind=k;edit=null;$$('.nftabs button',m).forEach(b=>b.classList.toggle('on',b.dataset.nk===k));
+    $('#nfAlertW',m).hidden=k!=='comment';$('#nfToW',m).hidden=k!=='flag';$('#nfTL',m).textContent=k==='flag'?'Flag detail':kName(k);
+    $('#nfText',m).value='';$('#nfSave',m).textContent='Save';$('#nfErr',m).textContent='';clock();paint()};
+  const paint=()=>{const L=$('#nfList',m),own=res.notifs.filter(n=>kindOf(n)===kind);
+    L.innerHTML=own.length?'<h3 class="mt">'+kName(kind)+'s</h3><table class="grid nftbl"><tr><th>Date</th><th>Time</th><th>From</th><th>'+(kind==='flag'?'Flag detail':kName(kind))+'</th><th>Shown in</th><th></th></tr>'+own.map(row).join('')+'</table>':'';
+    $$('[data-ned]',L).forEach(b=>b.onclick=()=>{const n=res.notifs.find(x=>x.id===b.dataset.ned);if(!n)return;edit=n;$('#nfText',m).value=n.text;
+      if(kind==='comment')$$('.chks input',m).forEach(c=>c.checked=n.sections.includes('All')?c.value==='All':n.sections.includes(c.value));
+      if(kind==='flag'&&n.to)$('#nfTo',m).value=n.to;$('#nfSave',m).textContent='Save changes';$('#nfText',m).focus()});
+    $$('[data-ndl]',L).forEach(b=>b.onclick=async()=>{if(!await dlgConfirm('Delete this notice?'))return;const i=res.notifs.findIndex(x=>x.id===b.dataset.ndl);if(i<0)return;res.notifs.splice(i,1);if(edit&&edit.id===b.dataset.ndl){edit=null;$('#nfText',m).value='';$('#nfSave',m).textContent='Save'}log('Notification deleted on RSVN '+res.no);saveDB();paint();toast('Notice deleted')})};
+  $$('.nftabs button',m).forEach(b=>b.onclick=()=>tab(b.dataset.nk));
+  $('.chks',m).addEventListener('change',e=>{const c=e.target;if(c.value==='All'&&c.checked)$$('.chks input',m).forEach(x=>{if(x!==c)x.checked=false});else if(c.checked){const al=$('.chks input[value=All]',m);if(al)al.checked=false}});
+  tab('message');
   $('#nfX',m).onclick=()=>closeModal(m);
-  $('#nfSave',m).onclick=()=>{const t=$('#nfText',m).value.trim(),secs=$$('.chks input:checked',m).map(c=>c.value);
-    if(!t){$('#nfErr',m).textContent='Write the message first.';return}if(!secs.length){$('#nfErr',m).textContent='Choose at least one section.';return}
-    const S=secs.includes('All')?['All']:secs;
-    if(edit){edit.text=t;edit.sections=S;edit.edited={at:Date.now(),by:user().name};log('Notification edited on RSVN '+res.no)}
-    else{res.notifs.push({id:uid(),from:user().name,text:t,at:Date.now(),by:user().name,shift:curShift().name,sections:S,seen:{},done:null});log('Notification added to RSVN '+res.no)}
-    saveDB();closeModal(m);toast(edit?'Notice updated':'Notification saved')}}
+  $('#nfSave',m).onclick=()=>{const t=$('#nfText',m).value.trim();
+    if(!t){$('#nfErr',m).textContent='Write the '+(kind==='flag'?'flag detail':kName(kind).toLowerCase())+' first.';return}
+    let S,to=null;
+    if(kind==='comment'){const secs=$$('.chks input:checked',m).map(c=>c.value);if(!secs.length){$('#nfErr',m).textContent='Choose at least one "Alert when".';return}S=secs.includes('All')?['All']:secs}
+    else if(kind==='flag'){to=$('#nfTo',m).value;S=[to]}
+    else S=['Reservation','Check-in'];
+    if(edit){edit.text=t;edit.sections=S;edit.kind=kind;edit.to=to;edit.edited={at:Date.now(),by:user().name};log('Notification edited on RSVN '+res.no)}
+    else{res.notifs.push({id:uid(),kind,to,from:user().name,text:t,at:Date.now(),by:user().name,shift:curShift().name,sections:S,seen:{},done:null});log('Notification added to RSVN '+res.no)}
+    saveDB();const was=edit;edit=null;$('#nfText',m).value='';$('#nfSave',m).textContent='Save';paint();toast(was?'Notice updated':kName(kind)+' saved')}}
 
 /* ---------- check-in / check-out ---------- */
 function roomIsVC(rm,exceptId){if(!rm||rm.dummy||rm.hk!=='clean')return false;const bd=H.set.bd;
@@ -12154,7 +12171,7 @@ function reservationScreen(box,r,B,o={}){
        ${fld('Rate code',`<select id="bRc" ${dis('rateCode')}>${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,B.rateCode)).join('')}</select>`)}
        ${fld('<span id="bCmL">Commission per night</span>',`<input id="bCm" disabled class="n">`)}${fld('<span id="bNtL">Net rate per night</span>',`<input id="bNt" disabled class="n">`)}${fld('<span class="blue">Rate per night'+(bForeign(B)?' ('+bCur(B)+')':'')+'</span>',`<input type="number" id="bRate" value="${dr}" step="1" min="0" ${E('rate')&&can('rate')&&rateKindOf(B.rateCode)!=='comp'?'':'disabled'} class="n">`)}
        ${fld('<span class="blue">Total rate'+(bForeign(B)?' ('+bCur(B)+')':'')+'</span>',`<input id="bTot" disabled class="n">`)}${fld('<span id="bTcL">Total commission</span>',`<input id="bTc" disabled class="n">`)}${fld('<span id="bTnL">Total net rate</span>',`<input id="bTn" disabled class="n">`)}
-       ${fld('Room',`<select id="bRoom" ${B.roomBlock||!E('room')?'disabled':''}><option value="">Assign later</option>${H.rooms.filter(x=>!x.dummy&&(x.type===B.type||x.no===B.room)).map(x=>`<option value="${x.no}" ${x.no===B.room?'selected':''} ${x.no!==B.room&&!roomFree(x.no,B.arr,B.dep,B.id)?'disabled':''}>${x.no}${x.no!==B.room&&!roomFree(x.no,B.arr,B.dep,B.id)?' (taken)':''} – ${HKL[x.hk]||''}</option>`).join('')}</select>${B.roomBlock?`<span class="sub">Do not move is on. Turn it off below before this room can change.</span>`:''}`)}
+       ${fld('Room',`<select id="bRoom" ${B.roomBlock||!E('room')?'disabled':''}><option value=""></option>${H.rooms.filter(x=>!x.dummy&&(x.type===B.type||x.no===B.room)).map(x=>`<option value="${x.no}" ${x.no===B.room?'selected':''} ${x.no!==B.room&&!roomFree(x.no,B.arr,B.dep,B.id)?'disabled':''}>${x.no}${x.no!==B.room&&!roomFree(x.no,B.arr,B.dep,B.id)?' (taken)':''} – ${HKL[x.hk]||''}</option>`).join('')}</select>${B.roomBlock?`<span class="sub">Do not move is on. Turn it off below before this room can change.</span>`:''}`)}
        ${fld('Do not move',`<div class="dnmcell"><button type="button" class="dnmsw dnmflat" id="bDnm" role="switch" aria-pressed="${!!B.roomBlock}" aria-label="Do not move" ${(!E('room')||!B.room&&!B.roomBlock)?'disabled':''} title="${B.room||B.roomBlock?'Do not move: keep this guest in this room':'Assign a room first'}"><span class="dnmtr"><i></i></span></button><button type="button" class="dnmsign" id="bDnmSign" ${B.roomBlock?'':'hidden'} title="Do not move: ${B.roomBlock?esc(B.roomBlock.reason||''):''}" aria-label="Do not move reason">${ic('warn',17)}</button></div>`)}
      </div></div>
      <div class="pn"><div class="pnh orange">Meal</div><div class="pnb kv2">${fld('Meal type',`<input id="bMeal" value="${esc(B.meal||rc.meal||'')}" ${dis('b')}>`)}${fld('Meal pax#',`<div class="two"><input value="${B.meal?B.adults:0}" disabled><input value="${B.meal?B.children:0}" disabled></div>`)}</div></div>
@@ -12220,7 +12237,7 @@ Reason (kept in the amendment log):`);if(!why||!why.trim())return;
   if(q('#aBack'))q('#aBack').onclick=()=>{if(checkBackIn(B))reopen()};
   if(q('#aMail'))q('#aMail').onclick=e=>bkpMail(B,e.currentTarget);
   if(q('#bDnm')){const sync=()=>{const on=!!B.roomBlock;q('#bDnm').setAttribute('aria-pressed',on);q('#bDnmSign').hidden=!on;q('#bDnmSign').title=on?'Do not move: '+(B.roomBlock.reason||''):'';q('#bRoom').disabled=on||!E('room')};q('#bDnm').onclick=()=>dnmToggle(B,sync);q('#bDnmSign').onclick=()=>dnmInfo(B,sync)}
-  q('#bTypeRm').onchange=()=>{if(B.roomBlock){q('#bTypeRm').value=B.type;toast(`Do not move is on for room ${B.room}: ${B.roomBlock.reason}. Turn Do not move off first.`);return}const t=q('#bTypeRm').value;q('#bRoom').innerHTML='<option value="">Assign later</option>'+H.rooms.filter(x=>x.type===t&&!x.dummy).map(x=>`<option value="${x.no}" ${!roomFree(x.no,q('#bArr').value,q('#bDep').value,B.id)?'disabled':''}>${x.no}</option>`).join('')};
+  q('#bTypeRm').onchange=()=>{if(B.roomBlock){q('#bTypeRm').value=B.type;toast(`Do not move is on for room ${B.room}: ${B.roomBlock.reason}. Turn Do not move off first.`);return}const t=q('#bTypeRm').value;q('#bRoom').innerHTML='<option value=""></option>'+H.rooms.filter(x=>x.type===t&&!x.dummy).map(x=>`<option value="${x.no}" ${!roomFree(x.no,q('#bArr').value,q('#bDep').value,B.id)?'disabled':''}>${x.no}</option>`).join('')};
   q('#bRc').onchange=()=>{const k=rateKindOf(q('#bRc').value),rcz=H.rateCodes.find(x=>x.code===q('#bRc').value);if(rcz&&rcz.kind==='zero')q('#bRate').value=0;else if(!(+q('#bRate').value>0))q('#bRate').value='';q('#bRate').disabled=k==='comp'||!(E('rate')&&can('rate'));cmUpd()};
   const cmUpd=()=>{const rt=+q('#bRate').value||0,live=q('#rCo')&&q('#rCo').value!==(r.companyId||'')?CO(q('#rCo').value):resComm(H,r),cb=commBoxes(rt,live);q('#bCmL').textContent=cb.cLabel;q('#bCm').value=cb.cVal;q('#bNtL').textContent=cb.nLabel;q('#bNt').value=cb.nVal;q('#bCm').title=q('#bNt').title=cb.tip;
     const a_=q('#bArr')?q('#bArr').value:B.arr,d_=q('#bDep')?q('#bDep').value:B.dep,typed=!q('#bRate').disabled&&q('#bRate').value!==''?+q('#bRate').value:null;
@@ -12353,32 +12370,42 @@ function attachCombo(input,items,onPick){
 }
 function newReservation(el,pre,walkin,o){
   const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:H.roomTypes[0].code;
-  el.innerHTML=(o&&o.popup?'':pageHead(walkin?'Walk-In':'New Reservation'))+`<div class="rscreen nres"><div class="pn"><div class="pnh blue">Guest Details</div><div class="pnb g3">
-    ${fld('Title',`<select id="nT">${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('First name',`<input id="nF">`)}${fld('Last name',`<input id="nL" autofocus>`)}
-    ${fld('Nationality',`<input id="nN" value="${esc(H.set.nat)}" autocomplete="off" placeholder="Type or choose a country or nationality">`)}${fld('Phone',`<input id="nP">`)}${fld('Email',`<input id="nE">`)}
-    <div class="rfind"><input id="nG" aria-label="Find a returning guest" placeholder="Find a returning guest: type a name to search" autocomplete="off"></div></div></div>
-   <div class="pn"><div class="pnh grey">Reservation Details</div><div class="pnb g4">
-    ${fld('Company / T/A',`<select id="nCo">${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'c6')).join('')}</select>`,'span2')}${fld('Reference',`<input id="nRef" placeholder="OTA booking reference" autocomplete="off">`)}${fld('Confirmation No.',`<input id="nCf" disabled value="${esc(confNo(H.code,H.set.nextRsv))}">`)}
-    ${fld('Market',`<select id="nMk">${MARKETS.map(x=>opt(x,x,walkin?'WIN':'FIT')).join('')}</select>`)}${fld('BK channel',`<select id="nChn">${CHANNELS.map(x=>opt(x,x,walkin?'WIN':'EML')).join('')}</select>`)}
-    ${fld('BK source',`<select id="nSrc">${SOURCES.map(x=>opt(x,x,walkin?'WALK-IN':'DIRECT')).join('')}</select>`)}${fld('Booking type',`<select id="nBt">${opt('FD','FD (definite)')}${walkin?'':opt('FT','FT (tentative)')}</select>`)}
-    ${fld('Arrival',`<input type="date" id="nA" value="${arr}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${dep}">`)}${fld('Room type',`<select id="nRt">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
-    ${fld('Rate code',`<select id="nRc">${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
-    ${fld('Room',`<select id="nRm"></select>`)}${fld('Adults / children',`<div class="two"><input type="number" id="nAd" value="2" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}${fld('Breakfast pax: adult / child',`<div class="two"><input type="number" id="nAbA" value="2" min="0"><input type="number" id="nAbC" value="0" min="0"></div>`,'nabf')}
-    ${walkin?'':`${fld('<span class="depi">$</span> <span id="nDepL">Deposit amount</span>',`<input id="nDep" class="n" inputmode="decimal" value="0">`)}${fld('Deposit paid by',`<select id="nPay">${TCODES.filter(c=>c.type==='p'&&!c.refund&&!c.auto&&payEnabled(c)).map(c=>opt(c.code,c.code+' – '+c.desc,'900')).join('')}</select>`)}${fld('Deposit reference',`<input id="nPref" maxlength="60" placeholder="Optional">`,'span2')}`}
-    ${fld('Remark',`<input id="nRem">`,'rfull')}</div></div>
-   <div class="pn"><div class="pnh orange">Billing Address</div><div class="pnb g4">
-    ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}
-    ${fld('Bill name',`<input id="nBn" placeholder="Another address">`)}${fld('Tax ID',`<input id="nBtx">`)}${fld('Branch',`<input id="nBbr">`)}
-    ${fld('Address',`<input id="nBa" placeholder="Street, city">`,'span2')}</div>
-    <p class="rednote"><b>Note for the user:</b> use <b>Another address</b> only for a tour or travel company that is not set up in the system, or when a third-party agent booked for the guest and wants the invoice in their own company name (for example for reimbursement).</p>
-    <p class="sub">A company or agency is the bill-to when its code is not WIN or DIR. WIN and DIR, and a walk-in, use the guest. Another address is stored on this reservation and printed on the invoice.</p></div>
+  const pg=!(o&&o.popup),dis_=(id,ic_,t,cls)=>`<button type="button" class="fbtn${cls||''}" id="${id}" title="${t}" aria-label="${t}" disabled>${tbi(ic_,18)}<span>${t}</span></button>`;
+  el.innerHTML=(pg?pageHead(walkin?'Walk-In':'New Reservation'):'')+`<div class="rscreen${pg?'':' nres'}">
+   ${pg?`<div class="toolbar rtbn"><button type="button" class="fbtn" id="nSave" title="Save reservation" aria-label="Save reservation">${tbi('device-floppy',18)}<span>Save</span></button>${dis_('aCI','login','Check in',' acc')}${dis_('aCan','x','Cancel',' dng')}${dis_('aMail','mail','Mail')}${dis_('aDep','cash','Deposit')}${dis_('aProf','user-circle','Guest profile')}${dis_('aRate','adjustments','Rate setup')}${dis_('aMore','chevron-down','More')}</div>`:''}
+   <div class="hrow">${fld('Reservation#',`<input value="New" disabled>`)}${fld('RSVN date',`<input value="${fd(H.set.bd)}" disabled>`)}${fld('Reference / OTA booking no.',`<input id="nRef" placeholder="OTA or GDS booking number" autocomplete="off">`,'w2')}${fld('Confirmation No.',`<input id="nCf" disabled value="${esc(confNo(H.code,H.set.nextRsv))}">`)}${fld('Phone no.',`<input id="nP">`)}${fld('Email',`<input id="nE">`,'w2')}</div>
+   <div class="rgrid">
+    <div class="rcol">
+     <div class="pn"><div class="pnh grey">${ic('bed',15)} Rooms</div><div class="pnb kv2">
+      ${fld('Booking type',`<select id="nBt">${opt('FD','FD (definite)')}${walkin?'':opt('FT','FT (tentative)')}</select>`)}
+      ${fld('Arrival',`<input type="date" id="nA" value="${arr}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${dep}">`)}
+      ${fld('Room type',`<select id="nRt">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
+      ${fld('Adults / children',`<div class="two"><input type="number" id="nAd" value="2" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}${fld('Breakfast pax: adult / child',`<div class="two"><input type="number" id="nAbA" value="2" min="0"><input type="number" id="nAbC" value="0" min="0"></div>`,'nabf')}
+      ${fld('Rate code',`<select id="nRc">${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
+    ${fld('Room',`<select id="nRm"></select>`)}
+     </div></div>
+    </div>
+    <div class="rcol wide">
+     <div class="pn"><div class="pnh blue">Customer</div><div class="pnb g4">
+      ${fld('Last name',`<input id="nL" autofocus>`)}${fld('First name',`<input id="nF">`)}
+      ${fld('Title',`<select id="nT">${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('Nationality',`<input id="nN" value="${esc(H.set.nat)}" autocomplete="off" placeholder="Type or choose a country or nationality">`)}
+      ${fld('Returning guest',`<input id="nG" placeholder="Type a name to search" autocomplete="off">`,'span2')}</div></div>
+     <div class="pn"><div class="pnh lblue">Production</div><div class="pnb g4">
+      ${fld('Market',`<select id="nMk">${MARKETS.map(x=>opt(x,x,walkin?'WIN':'FIT')).join('')}</select>`)}${fld('BK channel',`<select id="nChn">${CHANNELS.map(x=>opt(x,x,walkin?'WIN':'EML')).join('')}</select>`)}
+      ${fld('BK source',`<select id="nSrc">${SOURCES.map(x=>opt(x,x,walkin?'WALK-IN':'DIRECT')).join('')}</select>`)}
+      ${fld('Company / T/A',`<select id="nCo">${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'c6')).join('')}</select>`,'span2')}
+      ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}${fld('Bill name',`<input id="nBn" placeholder="Another address">`)}
+      ${fld('Bill address',`<input id="nBa" placeholder="Street, city">`,'span2')}${fld('Bill tax ID',`<input id="nBtx">`)}${fld('Bill branch',`<input id="nBbr">`)}
+      ${fld('Remark',`<input id="nRem">`,'span2')}</div></div>
+    </div>
+   </div>
    <div class="quote" id="nQ"></div><div class="err" id="nErr"></div>
-   <div class="btns"><button class="btn gold" id="nSave">Save reservation</button><button class="btn ghost" id="nX">Cancel</button></div></div>`;
+   ${pg?'':'<div class="btns"><button class="btn gold" id="nSave">Save reservation</button><button class="btn ghost" id="nX">Cancel</button></div>'}</div>`;
   const q=s=>$(s,el);let selCur=curMain(),selRate=1;
   attachCombo(q('#nN'),()=>NATION_ITEMS);
   attachCombo(q('#nG'),()=>H.guests.filter(g=>g.profileId&&g.profileId!=='GROUP').map(g=>({value:gName(g)+' #'+g.profileId,label:g.nationality||''})));
   const upd=()=>{const a=q('#nA').value,d=q('#nD').value,t=q('#nRt').value;const cur=q('#nRm').value||pre.room;
-    q('#nRm').innerHTML=(walkin?'':'<option value="">'+'Assign later'+'</option>')+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
+    q('#nRm').innerHTML=(walkin?'':'<option value=""></option>')+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
     {const rcb=H.rateCodes.find(x=>x.code===q('#nRc').value),on=!!(rcb&&rcb.meal==='ABF'),bx=el.querySelector('.nabf');if(bx)bx.style.display=on?'':'none'}const comp_=rateKindOf(q('#nRc').value)==='comp';q('#nRate').disabled=comp_;if(comp_)q('#nRate').value=0;else if(!q('#nRate').dataset.touched)q('#nRate').value='';
     const n=a&&d?diff(a,d):0,rt=+q('#nRate').value||0,free=H.rooms.filter(r=>r.type===t&&n>0&&roomFree(r.no,a,d)).length;
     {const cb=commBoxes(rt,CO(q('#nCo').value));q('#nCmL').textContent=cb.cLabel;q('#nCm').value=cb.cVal;q('#nNtL').textContent=cb.nLabel;q('#nNt').value=cb.nVal;q('#nCm').title=q('#nNt').title=cb.tip;const tb=totalBoxes(Array(Math.max(0,n)).fill(rt),CO(q('#nCo').value));q('#nTot').value=tb.rVal;q('#nTcL').textContent=tb.cLabel;q('#nTc').value=tb.cVal;q('#nTnL').textContent=tb.nLabel;q('#nTn').value=tb.nVal;q('#nTc').title=q('#nTn').title=tb.tip}
@@ -12402,7 +12429,7 @@ function newReservation(el,pre,walkin,o){
   q('#nN').addEventListener('change',()=>{q('#nN').value=natResolve(q('#nN').value)});
   syncBill();syncRef();
   ['input','change'].forEach(ev=>el.addEventListener(ev,e=>{if(e.target&&e.target.classList)e.target.classList.remove('badf')}));
-  upd();q('#nX').onclick=()=>{if(o&&o.cancel)o.cancel();else go('fo.status')};
+  upd();if(q('#nX'))q('#nX').onclick=()=>{if(o&&o.cancel)o.cancel();else go('fo.status')};
   q('#nSave').onclick=()=>{const err=q('#nErr');if(!need('res.create'))return;
     const last=q('#nL').value.trim(),a=q('#nA').value,d=q('#nD').value,t=q('#nRt').value,room=q('#nRm').value||null,rt=+q('#nRate').value,rcd=q('#nRc').value,rco=H.rateCodes.find(x=>x.code===rcd);
     $$('.badf',el).forEach(x=>x.classList.remove('badf'));
@@ -12418,7 +12445,7 @@ function newReservation(el,pre,walkin,o){
     if(FULL&&!(+q('#nAd').value>=1))mark('nAd','pax (at least 1 adult)');
     if(FULL&&rateKindOf(rcd)!=='comp'&&String(q('#nRate').value).trim()==='')mark('nRate','rate per night');
     else{const re_=rateError(rt,rateKindOf(rcd),selCur);if(re_)mark('nRate',re_.replace(/\.$/,''))}
-    const depN=walkin?0:r2(+String(q('#nDep').value).replace(/,/g,''));if(depN<0)mark('nDep','deposit (cannot be below 0)');
+    const depN=0;
     if(bads.length){bads.forEach(x=>q('#'+x[0]).classList.add('badf'));const msg='Please fill or correct the boxes outlined in red: '+bads.map(x=>x[1]).join('; ')+'.';err.textContent=msg;toast(msg);const f=q('#'+bads[0][0]);f.scrollIntoView({block:'center',behavior:'smooth'});f.focus({preventScroll:true});return}
     err.textContent='';
     const finish=sh=>{let g=q('#nG').dataset.gid&&H.guests.find(x=>x.id===q('#nG').dataset.gid);
@@ -12432,7 +12459,7 @@ function newReservation(el,pre,walkin,o){
     if(depN>0){postPayment(H,B,q('#nPay').value,depN,{...lineCtx(sh),folio:1,deposit:true,adv:true,ref:q('#nPref').value.trim(),remark:''});histB(B,'Reservation deposit '+m2(depN));log('Reservation deposit '+m2(depN)+' RSVN '+r.no,B.id);saveDB()}
     if(!walkin)autoConfirmMail(B);
     if(o&&o.saved&&!walkin){o.saved(B,r,depN);return}
-    go('res.open',B.id);toast(depN>0?`Reservation ${r.no} created with deposit ${m2(depN)}`:`Reservation ${r.no} created`)};   /* check-in is a separate step (reservation page or Room Grid) */
+    go('res.open',B.id);for(let i=NAVSTACK.length-1;i>=0;i--)if(NAVSTACK[i].v==='res.new'||NAVSTACK[i].v==='res.walkin')NAVSTACK.splice(i,1);toast(`Reservation ${r.no} created`)};   /* check-in is a separate step (reservation page or Room Grid) */
     /* a deposit is checked BEFORE anything is saved, so the reservation is never saved without the deposit the staff typed */
     if(depN>0){if(!can('pay')){err.textContent='You cannot take a deposit because payment is locked for your account. Set the deposit to 0, or ask the provider to open Payment for you.';return}
       if(curShift()&&curShift().noShift)noShiftGate('payment',finish);else finish(null)}else finish(null)};
@@ -18498,6 +18525,57 @@ function ensureGroupMaster(g){let B=g.masterId&&bookingById(g.masterId);if(B)ret
   const res={id:'r'+uid(),no:H.set.nextRsv++,date:H.set.bd,contact:g.name,reference:'GROUP',phone:'',fax:'',email:'',confirmation:'',companyId:g.companyId||'',bookings:[B],notifs:[],groupId:g.id,createdShift:'',createdUser:user().name};stampHotelNumbers(H,res,{keepRef:true});
   H.reservations.push(res);g.masterId=B.id;return B}
 let grpSel=null,gpTab='room',gpShow={rate:false,inh:true,out:true};
+/* ---- Group: room blocks (by room type), automatic rooming list, master template ---- */
+const GP_TPL=[
+ ['prod','Production','blue',[['market','Market','sel',MARKETS],['bkCountry','BK country'],['channel','BK channel','sel',CHANNELS],['source','BK source','sel',SOURCES],['salesMgr','Sales mgr.','sel',SALES],['gstType','Guest type'],['companyId','Company / T/A','co']]],
+ ['comp','Production – Comp / House','lblue',[['comp','Comp / House']]],
+ ['serv','Services','grey',[['view','View'],['eta','Arrival time'],['etd','Depart time'],['services','Services']]],
+ ['opt','Optional','orange',[['showRate','Show rate'],['memberId','Member ID'],['bookerId','Booker ID']]],
+ ['pay','Payment','green',[['payCode','Pay code'],['payRef','Reference']]],
+ ['rem','Remark','red',[['remark','Remark','ta']]]];
+function gpBlocksHtml(g,rooms){const bl=g.blocks||[];const picked=t=>rooms.filter(x=>x.b.type===t).length;
+  const nts=b=>Math.max(0,diff(b.arr,b.dep));
+  const rows=bl.map(b=>{const tot=(+b.reserved||0)+(+b.comp||0);return '<tr><td><input type="checkbox" class="gbk" data-gbk="'+b.id+'"></td><td>'+esc(b.type)+'</td><td>'+esc(b.bk)+'</td><td>'+fd(b.arr)+'</td><td>'+fd(b.dep)+'</td><td class="n">'+(+b.reserved||0)+'</td><td class="n">'+(+b.comp||0)+'</td><td>'+esc(b.rateCode)+'</td><td class="n">'+m2(b.rate)+'</td><td class="n">'+m2((+b.rate||0)*(+b.reserved||0)*nts(b))+'</td><td class="n">'+picked(b.type)+'</td><td class="n">'+Math.max(0,tot-picked(b.type))+'</td></tr>'}).join('');
+  const sr=bl.reduce((a,b)=>a+(+b.reserved||0),0),sc=bl.reduce((a,b)=>a+(+b.comp||0),0),rev=bl.reduce((a,b)=>a+(+b.rate||0)*(+b.reserved||0)*nts(b),0),rn=bl.reduce((a,b)=>a+(+b.reserved||0)*nts(b),0);
+  return '<div class="btns"><button class="btn sm gold" id="gbAdd">Add room type</button><button class="btn sm" id="gbRm">Remove selected</button></div>'+
+   '<table class="grid"><tr><th><input type="checkbox" id="gbAll" title="Select all"></th><th>Rm type</th><th>Bk. type</th><th>Arrival</th><th>Departure</th><th class="n">Reserved</th><th class="n">COMP</th><th>Rate code</th><th class="n">Daily rate</th><th class="n">Room rev.</th><th class="n">Picked up</th><th class="n">Available</th></tr>'+
+   (rows||'<tr><td colspan="12" class="empty">No room types yet.</td></tr>')+(bl.length?'<tr class="tot"><td></td><td colspan="4">Sum total</td><td class="n">'+sr+'</td><td class="n">'+sc+'</td><td></td><td class="n">'+(rn?m2(rev/rn):'0.00')+'</td><td class="n">'+m2(rev)+'</td><td></td><td></td></tr>':'')+'</table>'}
+function gpBlockAdd(g,after){const m=modal('Add room type','<div class="form2">'+fld('Room type','<select id="gbT">'+H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name)).join('')+'</select>')+fld('Book type','<select id="gbK">'+opt('GD','GD (definite)')+opt('GT','GT (tentative)')+'</select>')+
+   fld('Arrival','<input type="date" id="gbA" value="'+g.arr+'">')+fld('Departure','<input type="date" id="gbD" value="'+g.dep+'">')+fld('Reserved','<input type="number" id="gbR" min="0" value="1">')+fld('COMP','<input type="number" id="gbC" min="0" value="0">')+
+   fld('Rate code','<select id="gbRc">'+H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')+'</select>')+fld('Daily rate','<input type="number" id="gbRt" min="0" value="0">')+'</div><div class="err" id="gbE"></div><div class="btns"><button class="btn gold" id="gbS">Add</button><button class="btn ghost" id="gbX">Cancel</button></div>',{w:600});
+  $('#gbX',m).onclick=()=>closeModal(m);
+  $('#gbS',m).onclick=()=>{if(!need('res.create'))return;const a=$('#gbA',m).value,d=$('#gbD',m).value,r=Math.max(0,Math.floor(+$('#gbR',m).value||0)),c=Math.max(0,Math.floor(+$('#gbC',m).value||0)),t=$('#gbT',m).value;
+    if(!(a&&d&&a<d)){$('#gbE',m).textContent='Departure must be after arrival.';return}if(r+c<1){$('#gbE',m).textContent='Enter the number of rooms.';return}
+    g.blocks=g.blocks||[];g.blocks.push({id:'bk'+uid(),type:t,bk:$('#gbK',m).value,arr:a,dep:d,reserved:r,comp:c,rateCode:$('#gbRc',m).value,rate:Math.max(0,+$('#gbRt',m).value||0)});
+    log('Room block '+t+' x'+(r+c)+' added to group '+g.name);closeModal(m);saveDB();after&&after();toast('Room type added')}}
+function gpNewGuest(last,first){return {id:'g'+uid(),profileId:H.set.nextProfile++,title:'',last,first,middle:'',other:'',jobTitle:'',company:'',nationality:'',country:'',gender:'',birthday:'',vip:'',occupation:'',socialId:'',email:'',phone:'',address:'',pdpa:false,photo:'',remark:'',doc:{type:'',no:'',place:'',ptype:'',issued:'',expiry:'',visaType:'',visaNo:'',visaPlace:'',visaIssue:'',visaExpiry:'',stayExpiry:''},card:null}}
+/* Automatic rooming list: one room line for every room of every block that is not picked up yet */
+function gpAutoList(g,rooms,after){if(!need('res.create'))return 0;let made=0;
+  (g.blocks||[]).forEach(bk=>{const have=H.reservations.filter(r=>r.groupId===g.id).reduce((a,r)=>a+r.bookings.filter(b=>!b.groupMaster&&b.blockId===bk.id).length,0);
+    const want=(+bk.reserved||0)+(+bk.comp||0);
+    for(let i=have;i<want;i++){const comp=i>=(+bk.reserved||0),guest=gpNewGuest(g.name,'Room '+(i+1));H.guests.push(guest);
+      const B=newBooking(H,{guestId:guest.id,type:bk.type,room:null,arr:bk.arr,dep:bk.dep,rateCode:bk.rateCode||'RO',status:bk.bk==='GT'?'tentative':'confirmed',market:'GRP',adults:1,children:0});
+      B.blockId=bk.id;Object.keys(B.nightly).forEach(k=>B.nightly[k]=comp?0:(+bk.rate||B.nightly[k]));
+      const gr={id:'r'+uid(),no:H.set.nextRsv++,date:H.set.bd,contact:gName(guest),reference:'',phone:'',fax:'',email:'',confirmation:'',companyId:g.companyId||'',bookings:[B],notifs:[],groupId:g.id,createdShift:curShift()?curShift().name:'',createdUser:user().name};stampHotelNumbers(H,gr);H.reservations.push(gr);made++}});
+  if(made){log('Automatic rooming list: '+made+' room(s) on group '+g.name);saveDB()}after&&after();toast(made?made+' room'+(made>1?'s':'')+' added to the rooming list':'The rooming list already has every room of the room blocks');return made}
+/* Master template: every panel has a tick; only the ticked panels are copied to all rooms of the group */
+function gpTplApply(g,on){const T=g.tpl||{};let n=0;H.reservations.forEach(r=>{if(r.groupId!==g.id)return;r.bookings.forEach(b=>{if(b.groupMaster)return;
+      GP_TPL.filter(p=>on.includes(p[0])).forEach(p=>p[3].forEach(f=>{const v=T[f[0]];if(f[0]==='companyId')r.companyId=v;else if(['showRate','memberId','bookerId'].includes(f[0])){b.opt=b.opt||{};b.opt[f[0]]=v}else if(['payCode','payRef'].includes(f[0])){b.payPlan=b.payPlan||{};b.payPlan[f[0]]=v}else if(v!==''||f[0]==='remark')b[f[0]]=v}));
+      histB(b,'Master template updated: '+on.map(k=>GP_TPL.find(p=>p[0]===k)[1]).join(', '));n++})});
+  return n}
+function gpTemplate(g,after){const T=g.tpl=g.tpl||{};
+  const inp=(p,f)=>{const k=f[0],v=T[k]==null?'':T[k],id='gt_'+k;
+    if(f[2]==='sel')return fld(f[1],'<select id="'+id+'"><option value=""></option>'+f[3].map(x=>opt(x,x,v)).join('')+'</select>');
+    if(f[2]==='co')return fld(f[1],'<select id="'+id+'"><option value=""></option>'+H.companies.map(c=>opt(c.id,'('+c.type+') '+c.name,v)).join('')+'</select>','span2');
+    if(f[2]==='ta')return '<label class="f" style="grid-column:1/-1"><span>'+f[1]+'</span><textarea id="'+id+'" rows="3">'+esc(v)+'</textarea></label>';
+    return fld(f[1],'<input id="'+id+'" value="'+esc(v)+'">')};
+  const m=modal('Master Template – '+g.name,GP_TPL.map(p=>'<div class="pn"><div class="pnh '+p[2]+'" style="display:flex;align-items:center"><span>'+p[1]+'</span><label class="chk" style="margin:0 0 0 auto" title="Update this panel on every room"><input type="checkbox" data-tp="'+p[0]+'"></label></div><div class="pnb g4">'+p[3].map(f=>inp(p,f)).join('')+'</div></div>').join('')+
+   '<div class="err" id="gtE"></div><div class="btns"><button class="btn gold" id="gtS">Update all rooms</button><button class="btn ghost" id="gtX">Close</button></div>',{w:860});
+  $('#gtX',m).onclick=()=>closeModal(m);
+  $('#gtS',m).onclick=()=>{if(!need('res.edit'))return;const on=$$('[data-tp]:checked',m).map(c=>c.dataset.tp);if(!on.length){$('#gtE',m).textContent='Tick the panels to update.';return}
+    GP_TPL.forEach(p=>p[3].forEach(f=>{T[f[0]]=$('#gt_'+f[0],m).value}));
+    const n=gpTplApply(g,on);
+    log('Master template on group '+g.name+': '+n+' room(s)');saveDB();closeModal(m);after&&after();toast(n+' room'+(n===1?'':'s')+' updated')}}
 VIEWS['res.group']=el=>{
   const list=H.groups||[];
   el.innerHTML=pageHead('Group Reservation',`<button class="btn gold" id="gpNew">New group</button>`,'act')+`<div class="panel scroll"><table class="grid"><tr><th>Name</th><th>Arrival</th><th>Departure</th><th></th></tr>
@@ -18506,10 +18584,11 @@ VIEWS['res.group']=el=>{
     const rooms=[];H.reservations.forEach(r=>{if(r.groupId!==g.id)return;r.bookings.forEach(b=>{if(!b.groupMaster)rooms.push({r,b})})});
     const M=ensureGroupMaster(g);
     pane.innerHTML=`<div class="panel pad"><h3>${esc(g.name)}</h3><p class="sub">${fd(g.arr)} – ${fd(g.dep)} · ${esc(coTag(CO(g.companyId))||'No company')}</p>
-      <div class="btns"><button class="btn" id="gpRoom">Add to rooming list</button><button class="btn gold" id="gpFol">Open master folio</button><button class="btn" id="gpPay">Payment</button></div>
-      <div class="bstabs">${[['room','Rooming list'],['bill','Group billing'],['route','Charge routing']].map(t=>`<button type="button" class="bstab ${gpTab===t[0]?'on':''}" data-gt="${t[0]}">${t[1]}</button>`).join('')}</div>
+      <div class="btns"><button class="btn" id="gpRoom">Add to rooming list</button><button class="btn" id="gpTpl">Master template</button><button class="btn gold" id="gpFol">Open master folio</button><button class="btn" id="gpPay">Payment</button></div>
+      <div class="bstabs">${[['room','Rooming list'],['block','Room blocks'],['bill','Group billing'],['route','Charge routing']].map(t=>`<button type="button" class="bstab ${gpTab===t[0]?'on':''}" data-gt="${t[0]}">${t[1]}</button>`).join('')}</div>
       ${gpTab==='bill'?gpBillingHtml(g,M,rooms):''}
-      <div ${gpTab==='room'?'':'hidden'}><h3 class="mt">Rooming list</h3><div class="btns"><button class="btn sm" id="gpAuto">Auto room assignment</button><button class="btn sm" id="gpUn">Un-assign rooms</button><button class="btn sm gold" id="gpCI">Check in all guests</button><button class="btn sm" id="gpCC">Cancel check-in all guests</button><button class="btn sm ghost" id="gpXl">Export Excel</button></div><table class="grid cpct"><tr><th>Guest</th><th>Room</th><th>Type</th><th>Status</th><th></th></tr>
+      ${gpTab==='block'?gpBlocksHtml(g,rooms):''}
+      <div ${gpTab==='room'?'':'hidden'}><h3 class="mt">Rooming list</h3><div class="btns"><button class="btn sm" id="gpAL">Automatic rooming list</button><button class="btn sm" id="gpAuto">Auto room assignment</button><button class="btn sm" id="gpUn">Un-assign rooms</button><button class="btn sm gold" id="gpCI">Check in all guests</button><button class="btn sm" id="gpCC">Cancel check-in all guests</button><button class="btn sm ghost" id="gpXl">Export Excel</button></div><table class="grid cpct"><tr><th>Guest</th><th>Room</th><th>Type</th><th>Status</th><th></th></tr>
       ${rooms.map(x=>`<tr><td>${esc(gName(G(x.b.guestId)))}</td><td>${esc(x.b.room||'—')}</td><td>${esc(x.b.type)}</td><td>${stBadge(x.b)}</td><td><button class="btn sm ghost" data-go="${x.b.id}">Reservation</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No rooms on this group yet.</td></tr>'}</table></div>
       <div ${gpTab==='route'?'':'hidden'}><h3 class="mt">Charge routing</h3><p class="sub">Charges that match a rule post to the master folio. The guest room keeps everything else. Payments stay on the room unless you route ALL.</p>
       <div class="form2">${fld('Match',`<input id="rtM" placeholder="100, Room, F&B or ALL">`)}${fld('',`<button class="btn" id="rtAdd">Route to master</button>`)}</div>
@@ -18518,6 +18597,9 @@ VIEWS['res.group']=el=>{
     $$('[data-gshow]',pane).forEach(c=>c.onchange=()=>{gpShow[c.dataset.gshow]=c.checked;paint(g.id)});
     $$('[data-gfol]',pane).forEach(r=>r.onclick=()=>go('bill.open',r.dataset.gfol));
     $('#gpAuto',pane).onclick=()=>gpAction('auto',g,rooms,()=>paint(g.id));$('#gpUn',pane).onclick=()=>gpAction('un',g,rooms,()=>paint(g.id));$('#gpCI',pane).onclick=()=>gpAction('ci',g,rooms,()=>paint(g.id));$('#gpCC',pane).onclick=()=>gpAction('cc',g,rooms,()=>paint(g.id));$('#gpXl',pane).onclick=()=>gpAction('xl',g,rooms);
+    $('#gpAL',pane).onclick=()=>gpAutoList(g,rooms,()=>paint(g.id));$('#gpTpl',pane).onclick=()=>gpTemplate(g,()=>paint(g.id));
+    if($('#gbAdd',pane)){$('#gbAdd',pane).onclick=()=>gpBlockAdd(g,()=>paint(g.id));$('#gbAll',pane).onchange=e=>$$('.gbk',pane).forEach(c=>c.checked=e.target.checked);
+      $('#gbRm',pane).onclick=()=>{const ids=$$('.gbk:checked',pane).map(c=>c.dataset.gbk);if(!ids.length){toast('Tick the room types to remove');return}g.blocks=(g.blocks||[]).filter(b=>!ids.includes(b.id));log('Room block removed from group '+g.name);saveDB();paint(g.id)}}
     $('#gpPay',pane).onclick=()=>payModal(M,()=>paint(g.id),1,'pay');
     $('#gpFol',pane).onclick=()=>go('bill.open',M.id);
     $$('[data-go]',pane).forEach(b=>b.onclick=()=>go('res.open',b.dataset.go));
