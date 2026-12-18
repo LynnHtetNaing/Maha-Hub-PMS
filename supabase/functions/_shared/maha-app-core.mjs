@@ -13591,8 +13591,9 @@ function closeShiftDetail(p){
 /* ---- Refund / rebate / adjust (+) in the reports: they stay inside the normal figures (a refund under its own payment type, a rebate under its own revenue code) and are also listed on their own at the end ---- */
 function psSec(title,ls,rowFn,totFn){if(!ls.length)return [];return [{t:'h',text:title}].concat(ls.map(l=>({t:'r',c:rowFn(l)})),[{t:'s',c:totFn(r2(sum(ls,l=>l.amt)))}])}
 /* order: payment types stay together; inside one type a payment is followed straight away by its correct payment line */
-function psPayCmp(items,lineOf){const first={};items.forEach(x=>{const l=lineOf(x),k=l.group||l.id;first[k]=Math.min(first[k]===undefined?Infinity:first[k],l.time)});const corr=l=>l.kind==='corrpay'?1:0;
-  return (a,b)=>{const la=lineOf(a),lb=lineOf(b),ka=la.group||la.id,kb=lb.group||lb.id;if(ka!==kb)return (first[ka]-first[kb])||String(ka).localeCompare(String(kb));return corr(la)-corr(lb)||la.time-lb.time}}
+const dayTime=(a,b)=>String(a.bd||'').localeCompare(String(b.bd||''))||((a.time||0)-(b.time||0));   /* business date first, then the time posted - a night posted late still sits on its own date */
+function psPayCmp(items,lineOf){const first={};items.forEach(x=>{const l=lineOf(x),k=l.group||l.id;if(first[k]===undefined||dayTime(l,first[k])<0)first[k]=l});const corr=l=>l.kind==='corrpay'?1:0;
+  return (a,b)=>{const la=lineOf(a),lb=lineOf(b),ka=la.group||la.id,kb=lb.group||lb.id;if(ka!==kb)return dayTime(first[ka],first[kb])||String(ka).localeCompare(String(kb));return corr(la)-corr(lb)||dayTime(la,lb)}}
 const psSorted=(items,lineOf)=>items.slice().sort(psPayCmp(items,lineOf));
 const psIn=(flag,f,t)=>allLinesH(H).filter(l=>l[flag]&&l.bd>=f&&l.bd<=t);
 function psPeriodRows(T,M,Y,lead){lead=lead||[];const v=(flag,[f,t],neg)=>{const a=r2(sum(psIn(flag,f,t),l=>l.amt));return m2(neg?-a:a)};
@@ -13612,11 +13613,11 @@ const VIEW_OPT={id:'view',l:'View',c:[['','Detail'],['sum','Summary (totals only
 const payOpt=(x,p)=>{const m=ropt(p,'method'),u=ropt(p,'user'),t=ropt(p,'rtype');return (!m||x.l.method===m)&&(!u||x.l.user===u)&&(!t||bline(x.l).b.type===t)};
 const payCmpOf=(p,base)=>{const q=ropt(p,'sort');return q==='amount'?(a,b)=>b.amt-a.amt:q==='room'?(a,b)=>String(bline(a.l).b.room||'').localeCompare(String(bline(b.l).b.room||''),undefined,{numeric:true}):q==='user'?(a,b)=>String(a.l.user).localeCompare(String(b.l.user)):base};
 const chargeSel=p=>chargeLines(p.from,p.to).filter(l=>{const c=ropt(p,'code'),t=ropt(p,'rtype'),u=ropt(p,'user');return (!c||l.code===c)&&(!u||l.user===u)&&(!t||bline(l).b.type===t)});
-const chgCmp=p=>{const q=ropt(p,'sort');return q==='amount'?(a,b)=>b.amt-a.amt:q==='room'?(a,b)=>String(bline(a).b.room||'').localeCompare(String(bline(b).b.room||''),undefined,{numeric:true}):q==='user'?(a,b)=>String(a.user).localeCompare(String(b.user)):(a,b)=>a.time-b.time};
+const chgCmp=p=>{const q=ropt(p,'sort');return q==='amount'?(a,b)=>b.amt-a.amt:q==='room'?(a,b)=>String(bline(a).b.room||'').localeCompare(String(bline(b).b.room||''),undefined,{numeric:true}):q==='user'?(a,b)=>String(a.user).localeCompare(String(b.user)):dayTime};
 const codeSort=(a,p)=>{const q=ropt(p,'sort'),am=c=>sum(a.filter(l=>l.code===c),l=>l.amt),n=c=>a.filter(l=>l.code===c).length;return q==='amount'?(x,y)=>am(y)-am(x):q==='count'?(x,y)=>n(y)-n(x):(x,y)=>String(x).localeCompare(y)};
 const paySel=p=>ropt(p,'code')?[]:paymentsIn(allLinesH(H).filter(l=>l.bd>=p.from&&l.bd<=p.to)).filter(x=>payOpt(x,p));
 /* the payments that follow the postings in the two Posting Journals */
-function payRowsDetail(p){const ps=paySel(p).sort(payCmpOf(p,(a,b)=>a.l.time-b.l.time));if(!ps.length)return [];
+function payRowsDetail(p){const ps=paySel(p).sort(payCmpOf(p,(a,b)=>dayTime(a.l,b.l)));if(!ps.length)return [];
   const rows=[{t:'h',text:'*** PAYMENTS (follow the postings above) ***'}];
   [...new Set(ps.map(x=>x.l.method))].sort().forEach(m=>{const a=ps.filter(x=>x.l.method===m);rows.push({t:'h',text:'Payment Type : '+m});a.forEach(x=>{const y=bline(x.l);rows.push({t:'r',c:[fd(x.l.bd),y.b.room||'',gName(y.g),x.l.desc,x.l.ref+(x.l.kind==='corrpay'?' (correct payment)':'')+(x.l.refund?' (refund)':''),'','','',m2(x.amt),x.l.user,x.l.sys]})});rows.push({t:'s',c:['','','SubTotal','','','','','',m2(sum(a,x=>x.amt)),'','']})});
   rows.push({t:'g',c:['','','Total Payments','','','','','',m2(sum(ps,x=>x.amt)),'','']});return rows}
@@ -13658,7 +13659,7 @@ const REPORTS=[
     rows:grp(items,b=>b.arr,k=>'Arrival Date : '+fd(k),b=>{const r=resOf(b);return [r.no,gName(G(b.guestId)),b.type,b.room||'',1,pax(b),fd(b.arr),fd(b.dep),nights(b),coN(r),b.market,b.rateCode,m2(stayTotal(b)),m2(depOf(b)),fd(r.date)]},
       a=>['SubTotal','','','',a.length,paxS(a),'','',sum(a,nights),'','','',m2(sum(a,stayTotal)),m2(sum(a,depOf)),''])}}},
  /* ---------- Cashier & Billing ---------- */
- {g:'Cashier & Billing',code:'CB_01',title:'Posting Journal Details',mode:'today',cv:'cash',run:p=>{const ls=allLinesH(H).filter(l=>l.bd===p.to&&l.kind!=='payoff').sort((a,b)=>a.code.localeCompare(b.code)||a.time-b.time);
+ {g:'Cashier & Billing',code:'CB_01',title:'Posting Journal Details',mode:'today',cv:'cash',run:p=>{const ls=allLinesH(H).filter(l=>l.bd===p.to&&l.kind!=='payoff').sort((a,b)=>a.code.localeCompare(b.code)||dayTime(a,b));
    return {cols:[C('Time',5),C('Room#',5),C('Guest Name',15),C('Folio',4,'c'),C('Description',16),C('Reference#',10),C('Amount',9,'r'),C('User',11),C('Shift',7),C('Sys Ref#',7)],
     rows:grp(ls,l=>l.code,k=>k+' – '+tcOf(k).desc,l=>{const x=bline(l);return [tm(l.time),x.b.room||'',gName(x.g),l.folio,l.desc,l.ref,m2(l.amt),l.user,sh1(l.shiftName),l.sys]},a=>['','','SubTotal','','','',m2(sum(a,l=>l.amt)),'','',''])
       .concat(psSec('*** Rebates (already inside the codes above) ***',psIn('rebate',p.to,p.to),l=>{const x=bline(l);return [tm(l.time),x.b.room||'',gName(x.g),l.folio,l.desc,l.ref,m2(l.amt),l.user,sh1(l.shiftName),l.sys]},v=>['','','Total Rebates','','','',m2(v),'','','']))
@@ -13670,7 +13671,7 @@ const REPORTS=[
      rows.push({t:'r',c:['','','Opening cash','','','',m2(t.open)]},{t:'r',c:['','','Expected cash in drawer','','','',m2(t.expected)]});
      if(s.status==='closed')rows.push({t:'r',c:['','','Counted cash'+(s.auto?' (Auto)':''),'','','',s.notCounted?'Not counted':m2(s.counted||0)]},{t:'s',c:['','','Variance','','','',s.notCounted?'Not counted':m2(s.variance||0)]})});
    return {cols:[C('Time',8),C('Room#',8),C('Guest Name',24),C('Code',7),C('Payment Type',20),C('Reference',18),C('Amount',15,'r')],rows:rows.length?rows:[{t:'n',text:'No shift on this date.'}]}}},
- {g:'Cashier & Billing',code:'CB_03',title:'Billing Report',mode:'today',run:p=>{const ls=chargeLines(p.to,p.to).sort((a,b)=>{const x=bline(a).b.room||'',y=bline(b).b.room||'';return x.localeCompare(y)||a.time-b.time});
+ {g:'Cashier & Billing',code:'CB_03',title:'Billing Report',mode:'today',run:p=>{const ls=chargeLines(p.to,p.to).sort((a,b)=>{const x=bline(a).b.room||'',y=bline(b).b.room||'';return x.localeCompare(y)||dayTime(a,b)});
    return {cols:[C('Room#',7),C('Guest Name',18),C('Time',6),C('Code',6),C('Description',20),C('Folio',5,'c'),C('Amount',12,'r'),C('User',14),C('Shift',12)],
     rows:grp(ls,l=>bline(l).b.room||'',k=>'Room# '+k,l=>{const x=bline(l);return [x.b.room||'',gName(x.g),tm(l.time),l.code,l.desc,l.folio,m2(l.amt),l.user,sh1(l.shiftName)]},a=>['','SubTotal','','','','',m2(sum(a,l=>l.amt)),'',''])}}},
  {g:'Cashier & Billing',code:'CB_04',title:'Close Shift by Shift (Summary)',mode:'today',cv:'cash',orient:'port',shiftName:true,run:p=>closeShiftSummary(p)},
