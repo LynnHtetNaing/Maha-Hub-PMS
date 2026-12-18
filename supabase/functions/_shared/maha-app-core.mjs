@@ -14039,8 +14039,9 @@ function acPayMulti(p,real){const main=real.set.cur,lines=allLinesH(real).filter
 let CURREAL=null;const curRealFor=cv=>CURREAL&&RP.cv===cv?CURREAL:null;
 function runReportData(def,p){if(!curMulti(H)||!RP.cv)return def.run(p);const real=H;CURREAL=real;H=curViewHotel(real,RP.cv,def.cv||'folio');try{return def.run(p)}finally{H=real;CURREAL=null}}
 function reportPages(def,p){
-  const out=runReportData(def,p),cols=out.cols,rows=(def.viewSum&&ropt(p,'view')==='sum')?(out.rows||[]).filter(r=>r.t!=='r'):(out.rows||[]),land=(def.orient||'land')==='land';const per=land?24:40;
-  const pages=[];let cur=[],w=0;rows.forEach(r=>{const rw=r.t==='n'?2:1;if(w+rw>per&&cur.length){pages.push(cur);cur=[];w=0}cur.push(r);w+=rw});pages.push(cur);
+  const out=runReportData(def,p),cols=out.cols,rows=(def.viewSum&&ropt(p,'view')==='sum')?(out.rows||[]).filter(r=>r.t!=='r'):(out.rows||[]),land=(def.orient||'land')==='land';/* Fill each A4 page down to the footer line: rows are counted by their real height in pixels (page height minus margins, header, column titles and footer), not a fixed row count */
+  const budget=(land?680:1000)-(out.foot||out.footHtml?40:0),hOf=r=>r.t==='h'?20.4:r.t==='s'?15.4:r.t==='g'?18.4:r.t==='n'?26:14.4;
+  const pages=[];let cur=[],w=0;rows.forEach(r=>{const rw=hOf(r);if(w+rw>budget&&cur.length){pages.push(cur);cur=[];w=0}cur.push(r);w+=rw});pages.push(cur);
   const audited=p.to<=H.set.lockedThrough,dateLine=def.mode==='today'||def.mode==='now'||p.from===p.to?fd(p.to):fd(p.from)+' To '+fd(p.to);
   const now=new Date(),by=user().name;
   const filt=[curMulti(H)&&RP.cv?(RP.cv==='ALL'?'All currencies converted to '+curMain()+' at the rates typed by staff':'Currency: '+RP.cv+(def.cv==='cash'?' (by currency paid in)':' (reservations made in '+RP.cv+')')):'',p.shift?'Shift: '+sh1((H.shifts.find(s=>s.id===p.shift)||{}).name):'',def.shiftName?'Shift : '+(p.shiftName?sh1(p.shiftName):'All shifts'):'',...(def.opts||[]).map(o=>{const v=ropt(p,o.id);if(v==='')return '';const c=(optChoices(o).find(z=>String(z[0])===String(v))||[v,v])[1];return o.l+': '+c}),out.note||''].filter(Boolean).join(' · ');
