@@ -1,0 +1,40 @@
+/* Received next to Posted in RV_01 / AC_15 / MG_03; Manager Report compares with last month and last year;
+   a closed day that changed after Close Day is listed under the report.
+   node tests/sync/report-improvements-test.js ecosystem/index.html */
+const path = require('path'), { pathToFileURL } = require('url');
+const sh = path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared');
+let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : '')); if (!ok) fails++; };
+(async () => {
+  const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
+  const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
+  const a = createApp(makeEnv());
+  const o = JSON.parse(a.__ev(`(()=>{var h=emptyHotel('T1','Test Hotel');h.code='T1';shapeHotel(h);h.active=true;h.set.bd='2026-12-18';h.set.lockedThrough='2026-12-17';
+    h.guests=[{id:'g1',title:'',first:'Ann',last:'Born',middle:'',other:'',nationality:'',doc:{},birthday:''}];
+    h.roomTypes=h.roomTypes.filter(t=>t.dummy).concat([{code:'STD',name:'Standard',base:1000,max:2,allot:3}]);h.rooms=h.rooms.filter(r=>r.dummy).concat([{no:'101',type:'STD',floor:'1',hk:'clean',ooo:null}]);
+    if(!DB)DB=seedDB();DB.hotels={T1:h};H=h;
+    var B=newBooking(h,{guestId:'g1',type:'STD',room:'101',arr:'2026-12-10',dep:'2026-12-20',status:'inhouse'});
+    h.reservations.push({id:'r1',no:1,date:'2026-12-01',contact:'x',reference:'',phone:'',fax:'',email:'',confirmation:'',companyId:'',bookings:[B],notifs:[]});
+    var fb=TCODES.find(c=>c.dept==='F&B'&&c.type==='c'),ctx={bd:'2026-12-16',shift:null,user:'t',folio:1};
+    addLine(h,B,{code:fb.code,desc:'Dinner',ref:'x',amt:500,kind:'post',bd:'2026-12-16',folio:1,user:'t',shiftName:'Day'});
+    postPayment(h,B,'900',300,Object.assign({},ctx));
+    h.audits=[{date:'2026-12-16',at:1,user:'t',rooms:0,rev:0,tot:500,recv:300}];
+    var run=(c,f,t)=>REPORTS.find(x=>x.code===c).run({from:f,to:t,o:{},shift:'',shiftName:''});
+    var rv=run('RV_01','2026-12-16','2026-12-16'),g=rv.rows.find(x=>x.t==='g').c;
+    var ac=run('AC_15','2026-12-16','2026-12-16').rows.filter(x=>x.c&&/Received|Not yet/.test(x.c[1])).map(x=>x.c);
+    var m3=run('MG_03','2026-12-16','2026-12-16').rows.filter(x=>x.c&&/Received|Not yet/.test(x.c[1])).map(x=>x.c);
+    var m2=run('MG_02','2026-12-16','2026-12-16');
+    var before=changedAfterClose('2026-12-16','2026-12-16').length;
+    addLine(h,B,{code:fb.code,desc:'Late',ref:'y',amt:250,kind:'post',bd:'2026-12-16',folio:1,user:'t',shiftName:'Day'});
+    var after=changedAfterClose('2026-12-16','2026-12-16');
+    var pages=reportPages(REPORTS.find(x=>x.code==='RV_01'),{from:'2026-12-16',to:'2026-12-16',o:{}}).html;
+    return JSON.stringify({rvh:rv.cols.map(c=>c.h),g,ac,m3,m2h:m2.cols.map(c=>c.h),m2row:m2.rows.find(x=>x.c&&x.c[0]==='Total revenue').c,before,after,shown:/Changed after Close Day/.test(pages)&&/750\\.00/.test(pages)})})()`));
+  T('Total Revenue Report has a Received column next to Total Posted', o.rvh.includes('Total Posted') && o.rvh.includes('Received'), o.rvh.join(','));
+  T('Total Revenue Report grand total: posted 500.00, received 300.00', o.g[o.g.length - 2] === '500.00' && o.g[o.g.length - 1] === '300.00', JSON.stringify(o.g));
+  T('Revenue by Department shows received 300.00 and not yet paid 200.00', o.ac.length === 2 && o.ac[0][6] === '300.00' && o.ac[1][6] === '200.00', JSON.stringify(o.ac));
+  T('Revenue Statistics shows received and not yet paid', o.m3.length === 2 && o.m3[0][2] === '300.00' && o.m3[1][2] === '200.00', JSON.stringify(o.m3));
+  T('Manager Report compares with last month and last year', o.m2h.includes('MTD Last Month') && o.m2h.includes('MTD Last Year') && o.m2row.length === o.m2h.length, o.m2h.join(','));
+  T('a closed day that matches its Close Day totals is not listed', o.before === 0);
+  T('a late posting to a closed day is listed (500 at close, now 750)', o.after.length === 1 && o.after[0].was === 500 && o.after[0].now === 750, JSON.stringify(o.after));
+  T('and the notice is printed under the report', o.shown === true);
+  process.exit(fails ? 1 : 0);
+})();
