@@ -7,7 +7,7 @@ const T=(n,ok,x)=>{console.log((ok?'PASS ':'FAIL ')+n+(x?' | '+x:''));if(!ok)fai
 const W=(await import(require('url').pathToFileURL(path.resolve('workers/maha-hub-pms/src/index.js')).href)).default;
 const ASSETS={fetch:async r=>new URL(r.url).pathname==='/manifest.json'?new Response(fs.readFileSync('manifest.json','utf8'),{headers:{'content-type':'application/json'}}):new Response('asset:'+new URL(r.url).pathname,{headers:{'content-type':'text/html'}})};
 const call=(u,env)=>W.fetch(new Request(u,{redirect:'manual'}),Object.assign({ASSETS},env||{}));
-const ON={MAIN_HOST:'solutions.maha-hub.com',PMS_HOST:'pms.maha-hub.com',CRM_HOST:'crm.maha-hub.com',SALES_HOST:'sales.maha-hub.com',CONSOLE_HOST:'console.maha-hub.com',CONNECT_HOST:'',REACH_HOST:'',BOOK_HOST:''};
+const ON={MAIN_OPEN:'1',MAIN_HOST:'solutions.maha-hub.com',PMS_HOST:'pms.maha-hub.com',CRM_HOST:'crm.maha-hub.com',SALES_HOST:'sales.maha-hub.com',CONSOLE_HOST:'console.maha-hub.com',CONNECT_HOST:'',REACH_HOST:'',BOOK_HOST:''};
 let r=await call('https://solutions.maha-hub.com/',ON);T('Main address: / is the Main page, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
 r=await call('https://pms.maha-hub.com/',ON);T('PMS address: / is the PMS, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
 r=await call('https://console.maha-hub.com/?x=1',ON);T('Provider console address: / opens the app, no redirect',r.status===200&&(await r.text())==='asset:/ecosystem/');
@@ -28,6 +28,13 @@ r=await call('https://sales.maha-hub.com/crm/index.html',ON);T('and no file of t
 r=await call('https://connect.maha-hub.com/',ON);T('an address that is switched off (empty setting) is just the website files',(await r.text())==='asset:/');
 r=await call('https://maha-hub.com/solutions',ON);T('the website address keeps the old paths (test copies and previews work)',(await r.text())==='asset:/ecosystem/');
 r=await call('https://maha-hub.com/',ON);T('the website address / is a file, no redirect',r.status===200);
+{const OFF=Object.assign({},ON,{MAIN_OPEN:'0'});
+for(const [h,p] of [['solutions.maha-hub.com','/'],['solutions.maha-hub.com','/signin'],['solutions.maha-hub.com','/manifest.json'],['solutions.maha-hub.com','/solutions'],['maha-hub.com','/solutions'],['maha-hub.com','/ecosystem']]){
+  r=await call('https://'+h+p,OFF);T('Main page switched off: '+h+p+' is the Maha 404 page',r.status===404&&(await r.text())==='asset:/__maha-not-found__');}
+r=await call('https://solutions.maha-hub.com/reset-password.html',OFF);T('Main page switched off: the password-reset file a mail link opens still loads',r.status===200);
+r=await call('https://pms.maha-hub.com/',OFF);T('Main page switched off: the PMS address is unchanged',r.status===200&&(await r.text())==='asset:/ecosystem/');
+r=await call('https://maha-hub.com/solutions-PMS',OFF);T('Main page switched off: the PMS test-copy path still works',r.status===200);}
+for(const f of ['wrangler.toml','workers/maha-hub-pms/wrangler.toml'])T(f+': the Main page is switched off (MAIN_OPEN = "0")',/MAIN_OPEN = "0"/.test(fs.readFileSync(f,'utf8')));
 for(const f of ['wrangler.toml','workers/maha-hub-pms/wrangler.toml']){const w=fs.readFileSync(f,'utf8');
   T(f+': the addresses are set and PMS_REDIRECT is gone',/MAIN_HOST = "solutions\.maha-hub\.com"/.test(w)&&/PMS_HOST = "pms\.maha-hub\.com"/.test(w)&&/CRM_HOST = "crm\.maha-hub\.com"/.test(w)&&/CONSOLE_HOST = "console\.maha-hub\.com"/.test(w)&&!/PMS_REDIRECT/.test(w));}
 for(const f of ['wrangler.toml','workers/maha-hub-pms/wrangler.toml']){const list=(fs.readFileSync(f,'utf8').split(/\r?\n/).find(l=>l.startsWith('run_worker_first'))||'');
