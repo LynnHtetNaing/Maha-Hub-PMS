@@ -6424,7 +6424,8 @@ function go(v,arg){try{if(document.getElementById('bkp'))closeBkp(true)}catch(e)
   try{window.MahaLoader&&MahaLoader.pageOpen()}catch(e){}try{noteGoReset(v,arg)}catch(e){}const providerConsole=DB.session&&DB.session.provider&&!DB.session.inHotel;
   if(isBookStandalone()&&!/^(prov.be.|help.|sys.pick)/.test(String(v))){v='prov.be.amenities';arg=undefined}   /* the Booking Engine on its own never shows a PMS page */
   {const wasBack=go.isBack,stay=go.stay;go.isBack=false;go.stay=false;
-   if(wasBack){}
+   if(go.fresh){go.fresh=false;NAVSTACK.length=0}
+   else if(wasBack){}
    else if(stay&&VIEW===v){}   /* the same page with another filter: nothing is added to the Back trail */
    else if(ROUTE_SILENT){const t=NAVSTACK[NAVSTACK.length-1];if(t&&t.v===v&&sameArg(t.a,arg))NAVSTACK.pop()}
    else if(NAV_MENU){NAVSTACK.length=0}
@@ -6438,6 +6439,8 @@ function go(v,arg){try{if(document.getElementById('bkp'))closeBkp(true)}catch(e)
   if(ENTRY_QUIET&&ENTRY_QUIET.pending)ENTRY_QUIET.pending=false;else ENTRY_QUIET=null;
   if(!['bill.open','fo.departures2','cd.close'].includes(v))CDBACK=null;if(v==='cd.close')CDBACK=null;
   VIEW=v;VARG=arg===undefined?null:arg;routePush(v,arg);closeMenus();render()}
+/* The first screen after the page is loaded or reloaded (or after signing in) starts a new trail: no Back button until the person opens another screen from it. */
+function goFresh(v,arg){NAVSTACK.length=0;go.fresh=true;try{go(v,arg)}finally{go.fresh=false;NAVSTACK.length=0}}
 function navLabel(v){try{for(const m of MENU)for(const it of (m.items||[]))if(it[1]===v)return it[0];for(const m of PROV_MENU)for(const it of (m.items||[]))if(it[1]===v)return it[0]}catch(e){}return ''}
 function navBackInfo(){for(let i=NAVSTACK.length-1;i>=0;i--){const t=NAVSTACK[i];if(t.v!==VIEW||!sameArg(t.a,VARG))return t}return null}
 /* the admin menu pages are main pages: no Back button on them (setting up a hotel or inside a live hotel) */
@@ -8282,7 +8285,7 @@ VIEWS['res.list']=el=>{
   $('#rlq',el).addEventListener('input',run);['rls','rlf','rlt'].forEach(id=>$('#'+id,el).addEventListener('change',run));bindDatePick(el);$$('[data-go]',el).forEach(b=>b.onclick=()=>go(b.dataset.go));run();
 };
 VIEWS['res.open']=(el,id)=>{const B=bookingById(id);if(!B){el.innerHTML='<div class="empty">Reservation not found.</div>';return}const r=resOf(B);
-  el.innerHTML=pageHead('Reservation','','act',true,`<button class="btn ghost sm pgback" data-go="${resBack}" title="${resBack==='fo.grid'?'Back to Room Grid':'Back to list'}">${ic('left',16)}Back</button>`);$$('[data-go]',el).forEach(b=>b.onclick=()=>{let t=NAVSTACK[NAVSTACK.length-1];while(t&&(t.v==='res.new'||t.v==='res.walkin')){NAVSTACK.pop();t=NAVSTACK[NAVSTACK.length-1]}if(navBackInfo())goBack();else go(b.dataset.go)});
+  el.innerHTML=pageHead('Reservation','','act',true,!navBackInfo()?'':`<button class="btn ghost sm pgback" data-go="${resBack}" title="${resBack==='fo.grid'?'Back to Room Grid':'Back to list'}">${ic('left',16)}Back</button>`);$$('[data-go]',el).forEach(b=>b.onclick=()=>{let t=NAVSTACK[NAVSTACK.length-1];while(t&&(t.v==='res.new'||t.v==='res.walkin')){NAVSTACK.pop();t=NAVSTACK[NAVSTACK.length-1]}if(navBackInfo())goBack();else go(b.dataset.go)});
   const box=document.createElement('div');el.appendChild(box);reservationScreen(box,r,B,{});showNotifs(r,'Reservation')};
 VIEWS['res.new']=(el,pre)=>{if(!need('res.create')){go('fo.status');return}newReservation(el,pre||{},false)};
 VIEWS['res.walkin']=(el)=>{if(!need('res.create')){go('fo.status');return}newReservation(el,{arr:H.set.bd},true)};
@@ -10953,7 +10956,7 @@ async function chooseAreaAndEnter(props,welcome){
     setArea(a);break}}finally{SEL_ON=false}
   await withLoading(curArea()==='back'?'Opening Backend':'Opening Frontend',1800,async()=>{
     /* the system keeps its own saved Light/Dark; the pre-system pages' button never changes it */
-    clearPending();applySysPath('hub');renderShell();{const r=routeStart(curArea()==='back'?firstBackendView():firstHotelView());go(r.v,r.arg)}});
+    clearPending();applySysPath('hub');renderShell();{const r=routeStart(curArea()==='back'?firstBackendView():firstHotelView());goFresh(r.v,r.arg)}});
   if(welcome)toast(welcome)}
 async function afterLoginRoute(h,who,shift){
   const welcome=shift==='No shift'?`Welcome ${who}. ${fd(h.set.bd)}.`:`Welcome ${who}. ${shift} shift, ${fd(h.set.bd)}.`;
@@ -11498,7 +11501,7 @@ VIEWS['prov.log']=el=>{
 /* ---------- My profile (personal info; position fixed by the provider) ---------- */
 VIEWS['me.profile']=el=>{const se=DB.session;const u=H&&H.users.find(x=>x.id===se.userId);if(!u){el.innerHTML='<div class="empty">Profile not available.</div>';return}
   const p=u.profile||{};
-  el.innerHTML=`<div class="mphead"><button class="btn ghost" id="mpBack">${ic('left',16)} Back</button><h1>My profile</h1></div>
+  el.innerHTML=`<div class="mphead">${PREV?`<button class="btn ghost" id="mpBack">${ic('left',16)} Back</button>`:''}<h1>My profile</h1></div>
    <div class="mp"><div class="panel mpcard"><div class="mpav">${p.photo?`<img src="${p.photo}" alt="My photo">`:ic('user',64)}</div><div class="btns" style="justify-content:center;margin:0 0 10px"><label class="btn sm ghost" title="Add or change my photo">${ic('upload',15)} ${p.photo?'Change photo':'Add photo'}<input type="file" id="mpF" accept="image/*" hidden></label>${p.photo?`<button class="btn sm ghost" id="mpFx" title="Remove my photo">${ic('trash',15)}</button>`:''}</div><div class="mpu">${esc(u.username)}</div><div class="mppos">${esc(u.position||u.role)}</div>
      <div class="mpnote">Your username <b>${esc(u.username)}</b> is what appears on reports, invoices, folios and logs. Your personal details below are private to your profile.</div></div>
     <div class="panel pad"><h3>Account</h3><div class="form2">${fld('Username',`<input value="${esc(u.username)}" disabled>`)}${fld('Position',`<input value="${esc(u.position||u.role)}" disabled>`)}${fld('Hotel',`<input value="${esc(H.set.name)} (${esc(H.code)})" disabled>`,'span2')}</div>
@@ -11509,7 +11512,7 @@ VIEWS['me.profile']=el=>{const se=DB.session;const u=H&&H.users.find(x=>x.id===s
       ${fld('Phone',`<input id="mpP" value="${esc(p.phone||'')}" inputmode="tel" autocomplete="tel">`)}${fld('Email',`<input id="mpE" type="email" value="${esc(p.email||'')}" autocomplete="email">`)}
       ${fld('Nationality',`<input id="mpNa" value="${esc(p.nationality||'')}">`)}</div>
      <div class="err" id="mpErr"></div><div class="btns"><button class="btn gold" id="mpS">Save</button></div></div></div>`;
-  $('#mpBack',el).onclick=()=>{const b=PREV||{v:'fo.status',a:null};PREV=null;go(b.v,b.a)};
+  if($('#mpBack',el))$('#mpBack',el).onclick=()=>{const b=PREV||{v:'fo.status',a:null};PREV=null;go(b.v,b.a)};
   const savePhoto=d=>{u.profile=Object.assign({},u.profile||{},{photo:d,at:Date.now()});log(d?'Own photo changed':'Own photo removed');saveDB();paintAvatar();render();toast(d?'Photo saved':'Photo removed')};
   $('#mpF',el).onchange=e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;if(fl.size>6e6){toast('The photo is too large. Use one under 6 MB.');return}const img=new Image(),rd=new FileReader();
     rd.onload=()=>{img.onload=()=>{const side=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=240;c.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,240,240);savePhoto(c.toDataURL('image/jpeg',.82))};img.onerror=()=>toast('That file is not a picture.');img.src=rd.result};rd.readAsDataURL(fl)};
@@ -15594,12 +15597,12 @@ window.addEventListener('DOMContentLoaded',()=>{
       /* signed in through the Booking Engine's own sign-in: a reload stays in the Booking Engine on its own */
       if(!DB.session.provider&&(isBookStandalone()||(pathSys==='book'&&sysAllowed('book')))){
         setStandalone(true);applySysPath('book');setArea('back');renderShell();
-        {const r=routeStart('prov.be.amenities'),ok=HOTEL_BE_GROUP.items.some(i=>i[1]===r.v);go(ok?r.v:'prov.be.amenities',ok?r.arg:undefined)}
+        {const r=routeStart('prov.be.amenities'),ok=HOTEL_BE_GROUP.items.some(i=>i[1]===r.v);goFresh(ok?r.v:'prov.be.amenities',ok?r.arg:undefined)}
         return}
       if(pathSys&&pathSys!=='hub'&&sysAllowed(pathSys)&&!(DB.session.provider&&!DB.session.inHotel)){location.replace(pathSys==='book'?bookUrlFor(H):sysUrl(pathSys,H));return}
       applySysPath(DB.session.provider&&!DB.session.inHotel?null:'hub');
       renderShell();
-      {const r=routeStart(DB.session.provider&&!DB.session.inHotel?'prov.home':firstHotelView());go(r.v,r.arg)}
+      {const r=routeStart(DB.session.provider&&!DB.session.inHotel?'prov.home':firstHotelView());goFresh(r.v,r.arg)}
       if(location.hash==='#systems'){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){} setTimeout(openSystemsSwitcher,40)}}
       else{if(pathSys)lgTargetSys=pathSys;DB.session=null;H=null;clearLiveSession();saveDB({keepTime:true,nocloud:true});showLogin()}};
     const doneBoot=()=>{try{finish()}finally{try{window.MahaLoader&&MahaLoader.hide()}catch(e){}}};   /* the Maha loading screen (shown from the first moment) goes when the sign-in page or the system is drawn */
