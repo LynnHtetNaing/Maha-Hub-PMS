@@ -2716,7 +2716,7 @@ const dlgAlert=(msg,title)=>dlgOpen(title||'Notice',`<p class="dlgmsg">${dlgText
    impossible to miss - red message text, a full-width OK button - instead of small red text at the bottom
    of the form that is easy to scroll past. */
 const dlgWarn=(msg,title)=>dlgOpen(title||'Warning',`<p class="dlgmsg dlgwarn">${dlgText(msg)}</p>`,[{t:'OK',cls:'gold dlgok',v:true}],460);
-const dlgConfirm=(msg,o={})=>dlgOpen(o.title||'Please confirm',`<p class="dlgmsg">${dlgText(msg)}</p>`,[{t:o.no||'Cancel',cls:'ghost',v:false,cancel:false},{t:o.yes||'Confirm',cls:(o.danger===undefined?DLG_RED.test(String(msg)):o.danger)?'red':'gold',v:true}],o.w||460).then(v=>v===true);
+const dlgConfirm=(msg,o={})=>dlgOpen(o.title||'Please confirm',`<p class="dlgmsg">${dlgText(msg)}</p>`,[{t:'Cancel',cls:'ghost',v:false,cancel:false},{t:'Confirm',cls:(o.danger===undefined?DLG_RED.test(String(msg)):o.danger)?'red':'gold',v:true}],o.w||460).then(v=>v===true);
 const DLG_RED=/\b(delete|remove|purge|erase|clear|wipe|replace|reset|permanent|deactivate|unlock|for good)/i;
 const dlgAsk=(msg,def,o)=>{const t=String(msg);return dlgPrompt(t,Object.assign({value:def==null?'':String(def),long:/reason|why|note/i.test(t),type:/password|passphrase/i.test(t)?'password':undefined},o||{}))};
 const dlgPrompt=(msg,o={})=>dlgOpen(o.title||'Please answer',`<p class="dlgmsg">${dlgText(msg)}</p>${o.long===false?`<input class="dlgin" id="dlgIn" value="${esc(o.value||'')}" ${o.type?`type="${o.type}"`:''} placeholder="${esc(o.placeholder||'')}">`:`<textarea class="dlgin" id="dlgIn" rows="3" placeholder="${esc(o.placeholder||'')}">${esc(o.value||'')}</textarea>`}<div class="err" id="dlgErr"></div>`,
@@ -6419,7 +6419,13 @@ function routeStart(defView){const r=routeOf();if(r&&DB&&DB.session&&!VIEWS[r.v]
   if(r&&routeAllowed(r.v)){if(DB.session&&!DB.session.provider)try{setArea(areaOfView(r.v))}catch(e){}return r}return {v:defView,arg:null}}
 window.addEventListener('popstate',()=>{try{if(!DB||!DB.session||!(H||DB.session.provider))return;const r=routeOf();if(!r||!routeAllowed(r.v))return;
   ROUTE_SILENT=true;try{go(r.v,r.arg)}finally{ROUTE_SILENT=false}}catch(e){ROUTE_SILENT=false}});
-function go(v,arg){try{if(document.getElementById('bkp'))closeBkp(true)}catch(e){}   /* opening another screen (e.g. Open folio from the Booking details pop-up) closes that pop-up at the same time */
+function go(v,arg){
+  /* a page with typed but unsaved information (New Reservation) asks first; Confirm leaves, Cancel stays */
+  if(go.leaveGuard&&!go.leaveOk&&v!==VIEW){let dirty=false;try{dirty=!!go.leaveGuard()}catch(e){}
+    if(dirty){const ib=go.isBack,st=go.stay,fr=go.fresh;go.isBack=false;go.stay=false;
+      dlgConfirm('Leave this page without saving?\n\nWhat you typed will be lost.',{title:'Leave page'}).then(ok=>{if(!ok)return;go.isBack=ib;go.stay=st;go.fresh=fr;go.leaveOk=true;try{go(v,arg)}finally{go.leaveOk=false}});return}}
+  if(!go.leaveOk||v!==VIEW){go.leaveGuard=null;window.onbeforeunload=null}
+  try{if(document.getElementById('bkp'))closeBkp(true)}catch(e){}   /* opening another screen (e.g. Open folio from the Booking details pop-up) closes that pop-up at the same time */
   if(v==='inq.guest')v='profile.guests';   /* the old Guest Inquiry is the Guest Profile page */
   try{window.MahaLoader&&MahaLoader.pageOpen()}catch(e){}try{noteGoReset(v,arg)}catch(e){}const providerConsole=DB.session&&DB.session.provider&&!DB.session.inHotel;
   if(isBookStandalone()&&!/^(prov.be.|help.|sys.pick)/.test(String(v))){v='prov.be.amenities';arg=undefined}   /* the Booking Engine on its own never shows a PMS page */
@@ -8177,7 +8183,7 @@ VIEWS['fo.grid']=el=>{
 function gridAskMove(B,no){const r=resOf(B),g=G(B.guestId);
   const m=modal('Move this reservation?',`<p class="sub" style="margin:0 0 10px">Do you want this reservation in room <b>${esc(no)}</b>?</p>
    <div class="rgdl"><div><span>RSVN</span><b>${esc(r.no)}</b></div><div><span>Guest name</span><b>${esc(gName(g))}</b></div><div><span>Check-in</span><b>${fd(B.arr)}</b></div><div><span>Check-out</span><b>${fd(B.dep)}</b></div><div><span>Now in</span><b>${B.room?esc(B.room):'No room yet'}</b></div><div class="to"><span>New room</span><b>${esc(no)} (${esc(B.type)})</b></div></div>
-   <div class="btns end"><button class="btn ghost" id="gmNo">No</button><button class="btn gold" id="gmGo" autofocus>Confirm</button></div>`,{w:460});
+   <div class="btns end"><button class="btn ghost" id="gmNo">Cancel</button><button class="btn gold" id="gmGo" autofocus>Confirm</button></div>`,{w:460});
   m._wrap._onclose=()=>{if(!m._done)render()};
   $('#gmNo',m).onclick=()=>closeModal(m);
   $('#gmGo',m).onclick=()=>{if(!roomFree(no,B.arr,B.dep,B.id)){toast(`Room ${no} is not free any more.`);closeModal(m);return}
@@ -8575,7 +8581,8 @@ function attachCombo(input,items,onPick){
 }
 function newReservation(el,pre,walkin,o){
   const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:H.roomTypes[0].code;
-  const pg=!(o&&o.popup),dis_=(id,ic_,t,cls)=>`<button type="button" class="fbtn${cls||''}" id="${id}" title="${t}" aria-label="${t}" disabled>${tbi(ic_,18)}<span>${t}</span></button>`;
+  const pg=!(o&&o.popup);let nrDirty=false;
+  const dis_=(id,ic_,t,cls)=>`<button type="button" class="fbtn${cls||''}" id="${id}" title="${t}" aria-label="${t}" disabled>${tbi(ic_,18)}<span>${t}</span></button>`;
   el.innerHTML=(pg?pageHead(walkin?'Walk-In':'New Reservation'):'')+`<div class="rscreen${pg?'':' nres'}">
    ${pg?`<div class="toolbar rtbn"><button type="button" class="fbtn" id="nSave" title="Save reservation" aria-label="Save reservation">${tbi('device-floppy',18)}<span>Save</span></button>${dis_('aCI','login','Check in',' acc')}${dis_('aCan','x','Cancel',' dng')}${dis_('aMail','mail','Mail')}${dis_('aDep','cash','Deposit')}${dis_('aProf','user-circle','Guest profile')}${dis_('aRate','adjustments','Rate setup')}${dis_('aMore','chevron-down','More')}</div>`:''}
    <div class="hrow">${fld('Reservation#',`<input value="New" disabled>`)}${fld('RSVN date',`<input value="${fd(H.set.bd)}" disabled>`)}${fld('Contact name',`<input id="nCn" disabled>`,'w2')}
@@ -8619,6 +8626,7 @@ function newReservation(el,pre,walkin,o){
    </div>
    ${pg?'':'<div class="btns"><button class="btn gold" id="nSave">Save reservation</button><button class="btn ghost" id="nX">Cancel</button></div>'}</div>`;
   const q=s=>$(s,el);let selCur=curMain(),selRate=1;
+  if(pg){if(el._nrL){el.removeEventListener('input',el._nrL);el.removeEventListener('change',el._nrL)}el._nrL=()=>{nrDirty=true;window.onbeforeunload=e=>{e.preventDefault();e.returnValue=''}};el.addEventListener('input',el._nrL);el.addEventListener('change',el._nrL);go.leaveGuard=()=>nrDirty}
   attachCombo(q('#nN'),()=>NATION_ITEMS);
   const upd=()=>{const a=q('#nA').value,d=q('#nD').value,t=q('#nRt').value;const cur=q('#nRm').value||pre.room;
     q('#nRm').innerHTML=(walkin?'':'<option value=""></option>')+H.rooms.filter(r=>r.type===t&&!r.dummy).map(r=>{const f=a&&d&&d>a&&roomFree(r.no,a,d);return `<option value="${r.no}" ${f?'':'disabled'} ${r.no===cur&&f?'selected':''}>${r.no}${!f?' (taken)':' – '+hkShort(r)}</option>`}).join('');
@@ -8673,6 +8681,7 @@ function newReservation(el,pre,walkin,o){
     if(depN>0){postPayment(H,B,q('#nPay').value,depN,{...lineCtx(sh),folio:1,deposit:true,adv:true,ref:q('#nPref').value.trim(),remark:''});histB(B,'Reservation deposit '+m2(depN));log('Reservation deposit '+m2(depN)+' RSVN '+r.no,B.id);saveDB()}
     if(!walkin)autoConfirmMail(B);
     if(o&&o.saved&&!walkin){o.saved(B,r,depN);return}
+    nrDirty=false;window.onbeforeunload=null;
     {const ld=document.createElement('div');ld.className='nrload';ld.innerHTML='<i></i><span>Saving</span>';el.appendChild(ld);setTimeout(()=>{newReservation(el,pre,walkin,o);toast(`Reservation ${r.no} created`)},700)}};   /* check-in is a separate step (reservation page or Room Grid) */
     /* a deposit is checked BEFORE anything is saved, so the reservation is never saved without the deposit the staff typed */
     if(depN>0){if(!can('pay')){toast('You cannot take a deposit because payment is locked for your account.');return}
