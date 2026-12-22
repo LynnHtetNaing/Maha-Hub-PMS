@@ -7898,8 +7898,8 @@ VIEWS['fo.arrivals2']=(el,id)=>{
 VIEWS['fo.departures']=(el,arg)=>{
   const sp=dateSpan(arg);const bd0=H.set.bd;
   const inSpan=allBookings().filter(b=>!skipOcc(b)&&b.dep>=sp.from&&b.dep<=sp.to);
-  const list=listFilter(sortDepartures(inSpan.filter(b=>{return b.status==='inhouse'&&b.dep<=bd0})),depFBy,depQ);
-  const depBadge=b=>(b.status==='inhouse'&&b.dep<bd0)?`<span class="stb stb-od" title="Overdue">Overdue</span>`:stBadge(b);
+  const list=listFilter(sortDepartures(inSpan.filter(b=>{return b.status==='inhouse'})),depFBy,depQ);
+  const depBadge=b=>(b.status==='inhouse'&&b.dep>bd0)?'<span class="sub">—</span>':(b.status==='inhouse'&&b.dep<bd0)?`<span class="stb stb-od" title="Overdue">Overdue</span>`:stBadge(b);
   el.innerHTML=pageHead('Departures',`<label class="ufl">From date ${ufDate('dpF',sp.from)}</label><label class="ufl">To date ${ufDate('dpT',sp.to)}</label>${listFilterBox('dpS','dpQ',depFBy,depQ)}<button type="button" class="btn gold" id="dpGo">${ic('search',16)} Search</button>`,'under',true)+
   `<div class="panel scroll"><table class="grid cpct depfit">
   <tr><th></th><th>RSVN#</th><th>Room</th><th>Type</th><th>Guest name</th><th>PAX</th><th>Arrival</th><th>Departure</th><th>Company / Travel agent</th><th>Rate code</th><th class="n">Balance</th><th>Status</th><th class="c">Check out</th></tr>
