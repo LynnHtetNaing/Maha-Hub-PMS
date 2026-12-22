@@ -7,4 +7,5 @@ T('dlgConfirm always has Cancel and Confirm', src.includes("[{t:'Cancel',cls:'gh
 T('the old No button is Cancel', src.includes('id="gmNo">Cancel</button>') && !src.includes('id="gmNo">No</button>'));
 T('go() asks before leaving a page with unsaved information', src.includes("Leave this page without saving?") && src.includes('go.leaveGuard'));
 T('New Reservation page marks itself unsaved when something is typed and clears on save', src.includes('go.leaveGuard=()=>nrDirty') && src.includes('nrDirty=false;window.onbeforeunload=null;'));
+T('after the first save New Reservation opens the saved reservation (buttons active), not a blank page', src.includes("go('res.open',B.id)},700)}};") && !src.includes("newReservation(el,pre,walkin,o);toast(`Reservation "));
 process.exit(fails ? 1 : 0);
