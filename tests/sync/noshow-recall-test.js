@@ -38,5 +38,6 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
     var ok2=false;
     return JSON.stringify({ok:ok,status:B.status,arr:B.arr,ns:Object.keys(B.nsNights||{}).join(),rate:B.nightly['2026-12-20'],ok2:ok2,lateStatus:late.status})})()`));
   T('recall moves arrival to today and keeps the missed nights; ', o4.ok === true && o4.status === 'confirmed' && o4.arr === '2026-12-20' && o4.ns === '2026-12-18,2026-12-19' && o4.rate === 800, JSON.stringify(o4));
+  T('Arrivals has a No show button for waiting arrivals', src.includes('data-ns="${b.id}"') && src.includes("markNoShow(B))render()"));
   process.exit(fails ? 1 : 0);
 })();
