@@ -28,7 +28,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('the two missed nights are posted at the original rate', o.n === 2 && o.count === 2 && o.nights.join() === '2026-12-18,2026-12-19' && o.amts.every(x => x === 900), JSON.stringify(o));
   T('posted on today, with the label No-Show Nights post (closed days stay untouched)', o.remarks.every(r => r === 'No-Show Nights post') && o.bds.every(d => d === '2026-12-20'), JSON.stringify(o.bds));
   T('posted once only, the stay nights are not changed', o.again === 0 && o.gone && o.kept.join() === '2026-12-20,2026-12-21,2026-12-22');
-  T('Arrivals list includes no-shows with a Recall button', src.includes("b.status==='noshow'&&b.arr>=sp.from&&b.arr<=sp.to") && src.includes('data-recall=') && src.includes('async function recallNoShow'));
+  T('Arrivals list includes no-shows with a Recall button', src.includes("b.status==='noshow'&&b.arr>=sp.from&&b.arr<=sp.to") && src.includes('data-recall=') && src.includes('No-Show Recall</th>') && src.includes('rcbig') && src.includes('async function recallNoShow'));
   const o4 = JSON.parse(a.__ev(`(()=>{
     var B=newBooking(H,{guestId:'g1',type:'STD',room:'201',arr:'2026-12-18',dep:'2026-12-23',status:'noshow'});B.statusDate='2026-12-18';
     H.reservations.push({id:'r2',no:2,date:'2026-12-10',contact:'x',reference:'',phone:'',fax:'',email:'',confirmation:'',companyId:'',bookings:[B],notifs:[]});
@@ -39,6 +39,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
     return JSON.stringify({ok:ok,status:B.status,arr:B.arr,ns:Object.keys(B.nsNights||{}).join(),rate:B.nightly['2026-12-20'],ok2:ok2,lateStatus:late.status})})()`));
   T('recall moves arrival to today and keeps the missed nights; ', o4.ok === true && o4.status === 'confirmed' && o4.arr === '2026-12-20' && o4.ns === '2026-12-18,2026-12-19' && o4.rate === 800, JSON.stringify(o4));
   T('Arrivals shows only guests not yet checked in, plus no-shows', !src.includes("['inhouse','out'].includes(b.status)&&b.arr>=sp.from&&b.arr<=sp.to") && !src.includes('data-ns="${b.id}'));
-  T('Departures shows only guests still to check out', !src.includes("const due=b.status==='inhouse'&&b.dep<=bd0,out=b.status==='out'") && src.includes("return b.status==='inhouse'&&b.dep<=bd0})"));
+  T('Departures shows the guests due out for the chosen dates (in house), no Checked Out rows', !src.includes("const due=b.status==='inhouse'&&b.dep<=bd0,out=b.status==='out'") && src.includes("return b.status==='inhouse'})"));
+  T('Departures: Due Out label only for today, later departures show a dash', src.includes("const depBadge=b=>(b.status==='inhouse'&&b.dep>bd0)?"));
   process.exit(fails ? 1 : 0);
 })();
