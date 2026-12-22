@@ -7220,7 +7220,7 @@ function checkIn(B,express){
   if(B.arr<H.set.bd){const fbn=nightRate(H,B);B.arr=H.set.bd;if(B.dep<=B.arr)B.dep=addD(B.arr,1);B.nightly={};dates(B.arr,B.dep).forEach(d=>B.nightly[d]=fbn)}
   B.status='inhouse';B.statusDate=H.set.bd;B.checkinDate=H.set.bd;B.checkinTime=Date.now();B.checkinUser=user().name;
   const rm=RM(B.room);if(rm)rm.hkOcc='occ';
-  histB(B,'Checked in to room '+B.room);log(`Checked in RSVN ${res.no} room ${B.room}`,B.id);saveDB();
+  histB(B,'Checked in to room '+B.room);log(`Checked in RSVN ${res.no} room ${B.room}`,B.id);postNoShowNights(B);saveDB();
   toast(`${gName(G(B.guestId))} checked in (I) to room ${B.room}`);return true}
 /* the screens that check a guest in without a chosen room ask first, in the white box */
 async function checkInUI(B){if(!can('checkin')||B.room||!['confirmed','tentative'].includes(B.status))return checkIn(B,true);const r=autoRoom(B);if(r&&!(B.arr>H.set.bd&&ruleOn(H,'blockFutureArrivalCheckIn'))&&!await dlgConfirm(`Assign vacant clean room ${r.no} and check in?`,{title:'Check in',yes:'Check in',no:'Cancel',danger:false}))return false;return checkIn(B,true)}
@@ -8351,7 +8351,7 @@ function reservationScreen(box,r,B,o={}){
   const RCLS={aCI:' acc',aRef:' acc',aCan:' dng'};
   const tbR=(id,icon,title,dis)=>{RB[id]={title,dis};return ''};
   if(['confirmed','tentative'].includes(B.status)){tbR('aCI','bed','Check in',!can('checkin'));tbR('aCan','x','Cancel booking',!can('res.cancel'));if(B.arr<=H.set.bd)tbR('aNS','log','Mark no-show',!can('res.cancel'))}
-  if(B.status==='noshow'&&B.statusDate===H.set.bd&&B.dep>H.set.bd)tbR('aRecall','x','Recall no-show',false);
+  if(B.status==='noshow'&&B.dep>H.set.bd)tbR('aRecall','x','Recall no-show',false);
   if(B.status==='cancelled'&&!closedBooking(B)&&B.dep>H.set.bd)tbR('aReinst','x','Reinstate',false);
   if(canCheckBack(B))tbR('aBack','left','Check back in (Auto)',false);
   const RTB=()=>{void `${tbR('aSave','save','Save changes',!(canEd||GE))}${tbR('aMail','mail','Send the booking confirmation by mail',!can('print'))}${tbR('aProf','idc','Guest profile')}${tbR('aRate','cal','Advance rate setup')}${tbR('aNotif','bell','Notifications')}${tbR('aLog','log','User logs of this reservation: who created it and what was changed')}${tbR('aCopy','copy','Copy to new reservation (extension)',!can('res.create'))}${tbR('aAdd','plus','Add another room to this reservation',!can('res.create')||mode!=='full')}
@@ -8359,8 +8359,8 @@ function reservationScreen(box,r,B,o={}){
    const bt=(id,menu)=>{const x=RB[id];if(!x)return '';return `<button type="button" class="${menu?'fmi':'fbtn'}${menu?'':(RCLS[id]||'')}" id="${id}" title="${esc(x.title)}" aria-label="${esc(x.title)}" ${x.dis?'disabled':''}>${tbi(RICON[id]||'plus',menu?17:18)}<span>${esc(RLAB[id]||x.title)}</span></button>`};
    const main=['aSave','aCI','aCan','aRef','aReinst','aRecall','aFol','aMail','aShare','aDep','aProf','aRate'].map(k=>bt(k,false)).join(''),more=['aNotif','aLog','aCopy','aAdd','aNS','aBack'].map(k=>bt(k,true)).join('');
    return `<div class="toolbar rtbn">${main}<span class="fmore"><button type="button" class="fbtn" id="rMoreB" aria-haspopup="menu" aria-expanded="false"><span>More</span>${tbi('chevron-down',16)}</button><div class="fmm" id="rMoreM" role="menu" hidden>${more}</div></span>${user().isProv?'<button class="btn sm red" id="aPDel">Provider: delete booking</button>':''}<span class="fsp"></span>${stBadge(B)}</div>`};
-  const lockNote=mode==='closed'?`<div class="lockbar">This booking was closed by Close Day on ${fd(B.statusDate)}. Billing, dates and rates are final; only the provider can amend it. Guest details can still be edited.</div>`:
-    B.status==='noshow'?`<div class="lockbar">No-show recorded for business date ${fd(B.statusDate)}. It can be recalled only on that business date.</div>`:'';
+  const lockNote=mode==='closed'&&!(B.status==='noshow'&&B.dep>H.set.bd)?`<div class="lockbar">This booking was closed by Close Day on ${fd(B.statusDate)}. Billing, dates and rates are final; only the provider can amend it. Guest details can still be edited.</div>`:
+    B.status==='noshow'?`<div class="lockbar">No-show recorded for business date ${fd(B.statusDate)}. It can be recalled until the departure date.</div>`:'';
   box.innerHTML=`<div class="rscreen ${o.compact?'compact':''}">
    ${RTB()}
    ${lockNote}
@@ -8436,9 +8436,9 @@ Reason (kept in the amendment log):`);if(!why||!why.trim())return;
   if(q('#aCan'))q('#aCan').onclick=async ()=>{if(!need('res.cancel'))return;if(B.lines.some(l=>isCharge(l))){toast('Charges are already posted. Correct them before cancelling.');return}if(Math.abs(bal(B))>0.004){toast('This booking holds a deposit. Refund or move it before cancelling.');return}
     if(!await dlgConfirm(`Cancel RSVN ${r.no} for ${gName(g)}?`))return;B.status='cancelled';B.statusDate=H.set.bd;histB(B,'Cancelled');log('Cancelled RSVN '+r.no);reopen()};
   if(q('#aNS'))q('#aNS').onclick=async()=>{if(await markNoShow(B))reopen()};
-  if(q('#aRecall'))q('#aRecall').onclick=async()=>{if(!need('res.cancel'))return;if(B.statusDate!==H.set.bd){toast('This no-show is locked by Close Day.');return}
-    if(!await dlgConfirm('Recall this no-show?\n\n• RSVN '+r.no+' becomes Confirmed again\n• The guest is expected today'))return;
-    if(B.arr<H.set.bd){const keep=B.nightly,fbk=nightRate(H,B);B.arr=H.set.bd;B.nightly={};dates(B.arr,B.dep).forEach(d=>B.nightly[d]=keep[d]??fbk)}
+  if(q('#aRecall'))q('#aRecall').onclick=async()=>{if(!need('res.cancel'))return;if(B.dep<=H.set.bd){toast('This no-show cannot be recalled because the departure date has passed.');return}
+    if(!await dlgConfirm('Recall this no-show?\n\n• RSVN '+r.no+' becomes Confirmed again\n• The arrival date becomes today\n• The missed nights are posted to the folio at check-in'))return;
+    if(B.arr<H.set.bd){const keep=B.nightly,fbk=nightRate(H,B),first=B.arr;B.nsNights={};dates(B.arr,H.set.bd).forEach(d=>{if(d===first&&B.lines.some(l=>l.code==='160'))return;B.nsNights[d]=keep[d]??fbk});if(!Object.keys(B.nsNights).length)delete B.nsNights;B.arr=H.set.bd;B.nightly={};dates(B.arr,B.dep).forEach(d=>B.nightly[d]=keep[d]??fbk)}
     if(B.room&&!roomFree(B.room,B.arr,B.dep,B.id))B.room=null;B.status='confirmed';B.statusDate=H.set.bd;histB(B,'No-show recalled');log('Recalled no-show RSVN '+r.no);reopen();toast('No-show recalled. The guest is expected today.')};
   if(q('#aReinst'))q('#aReinst').onclick=()=>{if(!need('res.cancel'))return;if(B.room&&!roomFree(B.room,B.arr,B.dep,B.id))B.room=null;B.status='confirmed';B.statusDate=H.set.bd;histB(B,'Reinstated');log('Reinstated RSVN '+r.no);reopen()};
   if(q('#aBack'))q('#aBack').onclick=()=>{if(checkBackIn(B))reopen()};
@@ -10075,23 +10075,28 @@ function bfPrices(B,d){const rc=H.rateCodes.find(r=>r.code===(d?codeOn(B,d):B.ra
 const abfPax=B=>({a:B.abfAdult==null?Math.max(0,+B.adults||0):Math.max(0,+B.abfAdult||0),c:Math.max(0,+B.abfChild||0)});
 function bfEach(B){const rc=H.rateCodes.find(r=>r.code===B.rateCode);if(!rc||rc.meal!=='ABF')return 0;if(bForeign(B))return curInfo(H,B.cur).bfA;return Math.max(0,+rc.bfAdult||+H.set.bfAdult||0)}
 /* one room-night charge (code 100, plus the breakfast split) for booking b on night bd; used by Post room (tonight) and by "Post missed room nights" (an earlier night) */
-function postRoomNight(b,bd,s,who,remark){
+function postRoomNight(b,bd,s,who,remark,pbd,noExtras){const lbd=pbd||bd;
     const full=r2(b.nightly[bd]!==undefined?billRate(b,bd):rateFor(H,b.type,codeOn(b,bd)));
     const px=bfPrices(b,bd),pax=abfPax(b);let bA=r2(px.a*pax.a),bC=r2(px.c*pax.c);if(bA+bC>full){const k=full/(bA+bC);bA=r2(bA*k);bC=r2(full-bA)}
     const bf=r2(bA+bC),roomAmt=r2(full-bf);
     const dest=typeof chargeTarget==='function'?chargeTarget(b,'100'):b;
     const nx=nightFxOn(b,bd)?b.nightFx[bd]:null,roomFx=nx?(()=>{const main=curMain(),rp=nx.cur===main?1:+nx.rate,rr=bCur(b)===main?1:bRate(b);return rp>0&&rr>0?{fc:nx.cur,fa:r2(roomAmt*rr/rp),fr:rp,eq:r2(roomAmt*rr)}:undefined})():undefined;
-    const rl=addLine(H,dest,{bd,shift:s,user:who||'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:b.room,amt:roomAmt,kind:'room',night:bd,remark:remark||'',fx:roomFx});
+    const rl=addLine(H,dest,{bd:lbd,shift:s,user:who||'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:b.room,amt:roomAmt,kind:'room',night:bd,remark:remark||'',fx:roomFx});
     if(dest!==b){rl.via=b.id;rl.viaFolio=1}
-    else{const ru=bsActive(b,'100',1,bd);if(ru&&ru.mode==='company'&&resOf(b).companyId&&roomAmt>0.004)postPayment(H,b,'930',roomAmt,{bd,shift:s,user:who||'Auto-Post',folio:1,ref:'Billing Set Up',remark:'Billing Set Up: company / agent'})}
-    postExtras(b,bd,s,who);
+    else{const ru=bsActive(b,'100',1,bd);if(ru&&ru.mode==='company'&&resOf(b).companyId&&roomAmt>0.004)postPayment(H,b,'930',roomAmt,{bd:lbd,shift:s,user:who||'Auto-Post',folio:1,ref:'Billing Set Up',remark:'Billing Set Up: company / agent'})}
+    if(!noExtras)postExtras(b,bd,s,who);
     if(bf>0.004){
       const D=ensureDummyBooking(H);
       [[bA,'201','ABF - Adult',pax.a],[bC,'202','ABF - Child',pax.c]].forEach(([amt,code,desc,n])=>{if(amt<=0.004)return;
-        addLine(H,b,{bd,shift:s,user:'Auto-Post',folio:2,code,desc,ref:b.room,amt,kind:'post',remark:n+' pax',pkgSplit:true});
-        if(D){const dA=bForeign(b)?curToMain(amt,bRate(b)):amt;addLine(H,D,{bd,shift:s,user:'Auto-Post',folio:1,code,desc,ref:b.room,amt:-dA,kind:'post',remark:'Room '+b.room+', '+n+' pax',fx:bForeign(b)?{fc:b.cur,fa:amt,fr:b.curRate,eq:dA}:undefined})}});
+        addLine(H,b,{bd:lbd,shift:s,user:'Auto-Post',folio:2,code,desc,ref:b.room,amt,kind:'post',remark:n+' pax',pkgSplit:true});
+        if(D){const dA=bForeign(b)?curToMain(amt,bRate(b)):amt;addLine(H,D,{bd:lbd,shift:s,user:'Auto-Post',folio:1,code,desc,ref:b.room,amt:-dA,kind:'post',remark:'Room '+b.room+', '+n+' pax',fx:bForeign(b)?{fc:b.cur,fa:amt,fr:b.curRate,eq:dA}:undefined})}});
     }
 }
+/* A recalled no-show: the nights before the recall date are posted to the folio at check-in, at the original rates, on today's business date */
+function postNoShowNights(B){const ns=B.nsNights;if(!ns)return 0;const bd=H.set.bd,sh=curShift();let n=0;
+  Object.keys(ns).sort().forEach(d=>{if(B.lines.some(l=>l.kind==='room'&&l.night===d))return;const had=B.nightly[d];B.nightly[d]=ns[d];
+    try{postRoomNight(B,d,sh,'System (no-show nights)','No-Show Nights post',bd,true);n++}finally{if(had===undefined)delete B.nightly[d];else B.nightly[d]=had}});
+  delete B.nsNights;if(n){histB(B,'No-show nights posted: '+n);log('No-show nights posted: '+n+' night(s) RSVN '+resOf(B).no,B.id)}return n}
 function postRoom(){const bd=H.set.bd,s=curShift();let n=0;tonightIH().filter(b=>!roomPostedTonight(b)).forEach(b=>{postRoomNight(b,bd,s);n++});if(n)log(`Post room: ${n} room charge(s) posted`);return n}
 /* Nights a guest is still staying past (or through) but that never got a room charge, because the guest was overdue when those days closed.
    For each in-house guest: every night after the last charged night (or from arrival, if none) up to the night before the business date and the departure. */
