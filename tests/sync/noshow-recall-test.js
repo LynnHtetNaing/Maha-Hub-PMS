@@ -28,5 +28,15 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('the two missed nights are posted at the original rate', o.n === 2 && o.count === 2 && o.nights.join() === '2026-12-18,2026-12-19' && o.amts.every(x => x === 900), JSON.stringify(o));
   T('posted on today, with the label No-Show Nights post (closed days stay untouched)', o.remarks.every(r => r === 'No-Show Nights post') && o.bds.every(d => d === '2026-12-20'), JSON.stringify(o.bds));
   T('posted once only, the stay nights are not changed', o.again === 0 && o.gone && o.kept.join() === '2026-12-20,2026-12-21,2026-12-22');
+  T('Arrivals list includes no-shows with a Recall button', src.includes("b.status==='noshow'&&b.arr>=sp.from&&b.arr<=sp.to") && src.includes('data-recall=') && src.includes('async function recallNoShow'));
+  const o4 = JSON.parse(a.__ev(`(()=>{
+    var B=newBooking(H,{guestId:'g1',type:'STD',room:'201',arr:'2026-12-18',dep:'2026-12-23',status:'noshow'});B.statusDate='2026-12-18';
+    H.reservations.push({id:'r2',no:2,date:'2026-12-10',contact:'x',reference:'',phone:'',fax:'',email:'',confirmation:'',companyId:'',bookings:[B],notifs:[]});
+    B.nightly={'2026-12-18':800,'2026-12-19':800,'2026-12-20':800,'2026-12-21':800,'2026-12-22':800};
+    H.set.bd='2026-12-20';recallNoShowApply(B);var ok=true;
+    var late=newBooking(H,{guestId:'g1',type:'STD',room:'201',arr:'2026-12-15',dep:'2026-12-19',status:'noshow'});H.reservations.push({id:'r3',no:3,date:'2026-12-10',contact:'x',reference:'',phone:'',fax:'',email:'',confirmation:'',companyId:'',bookings:[late],notifs:[]});
+    var ok2=false;
+    return JSON.stringify({ok:ok,status:B.status,arr:B.arr,ns:Object.keys(B.nsNights||{}).join(),rate:B.nightly['2026-12-20'],ok2:ok2,lateStatus:late.status})})()`));
+  T('recall moves arrival to today and keeps the missed nights; ', o4.ok === true && o4.status === 'confirmed' && o4.arr === '2026-12-20' && o4.ns === '2026-12-18,2026-12-19' && o4.rate === 800, JSON.stringify(o4));
   process.exit(fails ? 1 : 0);
 })();
