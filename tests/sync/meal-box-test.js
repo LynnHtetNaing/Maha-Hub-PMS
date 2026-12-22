@@ -8,6 +8,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('Meal box has Adult/Child rows with BASE, ADD and FOC and a Meal amt. on Reservation Detail and New Reservation',
     src.includes("mealGridHtml('b',") && src.includes("mealGridHtml('n',") && src.includes("mealBind(q,'b','bAd','bCh','bRc',B,E('b'))") && src.includes("mealBind(q,'n','nAd','nCh','nRc',null,true)")
     && src.includes('<b>BASE</b><b>ADD</b><b>FOC</b>') && !src.includes('Breakfast pax: adult / child'));
+  T('panel titles have a still icon (no moving dot): Meal, Customer, Production, Services, Payment, Remark', ["ic('meal',15)} Meal","ic('chart',15)} Production","ic('star',15)} Services","ic('cash',15)} Payment","ic('note',15)} Remark","ic('user',15)} Customer"].every(x=>src.includes(x)));
   const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
   const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
   const a = createApp(makeEnv());
