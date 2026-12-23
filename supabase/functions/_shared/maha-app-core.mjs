@@ -2655,7 +2655,7 @@ function histB(B,what){const s=curShift();B.hist.push({at:Date.now(),bd:H.set.bd
 /* ---- The centre note: "... was saved successfully." shows in the middle of the screen for 1.5 seconds, with no box. The Welcome message after sign-in uses the same place. ---- */
 const CN_MS=1500;
 function centerNote(text,kind,ms){
-  kind=kind==='welcome'?kind:'info';   /* every message uses the one blue (i) look */
+  kind=(kind==='welcome'||kind==='warn')?kind:'info';   /* saved and information use the blue (i); a warning stays red */
   let w=document.getElementById('cnote');if(!w){w=document.createElement('div');w.id='cnote';w.setAttribute('role','status');w.setAttribute('aria-live','polite');document.body.appendChild(w)}
   const svg=p=>'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
   const chk=svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),warn=svg('<path d="M12 3.5l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>'),info=svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.2"/>');
