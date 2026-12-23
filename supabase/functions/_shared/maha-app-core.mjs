@@ -7159,7 +7159,7 @@ function notifForm(res){if(!need('notif'))return;let sel=null,mode='new',kind='m
   const staff=()=>(H.users||[]).map(u=>({id:u.id,name:u.username||u.name||'',role:u.position||u.role||''}));
   const nameOfId=id=>{const u=staff().find(x=>x.id===id);return u?u.name:''};
   const showIn=n=>{if(kindOf(n)==='flag')return n.toUser?nameOfId(n.toUser)||n.toName||'':(n.to||'');return (n.sections.includes('All')?'All':NALERT_OPTS.filter(o=>n.sections.includes(o[0])).map(o=>o[1].replace(/ \(.*$/,'').replace(/ after show.*$/,'')).join(', '))};
-  const row=n=>'<tr class="nfr '+(sel&&sel.id===n.id?'sel':'')+(n.done?' done':'')+'" data-nid="'+n.id+'"><td>'+esc(fd(new Date(n.at).toISOString().slice(0,10)))+'</td><td>'+esc(new Date(n.at).toTimeString().slice(0,5))+'</td><td>'+esc(n.from||'')+'</td><td>'+esc(n.text)+'</td><td>'+esc(showIn(n))+(n.done?' &middot; done by '+esc(n.done.user):'')+'</td></tr>';
+  const row=n=>'<tr class="nfr '+(sel&&sel.id===n.id?'sel':'')+(n.done?' done':'')+'" data-nid="'+n.id+'"><td>'+esc(fd(new Date(n.at).toISOString().slice(0,10)))+'</td><td>'+esc(new Date(n.at).toTimeString().slice(0,5))+'</td><td>'+esc(n.from||'')+'</td><td>'+esc(n.text)+'</td></tr>';
   const tabBtn=(k,ic0)=>'<button type="button" data-nk="'+k+'" class="'+(k==='message'?'on':'')+'">'+nfi(ic0)+kName(k)+'</button>';
   const m=modal('Message / Comment / Flag','<div class="nfm"><div class="nftabs">'+tabBtn('message','msg')+tabBtn('comment','cmt')+tabBtn('flag','flag')+'</div>'+
    '<div class="nfbar"><button type="button" class="nfib" id="nfAdd" title="New">'+nfi('plus')+'</button><button type="button" class="nfib" id="nfDel" title="Delete the selected one" disabled>'+nfi('minus')+'</button><button type="button" class="nfib" id="nfEd" title="Edit the selected one" disabled>'+nfi('edit')+'</button><span class="nft" id="nfMode"></span></div>'+
@@ -7170,21 +7170,22 @@ function notifForm(res){if(!need('notif'))return;let sel=null,mode='new',kind='m
    '<div class="nfrow"><label id="nfTL">Message</label><textarea id="nfText" rows="3"></textarea></div>'+
    '<div class="nfrow" id="nfAlertW" hidden><label>Alert when</label><div class="nfalv">'+NALERT_OPTS.map(o=>'<label><input type="checkbox" value="'+o[0]+'"><b>'+nfi('ck')+'</b><span>'+o[1]+'</span></label>').join('')+'</div></div>'+
    '<div class="nfacts"><button type="button" class="nfsave" id="nfSave">'+nfi('save')+'Save</button><button type="button" class="nfcan" id="nfX">'+nfi('x')+'Cancel</button></div></div></div>'+
-   '<div class="panel nfpan"><table class="nftbl"><thead><tr><th>Date</th><th>Time</th><th>From</th><th id="nfH1">Message</th><th id="nfH2">Shown in</th></tr></thead><tbody id="nfList"></tbody></table></div></div>',{w:860,cls:'nfmodal'});
+   '<div class="panel nfpan"><table class="nftbl"><thead><tr><th>Date</th><th>Time</th><th>From</th><th id="nfH1">Message</th></tr></thead><tbody id="nfList"></tbody></table></div></div>',{w:860,cls:'nfmodal'});
   const clock=()=>{const d=new Date(),dd=fd(d.toISOString().slice(0,10)),tt=d.toTimeString().slice(0,5),fr=user().name||'';['nfDate','nfDate2'].forEach(i=>$('#'+i,m).value=dd);['nfTime','nfTime2'].forEach(i=>$('#'+i,m).value=tt);['nfFrom','nfFrom2'].forEach(i=>$('#'+i,m).value=fr)};
   const clearForm=()=>{$('#nfText',m).value='';$('#nfTo',m).value='';toId='';$$('.nfalv input',m).forEach(c=>c.checked=c.value==='Reservation')};
   const reset=()=>{sel=null;mode='new';clearForm();clock();paint()};
   const paint=()=>{const own=res.notifs.filter(n=>kindOf(n)===kind),fl=kind==='flag';
     $('#nfStd',m).hidden=fl;$('#nfFl',m).hidden=!fl;$('#nfAlertW',m).hidden=kind!=='comment';$('#nfTL',m).textContent=fl?'Flag Detail':kName(kind);
-    $('#nfH1',m).textContent=fl?'Flag detail':kName(kind);$('#nfH2',m).textContent=fl?'To':'Shown in';
-    $('#nfList',m).innerHTML=own.length?own.map(row).join(''):'<tr><td colspan="5" class="empty">No '+kName(kind).toLowerCase()+'s yet.</td></tr>';
-    $$('.nfr',m).forEach(r=>r.onclick=()=>{sel=res.notifs.find(x=>x.id===r.dataset.nid)||null;mode='view';clearForm();clock();paint()});
+    $('#nfH1',m).textContent=fl?'Flag detail':kName(kind);$('.nfpan',m).style.display=own.length?'':'none';
+    $('#nfList',m).innerHTML=own.length?own.map(row).join(''):'';
+    $$('.nfr',m).forEach(r=>r.onclick=()=>{sel=res.notifs.find(x=>x.id===r.dataset.nid)||null;if(sel)loadSel();else paint()});
     $('#nfDel',m).disabled=!sel;$('#nfEd',m).disabled=!sel;$('#nfMode',m).textContent=mode==='edit'?'Editing the selected '+kName(kind).toLowerCase():mode==='view'?'Selected':'New'};
   $$('.nftabs button',m).forEach(b=>b.onclick=()=>{kind=b.dataset.nk;$$('.nftabs button',m).forEach(x=>x.classList.toggle('on',x===b));reset()});
   $('#nfAdd',m).onclick=reset;$('#nfX',m).onclick=reset;
-  $('#nfEd',m).onclick=()=>{if(!sel)return;mode='edit';$('#nfText',m).value=sel.text;
+  const loadSel=()=>{mode='edit';clearForm();clock();$('#nfText',m).value=sel.text;
     if(kind==='comment')$$('.nfalv input',m).forEach(c=>c.checked=sel.sections.includes('All')||sel.sections.includes(c.value));
     if(kind==='flag'){toId=sel.toUser||'';$('#nfTo',m).value=sel.toUser?nameOfId(sel.toUser):(sel.to||'')}paint();$('#nfText',m).focus()};
+  $('#nfEd',m).onclick=()=>{if(sel)loadSel()};
   $('#nfDel',m).onclick=async()=>{if(!sel)return;if(!await dlgConfirm('Delete this '+kName(kind).toLowerCase()+'?'))return;const i=res.notifs.findIndex(x=>x.id===sel.id);if(i<0)return;res.notifs.splice(i,1);log('Notification deleted on RSVN '+res.no);saveDB();reset();toast('Notice deleted')};
   const sug=()=>{const q=$('#nfTo',m).value.trim().toLowerCase(),L=staff().filter(u=>(u.name+' '+u.role).toLowerCase().includes(q));$('#nfSug',m).innerHTML=L.map(u=>'<div data-u="'+esc(u.id)+'">'+esc(u.name)+'<small>'+esc(u.role)+'</small></div>').join('')||'<div>No user found</div>';$('#nfSug',m).hidden=false};
   const to_=$('#nfTo',m);to_.onfocus=to_.onclick=sug;to_.oninput=()=>{toId='';sug()};to_.onblur=()=>setTimeout(()=>{const s2=$('#nfSug',m);if(s2)s2.hidden=true},150);
@@ -8874,7 +8875,7 @@ function advanceRate(B,after){
   const editNight=d=>{const box=$('#arEdit',m),e=getEd(d),cur=codeOn(B,d),kind=rateKindOf(e.code),chg=e.code!==cur||e.cur!==nightCur(B,d),multi=curUserOn(),foreign=e.cur!==bCur(B),needRate=foreign&&e.cur!==curMain();
     box.innerHTML='<div class="aredit"><h3>'+fd(d)+'</h3><div><label>Rate code</label><div class="arfld'+(e.code!==cur?' chg':'')+'">'+esc(e.code)+'<i>'+(e.code!==cur?'changed from '+esc(cur):'current')+'</i></div></div>'+
       '<div><label>Rate amount'+(multi?' and currency':'')+'</label><div class="aramt"><input type="number" id="neA" class="arfld'+(chg?' chg':'')+'" value="'+e.amt+'" min="0" step="any" '+(kind==='comp'?'disabled':'')+'>'+(multi?'<select id="neC" class="arfld">'+curList(H).map(c=>opt(c,c,e.cur)).join('')+'</select>':'')+'</div></div>'+
-      '<div class="acts"><button class="btn ghost" id="neX">Cancel</button><button class="btn gold" id="neS">Save</button></div>'+
+      '<div class="acts"><button type="button" class="wsave" id="neS">'+nfi('save')+'Save</button><button type="button" class="wcancel" id="neX">'+nfi('x')+'Cancel</button></div>'+
       (needRate?'<div class="arrate"><label>Conversion rate</label><div class="arrt"><span>1 '+esc(e.cur)+' =</span><input type="number" id="neR" class="arfld" value="'+(e.rate||'')+'" min="0" step="any" placeholder="rate"><span>'+esc(curMain())+'</span></div><div class="sub">At Close Day the night is posted in '+esc(e.cur)+' with this rate, and the folio shows it with the currency sign.</div></div>':'')+
       '<div class="err" id="neE"></div></div>';
     if(kind!=='comp'&&!chg)setTimeout(()=>{const i=$('#neA',m);if(i){i.focus();i.select()}},30);
@@ -9291,7 +9292,7 @@ function postModal(B,after,folio,hk){if(hk?!needHk():!need('post'))return;const 
       ${fld('Amount',`<div class="amtrow"><input id="niA" class="n niamt" inputmode="decimal" placeholder="0.00"><button class="btn ghost sm" id="niCalc" title="Calculator">${ic('grid',20)}</button></div><div id="niPad"></div>`)}${cs?'<div id="niCur"></div>':''}
       ${fld('Remark',`<textarea id="niM" rows="3"></textarea>`)}
       <div class="quote" id="niQ"></div><div class="err" id="niE"></div>
-      <div class="btns end"><button class="btn red" id="niX">Close</button><button class="btn purple" id="niP">Post</button></div></div></div>`;
+      <div class="btns end"><button class="btn red" id="niX">${nfi('x')}Close</button><button class="btn purple" id="niP">${ic('check',14)}Post</button></div></div></div>`;
     if(hk){['niKa','niKr'].forEach(id=>{const b=$('#'+id,m);if(b)b.remove()});const fs_=$('.fseg',m);if(fs_&&fs_.closest('label'))fs_.closest('label').style.display='none'}
     if(MOB_Q.matches){const fm=$('.fseg',m);if(fm&&fm.closest('label'))fm.closest('label').style.display='none'}
     const keep=['niR','niA','niM'].map(id=>[id,m._v&&m._v[id]]);keep.forEach(([id,v])=>{if(v!=null)$('#'+id,m).value=v});
@@ -9454,7 +9455,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
       ${fld('Reference#',`<input id="pyR" maxlength="60" placeholder="Reference info (max 60 characters)">`,'pyh')}
       ${fld('Amount',`<div class="amtrow"><input id="pyA" class="n niamt" inputmode="decimal" placeholder="0.00" value="${cs&&cs.cur!==bCur(B)?'':defAmt()}" ${strictAmt?'readonly data-strict="1"':''}><button class="btn ghost sm" id="pyCalc" title="Calculator" ${strictAmt?'disabled':''}>${ic('grid',20)}</button></div><div id="pyPad"></div>`,'pyh')}${cs?'<div id="pyCur"></div>':''}
       ${fld('Remark',`<textarea id="pyM" rows="2"></textarea>`)}<div class="err" id="pyE"></div>
-      <div class="btns end"><button class="btn red" id="pyX">Close</button><button class="btn purple" id="pyP">${adv?(deposit?'Post deposit':'Post advance payment'):'Post payment'}</button></div>`}</div></div>`;
+      <div class="btns end"><button class="btn red" id="pyX">${nfi('x')}Close</button><button class="btn purple" id="pyP">${ic('check',14)}${adv?(deposit?'Post deposit':'Post advance payment'):'Post payment'}</button></div>`}</div></div>`;
     if(m._v)['pyR','pyA','pyM'].forEach(id=>{if(m._v[id]!=null&&m._v[id]!=='')$('#'+id,m).value=m._v[id]});
     const pick=code=>{if(code==='__mahapay'){if(mpStatus&&!mpStatus.configured){toast("Maha Pay is not set up for this hotel yet. Ask the provider to link Stripe first.");return}save();mahaPayOn=true;cur=null;paint();return}const c0=TCODES.find(c=>c.code===code);if(c0&&c0.refund){closeModal(m);psEntry(B,'refund',after,c0.code);return}save();cur=c0;mahaPayOn=false;payTab=cur.ptab;payRef=false;if(m._v)m._v.pyA='';paint();$('#pyA',m).focus()};
     $$('[data-pt]',m).forEach(b=>b.onclick=()=>{save();mahaPayOn=false;payTab=b.dataset.pt;paint()});
