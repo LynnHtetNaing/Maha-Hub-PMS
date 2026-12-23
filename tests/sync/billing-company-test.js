@@ -10,6 +10,8 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('the calendar button is as tall as its box', src.includes('.bsmodal .dpk{display:flex;align-items:stretch;width:100%}'));
   T('Additional charge is a button on the Reservation Detail toolbar with its own icon, and no longer on the Billing page', src.includes("tbR('aAC','calendar-plus'") && src.includes("q('#aAC').onclick=()=>additionalCharge(B,reopen)") && src.includes('"calendar-plus":') && !src.includes("tbF('fAC'"));
   T('Additional charge drop-down lists only the 32 approved extra-charge codes', src.includes("const ACX=['104','110','120','109','150','140','141'") && src.includes("'462','722'];"));
+  T('after Close Day the stay can still change Pax, Meal, Remark, Services, ETA / ETD, flights and contact details', src.includes("['dep','rate','roomType','room','rateCode','pax','soft','contact']") && src.includes("setI('adults',Math.max(1,+q('#bAd').value||1))"));
+  T('Billing Set Up folio tabs have a dark-mode look', src.includes('html[data-mode=dark] .bsmodal .bstab{'));
   const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
   const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
   const a = createApp(makeEnv());
