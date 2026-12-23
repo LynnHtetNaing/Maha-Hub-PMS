@@ -8744,7 +8744,7 @@ function additionalCharge(B,after){
     q('#acC').onchange=()=>{keep();const c=TCODES.find(x=>x.code===D.code);if(c&&!D.desc)D.desc=c.desc;else if(c)D.desc=c.desc;paint()};
     q('#acN').onclick=()=>{D=blank();edit=null;paint()};
     q('#acS').onclick=()=>{keep();
-      if(!D.code){toast('Select a charge code.');return}if(!(D.amt>0)){toast('Enter an amount above 0.');return}if(!D.from||!D.to||D.to<D.from){toast('Enter From and To dates (To is not before From).');return}
+      if(!D.code){toast('Select a charge code.');return}if(!(D.amt>0)){toast('Enter an amount above 0.');return}if(!D.from||!D.to){toast('Enter both the From date and the To date.');return}if(D.to<D.from){toast('The To date '+fd(D.to)+' is before the From date '+fd(D.from)+'. Please correct it.');return}
       const row={id:edit||'ex'+uid(),code:D.code,desc:D.desc.trim()||(TCODES.find(c=>c.code===D.code)||{}).desc||D.code,type:D.type,amt:r2(D.amt),pax:+D.pax||0,paxch:+D.paxch||0,from:D.from,to:D.to,folio:+D.folio||1};
       B.extras=B.extras||[];if(edit){const i=B.extras.findIndex(x=>x.id===edit);B.extras[i]=row}else B.extras.push(row);
       histB(B,'Additional charge '+row.code+' '+m2(row.amt)+' '+extraTypeName(row.type)+' '+fd(row.from)+' - '+fd(row.to));log('Additional charge '+row.code+' RSVN '+r.no,B.id);saveDB();toast('Additional charge saved.');D=blank();edit=null;paint()};
