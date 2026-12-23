@@ -8765,7 +8765,7 @@ const codeOn=(B,d)=>(B.nightCodes&&B.nightCodes[d])||B.rateCode;
 const ownRate=B=>{const st=dates(B.arr,B.dep).filter(d=>codeOn(B,d)===B.rateCode&&+B.nightly[d]>0&&!nightFxOn(B,d));return st.length?+B.nightly[st[st.length-1]]:rateFor(H,B.type,B.rateCode)};
 const amountFor=(B,code,d)=>{if(rateKindOf(code)==='comp')return 0;if(code===B.rateCode)return ownRate(B);if(bForeign(B)&&d&&B.nightly[d]!==undefined)return +B.nightly[d];return rateFor(H,B.type,code)};
 function setNightCode(B,d,code,amt,fx){B.nightly[d]=r2(amt);if(fx&&fx.cur&&fx.cur!==bCur(B)){B.nightFx=B.nightFx||{};B.nightFx[d]={cur:fx.cur,rate:+fx.rate>0?+fx.rate:1}}else if(B.nightFx){delete B.nightFx[d];if(!Object.keys(B.nightFx).length)delete B.nightFx}if(code===B.rateCode){if(B.nightCodes)delete B.nightCodes[d]}else{B.nightCodes=B.nightCodes||{};B.nightCodes[d]=code}if(B.nightCodes&&!Object.keys(B.nightCodes).length)delete B.nightCodes}
-function bsMarks(B){let h='';(B.bsetup||[]).filter(x=>x.on!==false&&x.mode==='room').forEach(x=>{const T=bookingById(x.toId);if(T)h+=' <span class="bstag">Room nights post to room '+esc(T.room||'')+(B.bsetup.length>1?' (folio '+x.folio+')':'')+'</span>'});
+function bsMarks(B){let h='';(B.bsetup||[]).filter(x=>x.on!==false&&x.mode==='room').forEach(x=>{const T=bookingById(x.toId);if(T)h+=' <span class="bstag">Room nights post to '+(T.room?'room '+esc(T.room):'RSVN '+esc(String((resOf(T)||{}).no||'')))+(B.bsetup.length>1?' (folio '+x.folio+')':'')+'</span>'});
   (B.bsetup||[]).filter(x=>x.on!==false&&x.mode==='company').forEach(x=>{h+=' <span class="bstag">Room nights post to the company ledger</span>'});
   const sn=bsSenders(B);if(sn.length)h+=' <span class="bstag">Receives room nights from '+sn.map(x=>esc(x.room||'')).join(', ')+'</span>';return h}
 function additionalCharge(B,after){
@@ -8803,19 +8803,20 @@ function additionalCharge(B,after){
       histB(B,'Additional charge '+row.code+' '+m2(row.amt)+' '+extraTypeName(row.type)+' '+fd(row.from)+' - '+fd(row.to));log('Additional charge '+row.code+' RSVN '+r.no,B.id);saveDB();toast('Additional charge saved.');D=blank();edit=null;paint()}};
   const keep=()=>{if(!q('#acT'))return;D.type=q('#acT').value;D.pax=+q('#acP').value||0;D.paxch=+q('#acK').value||0;D.amt=r2(+String(q('#acA').value).replace(/,/g,'')||0);D.folio=+q('#acF').value||1;D.from=parseDMY(q('#acFr').value)||D.from;D.to=parseDMY(q('#acTo').value)||D.to};
   paint()}
+const bsLab=b=>(b.room||'No room yet')+' – '+gName(G(b.guestId))+' · RSVN '+((resOf(b)||{}).no||'');
 function billingSetUp(B,after){
   const g=G(B.guestId),r=resOf(B);let f=1;const arOf=c=>c?(c.arNo||c.code||''):'';
   const m=modal('Billing Set Up','<div id="bsB"></div>',{w:980,cls:'bsmodal'});const q=x=>m.querySelector(x);m._wrap._onclose=()=>after&&after();
   const draft=n=>{const ru=bsRuleOf(B,n);if(ru){const d=JSON.parse(JSON.stringify(ru));d.codes=bsAllCodes(B,d.codes);return d}return {folio:n,mode:'room',toId:'',companyId:'',limit:0,until:'',r1:'',r2:'',r3:'',codes:bsAllCodes(B),on:true,isNew:true}};
   let D=draft(f);
-  const cands=()=>allBookings().filter(b=>b.id!==B.id&&b.room&&['inhouse','confirmed'].includes(b.status)&&!skipOcc(b)).sort((a,b)=>String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
+  const cands=()=>allBookings().filter(b=>b.id!==B.id&&['inhouse','confirmed'].includes(b.status)&&!skipOcc(b)).sort((a,b)=>String(a.room||'~').localeCompare(String(b.room||'~'),undefined,{numeric:true}));
   const paint=()=>{const T=D.mode==='room'&&D.toId?bookingById(D.toId):null,TC=T?CO(resOf(T).companyId):null,CC=D.mode==='company'&&D.companyId?CO(D.companyId):null,out=D.isNew?0:bsRoutedAmt(D,B);
     const roomOn=D.mode==='room',coOn=D.mode==='company';
     q('#bsB').innerHTML=`<div class="bsfolios">${[1,2,3,4].map(n=>`<button type="button" class="bsfol ${n===f?'on':''}" data-bf="${n}">${n===f?nfi('ck'):''}FOLIO ${n}</button>`).join('')}</div>
     <div class="bshead">${nfi('user',20)}<div class="who"><b>${esc(gName(g))}</b><div class="sub">Room: <b>${esc(B.room||'—')}</b> · Folio# <span class="lk">${B.internal}</span> · <span class="lk">${fd(B.arr)} – ${fd(B.dep)}</span></div></div></div>
     <div class="bssum"><div><label>Limit amount</label><input id="bsL" class="n" inputmode="decimal" value="${m2(D.limit||0)}"></div><div><label>Until</label>${ufDate('bsU',D.until||'')}</div><div><label>Outstanding amount</label><input class="n out" value="${m2(out)}" disabled></div></div>
     <label class="bsrd"><input type="radio" name="bsM" value="room" ${roomOn?'checked':''}> Charge to room</label>
-    <div class="${roomOn?'':'off'}"><div class="bsg4"><div><label>Room</label><span class="nfico"><input id="bsRIn" autocomplete="off" placeholder="Search a room or guest" value="${T?esc(T.room+' – '+gName(G(T.guestId))):''}" ${roomOn?'':'disabled'}>${nfi('find')}<div class="nfsug" id="bsRSug" hidden></div></span></div>
+    <div class="${roomOn?'':'off'}"><div class="bsg4"><div><label>Room</label><span class="nfico"><input id="bsRIn" autocomplete="off" placeholder="Search room, guest or reservation no." value="${T?esc(bsLab(T)):''}" ${roomOn?'':'disabled'}>${nfi('find')}<div class="nfsug" id="bsRSug" hidden></div></span></div>
       <div><label>Arrival</label><input data-bsi value="${T?fd(T.arr):''}" disabled></div><div><label>Departure</label><input data-bsi value="${T?fd(T.dep):''}" disabled></div><div><label>Guest name</label><input data-bsi value="${T?esc(gName(G(T.guestId))):''}" disabled></div></div>
     <div class="bsg4"><div style="grid-column:span 2"><label>Company / Agent</label><input data-bsi value="${TC?esc(coTag(TC)):''}" disabled></div><div><label>A/R #</label><input data-bsi value="${TC?esc(arOf(TC)):''}" disabled></div><div><label>Folio</label><input value="Folio ${f}" disabled></div></div></div>
     <label class="bsrd"><input type="radio" name="bsM" value="company" ${coOn?'checked':''}> Company / Agent</label>
@@ -8830,16 +8831,16 @@ function billingSetUp(B,after){
     $$('[name=bsM]',m).forEach(x=>x.onchange=()=>{keep();D.mode=x.value;if(D.mode==='company'&&!D.companyId)D.companyId=r.companyId||'';paint()});
     const pickBox=(inp,sug,list,label,onPick,onType)=>{if(!inp||inp.disabled)return;const show=()=>{const qq=inp.value.trim().toLowerCase(),L=list().filter(x=>label(x).toLowerCase().includes(qq));sug.innerHTML=L.map(x=>'<div data-v="'+esc(x.id)+'">'+esc(label(x))+'</div>').join('')||'<div>Nothing found</div>';sug.hidden=false};
       inp.onfocus=inp.onclick=show;inp.oninput=()=>{onType();show()};inp.onblur=()=>setTimeout(()=>{sug.hidden=true},150);sug.onmousedown=e=>{const d=e.target.closest('[data-v]');if(d){keep();onPick(d.dataset.v);paint()}}};
-    pickBox(q('#bsRIn'),q('#bsRSug'),cands,b=>b.room+' – '+gName(G(b.guestId)),v=>{D.toId=v},()=>{D.toId='';$$('[data-bsi]',m).forEach(i=>i.value='')});
+    pickBox(q('#bsRIn'),q('#bsRSug'),cands,bsLab,v=>{D.toId=v},()=>{D.toId='';$$('[data-bsi]',m).forEach(i=>i.value='')});
     pickBox(q('#bsCIn'),q('#bsCSug'),()=>[...H.companies].sort((a,b)=>String(a.name).localeCompare(String(b.name))),coTag,v=>{D.companyId=v},()=>{D.companyId='';$$('[data-bsc]',m).forEach(i=>i.value='')});
     q('#bsX').onclick=()=>closeModal(m);
     q('#bsDel').onclick=()=>{if(D.isNew)return;B.bsetup=(B.bsetup||[]).filter(x=>x.folio!==f);histB(B,'Billing Set Up removed (folio '+f+')');log('Billing Set Up removed RSVN '+r.no,B.id);saveDB();toast('Billing Set Up removed.');closeModal(m)};
     q('#bsS').onclick=()=>{keep();
-      if(D.mode==='room'){const T0=bookingById(D.toId);if(!T0){toast('Select the room that receives the room nights.');return}if(bsRuleOf(T0,1)&&bsRuleOf(T0,1).mode==='room'&&bsRuleOf(T0,1).on!==false){toast('Room '+T0.room+' posts its own room nights to another room. Choose a different room.');return}if(bCur(T0)!==bCur(B)){toast('The two rooms use different currencies.');return}}
+      if(D.mode==='room'){const T0=bookingById(D.toId);if(!T0){toast('Select the room that receives the room nights.');return}if(bsRuleOf(T0,1)&&bsRuleOf(T0,1).mode==='room'&&bsRuleOf(T0,1).on!==false){toast('Room '+(T0.room||'(no room yet)')+' posts its own room nights to another room. Choose a different room.');return}if(bCur(T0)!==bCur(B)){toast('The two rooms use different currencies.');return}}
       else if(!D.companyId||!CO(D.companyId)){toast('Select the company or travel agent that receives the room nights.');return}
       const ru={folio:f,mode:D.mode,toId:D.mode==='room'?D.toId:'',companyId:D.mode==='company'?D.companyId:'',limit:r2(+D.limit||0),until:D.until||'',r1:D.r1,r2:D.r2,r3:D.r3,codes:D.codes,on:true};
       B.bsetup=(B.bsetup||[]).filter(x=>x.folio!==f);B.bsetup.push(ru);
-      histB(B,'Billing Set Up folio '+f+': '+(ru.mode==='room'?'room nights to room '+((bookingById(ru.toId)||{}).room||''):'room nights to '+((CO(ru.companyId)||{}).name||'the company ledger')));log('Billing Set Up RSVN '+r.no+' folio '+f,B.id);saveDB();toast('Billing Set Up saved.');closeModal(m)}};
+      histB(B,'Billing Set Up folio '+f+': '+(ru.mode==='room'?'room nights to '+(((bookingById(ru.toId)||{}).room)?'room '+bookingById(ru.toId).room:'RSVN '+((resOf(bookingById(ru.toId))||{}).no||'')):'room nights to '+((CO(ru.companyId)||{}).name||'the company ledger')));log('Billing Set Up RSVN '+r.no+' folio '+f,B.id);saveDB();toast('Billing Set Up saved.');closeModal(m)}};
   const keep=()=>{if(!q('#bsL'))return;D.limit=r2(+String(q('#bsL').value).replace(/,/g,'')||0);D.until=parseDMY(q('#bsU').value)||'';D.r1=q('#bsR1').value;D.r2=q('#bsR2').value;D.r3=q('#bsR3').value;
     (D.codes||[]).forEach((c,i)=>{const ck=m.querySelector('[data-bc="'+i+'"]');c.on=!!(ck&&ck.checked);c.limit=r2(+String(m.querySelector('[data-bl="'+i+'"]').value).replace(/,/g,'')||0);c.exp=parseDMY(m.querySelector('#bsE'+i).value)||''})};
   paint()}
