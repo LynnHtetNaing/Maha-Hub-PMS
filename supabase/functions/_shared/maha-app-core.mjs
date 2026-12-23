@@ -8753,19 +8753,21 @@ function additionalCharge(B,after){
   const keep=()=>{if(!q('#acC'))return;D.code=q('#acC').value;D.desc=q('#acD').value;D.type=q('#acT').value;D.pax=+q('#acP').value||0;D.paxch=+q('#acK').value||0;D.amt=r2(+String(q('#acA').value).replace(/,/g,'')||0);D.folio=+q('#acF').value||1;D.from=parseDMY(q('#acFr').value)||D.from;D.to=parseDMY(q('#acTo').value)||D.to};
   paint()}
 function billingSetUp(B,after){
-  const g=G(B.guestId),r=resOf(B);let f=1;
+  const g=G(B.guestId),r=resOf(B);let f=1;const arOf=c=>c?(c.arNo||c.code||''):'';
   const m=modal('Billing Set Up','<div id="bsB"></div>',{w:980,cls:'bsmodal'});const q=x=>m.querySelector(x);m._wrap._onclose=()=>after&&after();
-  const draft=n=>{const ru=bsRuleOf(B,n);if(ru){const d=JSON.parse(JSON.stringify(ru));d.codes=bsAllCodes(B,d.codes);return d}return {folio:n,mode:'room',toId:'',limit:0,until:'',r1:'',r2:'',r3:'',codes:bsAllCodes(B),on:true,isNew:true}};
+  const draft=n=>{const ru=bsRuleOf(B,n);if(ru){const d=JSON.parse(JSON.stringify(ru));d.codes=bsAllCodes(B,d.codes);return d}return {folio:n,mode:'room',toId:'',companyId:'',limit:0,until:'',r1:'',r2:'',r3:'',codes:bsAllCodes(B),on:true,isNew:true}};
   let D=draft(f);
   const cands=()=>allBookings().filter(b=>b.id!==B.id&&b.room&&['inhouse','confirmed'].includes(b.status)&&!skipOcc(b)).sort((a,b)=>String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
-  const paint=()=>{const T=D.mode==='room'&&D.toId?bookingById(D.toId):null,out=D.isNew?0:bsRoutedAmt(D,B);
+  const paint=()=>{const T=D.mode==='room'&&D.toId?bookingById(D.toId):null,TC=T?CO(resOf(T).companyId):null,CC=D.mode==='company'&&D.companyId?CO(D.companyId):null,out=D.isNew?0:bsRoutedAmt(D,B);
     q('#bsB').innerHTML=`<div class="bstabs">${[1,2,3,4].map(n=>`<button type="button" class="bstab ${n===f?'on':''}" data-bf="${n}">Folio ${n}</button>`).join('')}</div>
     <div class="bsg"><b>${esc(gName(g))}</b><span class="sub">Room ${esc(B.room||'—')} · Folio# ${B.internal} · ${fd(B.arr)} – ${fd(B.dep)}</span></div>
     <div class="bssum"><div><label>Limit amount</label><input id="bsL" class="n" inputmode="decimal" value="${m2(D.limit||0)}"></div><div><label>Until</label>${ufDate('bsU',D.until||'')}</div><div><label>Outstanding amount</label><input class="n" value="${m2(out)}" disabled></div></div>
     <div class="bsm"><label><input type="radio" name="bsM" value="room" ${D.mode==='room'?'checked':''}> Charge to room</label><label><input type="radio" name="bsM" value="company" ${D.mode==='company'?'checked':''}> Company / Agent</label></div>
-    <div class="bsg4"><div><label>Room</label><select id="bsR" ${D.mode==='room'?'':'disabled'}><option value="">Select a room</option>${cands().map(b=>`<option value="${b.id}" ${b.id===D.toId?'selected':''}>${esc(b.room)} – ${esc(gName(G(b.guestId)))}</option>`).join('')}</select></div>
+    ${D.mode==='room'?`<div class="bsg4"><div><label>Room</label><select id="bsR"><option value="">Select a room</option>${cands().map(b=>`<option value="${b.id}" ${b.id===D.toId?'selected':''}>${esc(b.room)} – ${esc(gName(G(b.guestId)))}</option>`).join('')}</select></div>
       <div><label>Arrival</label><input value="${T?fd(T.arr):''}" disabled></div><div><label>Departure</label><input value="${T?fd(T.dep):''}" disabled></div><div><label>Guest name</label><input value="${T?esc(gName(G(T.guestId))):''}" disabled></div></div>
-    <div class="bsg4"><div style="grid-column:span 2"><label>Company / Agent</label><input value="${D.mode==='company'&&r.companyId?esc(coTag(CO(r.companyId))):''}" disabled></div><div><label>A/R #</label><input value="" disabled></div><div><label>Folio</label><input value="Folio ${f}" disabled></div></div>
+    <div class="bsg4"><div style="grid-column:span 2"><label>Company / Agent</label><input value="${TC?esc(coTag(TC)):''}" disabled></div><div><label>A/R #</label><input value="${TC?esc(arOf(TC)):''}" disabled></div><div><label>Folio</label><input value="Folio ${f}" disabled></div></div>`
+   :`<div class="bsg4"><div style="grid-column:span 2"><label>Company / Agent</label><select id="bsCo"><option value="">Select a company or travel agent</option>${[...H.companies].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(c=>`<option value="${c.id}" ${c.id===D.companyId?'selected':''}>${esc(coTag(c))}</option>`).join('')}</select></div><div><label>Tax ID</label><input value="${CC?esc(CC.taxId||''):''}" disabled></div><div><label>A/R #</label><input value="${CC?esc(arOf(CC)):''}" disabled></div></div>
+    <div class="bsg4"><div style="grid-column:span 2"><label>Address</label><input value="${CC?esc(CC.address||''):''}" disabled></div><div><label>Commission rate %</label><input value="${CC?esc(String(CC.comm||0)):''}" disabled></div><div><label>Email / Phone</label><input value="${CC?esc([CC.email,CC.phone||CC.tel].filter(Boolean).join(' / ')):''}" disabled></div></div>`}
     <div class="bsg3"><div><label>Remark 1</label><input id="bsR1" maxlength="80" value="${esc(D.r1||'')}"></div><div><label>Remark 2</label><input id="bsR2" maxlength="80" value="${esc(D.r2||'')}"></div><div><label>Remark 3</label><input id="bsR3" maxlength="80" value="${esc(D.r3||'')}"></div></div>
     <div class="bsh">Charges that go there</div>
     <table class="grid"><tr><th></th><th>Code</th><th>Description</th><th class="n">Limit amount</th><th>Expiry date</th></tr>${(D.codes||[]).map((c,i)=>`<tr><td><input type="checkbox" data-bc="${i}" ${c.on!==false?'checked':''}></td><td><b>${esc(c.code)}</b></td><td>${esc(c.desc)}</td><td class="n"><input class="n bsci" data-bl="${i}" inputmode="decimal" value="${m2(c.limit||0)}"></td><td>${ufDate('bsE'+i,c.exp||'')}</td></tr>`).join('')}</table>
@@ -8773,16 +8775,17 @@ function billingSetUp(B,after){
     $$('[data-dp]',m).forEach(b=>b.onclick=()=>{const h=m.querySelector('.dph[data-for="'+b.dataset.dp+'"]');const c=parseDMY(m.querySelector('#'+b.dataset.dp).value);if(c)h.value=c;try{h.showPicker()}catch(e){h.focus();h.click()}});
     $$('.dph',m).forEach(h=>h.onchange=()=>{if(!h.value)return;const t=m.querySelector('#'+h.dataset.for);if(t)t.value=fd(h.value)});
     $$('[data-bf]',m).forEach(b=>b.onclick=()=>{keep();f=+b.dataset.bf;D=draft(f);paint()});
-    $$('[name=bsM]',m).forEach(x=>x.onchange=()=>{keep();D.mode=x.value;paint()});
+    $$('[name=bsM]',m).forEach(x=>x.onchange=()=>{keep();D.mode=x.value;if(D.mode==='company'&&!D.companyId)D.companyId=r.companyId||'';paint()});
+    if(q('#bsR'))q('#bsR').onchange=()=>{keep();paint()};if(q('#bsCo'))q('#bsCo').onchange=()=>{keep();paint()};
     q('#bsX').onclick=()=>closeModal(m);
     q('#bsDel').onclick=()=>{if(D.isNew)return;B.bsetup=(B.bsetup||[]).filter(x=>x.folio!==f);histB(B,'Billing Set Up removed (folio '+f+')');log('Billing Set Up removed RSVN '+r.no,B.id);saveDB();toast('Billing Set Up removed.');closeModal(m)};
     q('#bsS').onclick=()=>{keep();
       if(D.mode==='room'){const T0=bookingById(D.toId);if(!T0){toast('Select the room that receives the room nights.');return}if(bsRuleOf(T0,1)&&bsRuleOf(T0,1).mode==='room'&&bsRuleOf(T0,1).on!==false){toast('Room '+T0.room+' posts its own room nights to another room. Choose a different room.');return}if(bCur(T0)!==bCur(B)){toast('The two rooms use different currencies.');return}}
-      else if(!r.companyId){toast('Put a company or travel agent on the reservation first.');return}
-      const ru={folio:f,mode:D.mode,toId:D.mode==='room'?D.toId:'',limit:r2(+D.limit||0),until:D.until||'',r1:D.r1,r2:D.r2,r3:D.r3,codes:D.codes,on:true};
+      else if(!D.companyId||!CO(D.companyId)){toast('Select the company or travel agent that receives the room nights.');return}
+      const ru={folio:f,mode:D.mode,toId:D.mode==='room'?D.toId:'',companyId:D.mode==='company'?D.companyId:'',limit:r2(+D.limit||0),until:D.until||'',r1:D.r1,r2:D.r2,r3:D.r3,codes:D.codes,on:true};
       B.bsetup=(B.bsetup||[]).filter(x=>x.folio!==f);B.bsetup.push(ru);
-      histB(B,'Billing Set Up folio '+f+': '+(ru.mode==='room'?'room nights to room '+((bookingById(ru.toId)||{}).room||''):'room nights to the company ledger'));log('Billing Set Up RSVN '+r.no+' folio '+f,B.id);saveDB();toast('Billing Set Up saved.');closeModal(m)}};
-  const keep=()=>{if(!q('#bsL'))return;D.limit=r2(+String(q('#bsL').value).replace(/,/g,'')||0);D.until=parseDMY(q('#bsU').value)||'';D.toId=q('#bsR').value||D.toId;D.r1=q('#bsR1').value;D.r2=q('#bsR2').value;D.r3=q('#bsR3').value;
+      histB(B,'Billing Set Up folio '+f+': '+(ru.mode==='room'?'room nights to room '+((bookingById(ru.toId)||{}).room||''):'room nights to '+((CO(ru.companyId)||{}).name||'the company ledger')));log('Billing Set Up RSVN '+r.no+' folio '+f,B.id);saveDB();toast('Billing Set Up saved.');closeModal(m)}};
+  const keep=()=>{if(!q('#bsL'))return;D.limit=r2(+String(q('#bsL').value).replace(/,/g,'')||0);D.until=parseDMY(q('#bsU').value)||'';if(q('#bsR'))D.toId=q('#bsR').value;if(q('#bsCo'))D.companyId=q('#bsCo').value;D.r1=q('#bsR1').value;D.r2=q('#bsR2').value;D.r3=q('#bsR3').value;
     (D.codes||[]).forEach((c,i)=>{const ck=m.querySelector('[data-bc="'+i+'"]');c.on=!!(ck&&ck.checked);c.limit=r2(+String(m.querySelector('[data-bl="'+i+'"]').value).replace(/,/g,'')||0);c.exp=parseDMY(m.querySelector('#bsE'+i).value)||''})};
   paint()}
 function advanceRate(B,after){
@@ -10112,7 +10115,7 @@ function postRoomNight(b,bd,s,who,remark,pbd,noExtras){const lbd=pbd||bd;
     const nx=nightFxOn(b,bd)?b.nightFx[bd]:null,roomFx=nx?(()=>{const main=curMain(),rp=nx.cur===main?1:+nx.rate,rr=bCur(b)===main?1:bRate(b);return rp>0&&rr>0?{fc:nx.cur,fa:r2(roomAmt*rr/rp),fr:rp,eq:r2(roomAmt*rr)}:undefined})():undefined;
     const rl=addLine(H,dest,{bd:lbd,shift:s,user:who||'Auto-Post',folio:1,code:'100',desc:'Room Charge',ref:b.room,amt:roomAmt,kind:'room',night:bd,remark:remark||'',fx:roomFx});
     if(dest!==b){rl.via=b.id;rl.viaFolio=1}
-    else{const ru=bsActive(b,'100',1,bd);if(ru&&ru.mode==='company'&&resOf(b).companyId&&roomAmt>0.004)postPayment(H,b,'930',roomAmt,{bd:lbd,shift:s,user:who||'Auto-Post',folio:1,ref:'Billing Set Up',remark:'Billing Set Up: company / agent'})}
+    else{const ru=bsActive(b,'100',1,bd);const coB=ru&&ru.mode==='company'?(ru.companyId||resOf(b).companyId):'';if(coB&&roomAmt>0.004)postPayment(H,b,'930',roomAmt,{bd:lbd,shift:s,user:who||'Auto-Post',folio:1,ref:'Billing Set Up',remark:'Billing Set Up: company / agent'+((CO(coB)||{}).name?' '+CO(coB).name:'')})}
     if(!noExtras)postExtras(b,bd,s,who);
     if(bf+eA+eC>0.004){
       const D=ensureDummyBooking(H);
