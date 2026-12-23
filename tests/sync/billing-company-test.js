@@ -13,6 +13,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('after Close Day the stay can still change Pax, Meal, Remark, Services, ETA / ETD, flights and contact details', src.includes("['dep','rate','roomType','room','rateCode','pax','soft','contact']") && src.includes("setI('adults',Math.max(1,+q('#bAd').value||1))"));
   T('Billing Set Up folio tabs have a dark-mode look', src.includes('html[data-mode=dark] .bsmodal{--bl:'));
   T('Notices window: + new, − delete selected, pencil edit selected; Comment has the seven Alert-when rows; Flag is sent to a searched user', src.includes('id="nfAdd"') && src.includes('id="nfDel"') && src.includes('id="nfEd"') && src.includes('Guest inquiry') && src.includes('Search a user') && src.includes('n.toUser===user().id'));
+  T('Additional charge: code search, click a line to edit, Remove at bottom left, Save and Cancel at bottom right (same in Billing Set Up)', src.includes('id="acSug"') && src.includes('data-ar=') && src.includes('id="acRm"') && src.includes('class="wsave" id="acS"') && src.includes('class="wsave" id="bsS"') && src.includes('class="wcancel" id="bsX"'));
   const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
   const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
   const a = createApp(makeEnv());
