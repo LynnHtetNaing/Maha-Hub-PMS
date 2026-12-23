@@ -7060,7 +7060,7 @@ function globalSearch(){
 const ST={confirmed:'CONFIRMED',tentative:'TENTATIVE',inhouse:'IN-HOUSE',out:'C/O',cancelled:'CANCELLED',noshow:'NO SHOW'};
 function stayMark(B){if(!B)return {k:'',cls:'',label:''};const bd=H&&H.set&&H.set.bd;
   if(B.status==='out')return {k:'CO',cls:'co',label:'Checked Out'};
-  if(B.status==='inhouse'){if(bd&&B.dep<=bd)return {k:'DO',cls:'do',label:'Due Out'};if(B.checkinDate===bd)return {k:'CI',cls:'ci',label:'Checked In'};return {k:'IH',cls:'ih',label:'In House'}}
+  if(B.status==='inhouse'){if(bd&&B.dep<=bd)return {k:'DO',cls:'do',label:'Due Out'};return {k:'IH',cls:'ih',label:'In House'}}
   if(B.status==='confirmed'){if(bd&&B.arr<=bd)return {k:'DI',cls:'di',label:'Due In'};return {k:'B',cls:'conf',label:'Confirmed'}}
   if(B.status==='tentative'){if(bd&&B.arr<=bd)return {k:'DI',cls:'di',label:'Due In'};return {k:'T',cls:'ten',label:'Tentative'}}
   if(B.status==='cancelled')return {k:'X',cls:'cx',label:'Cancelled'};
@@ -7807,16 +7807,17 @@ function dnmToggle(B,done){
     B.roomBlock={reason:why,by:user().name,at:Date.now(),room:B.room};histB(B,`Do not move ON, room ${B.room}: ${why}`);log(`Do not move ON, room ${B.room} RSVN ${resOf(B).no}: ${why}`,B.id);saveDB();closeModal(m);toast('Do not move is on');done&&done()}}
 function assignArrival(id){
   const B=bookingById(id);if(!B)return;
-  if(!['confirmed','tentative'].includes(B.status)){toast('A room is assigned only for a booking that has not checked in.');return}
+  if(!['confirmed','tentative','noshow'].includes(B.status)){toast('A room is assigned only for a booking that has not checked in.');return}
+  const AR=B.status==='noshow'&&B.arr<H.set.bd?H.set.bd:B.arr;
   const rsvn=resOf(B).no,was=dnmOn(B),canPost=can('post')&&!user().provider;
   const num=(a,b)=>String(a.no).localeCompare(String(b.no),undefined,{numeric:true});
   const types=H.roomTypes.filter(t=>!t.dummy);
   const S={type:B.type,floor:'',room:B.room||'',dnm:was,why:was?(B.roomBlock.reason||''):'',tWhy:'',charge:false,amt:''};
   const flName=f=>{const x=(H.floors||[]).find(y=>String(y.id)===String(f));return x?x.name:('Floor '+f)};
-  const pool=()=>H.rooms.filter(r=>!r.dummy&&r.type===S.type&&(r.no===B.room||roomFree(r.no,B.arr,B.dep,B.id))).sort(num);
+  const pool=()=>H.rooms.filter(r=>!r.dummy&&r.type===S.type&&(r.no===B.room||roomFree(r.no,AR,B.dep,B.id))).sort(num);
   const hkOf=r=>r?(HKL[r.hk]||hkShort(r)||''):'';
   const esc2=v=>String(v||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-  const m=modal(`Room · RSVN ${esc(rsvn)} · ${esc(gName(G(B.guestId)))}`,`<div class="sub arxsub">${fd(B.arr)} to ${fd(B.dep)} · ${nights(B)} night(s) · booked as ${esc(B.type)}</div>
+  const m=modal(`Room · RSVN ${esc(rsvn)} · ${esc(gName(G(B.guestId)))}`,`<div class="sub arxsub">${fd(AR)} to ${fd(B.dep)} · ${nights(B)} night(s) · booked as ${esc(B.type)}</div>
    <div class="arx"><div class="arxl">
     <label class="arxf arxt"><span>Room type</span><select id="axT">${types.map(t=>opt(t.code,t.code+' – '+t.name,S.type)).join('')}</select></label>
     <label class="arxf arxfl"><span>Floor</span><select id="axF"></select></label>
@@ -7858,7 +7859,7 @@ function assignArrival(id){
     if(tc&&!S.tWhy.trim()){dlgWarn('Give a reason for the room type change.\n\nType why the room type is changing before saving.');return}
     if(tc&&S.charge&&!(+S.amt>0)){dlgWarn('Type the amount to charge.\n\nEnter how much to charge for this room type change, or turn the charge option off.');return}
     if(tc&&S.charge&&!canPost){dlgWarn('You do not have permission to post charges.\n\nAsk your provider or manager to open Post charge for your account, or save this room type change without charging.');return}
-    if(room!==B.room&&!roomFree(room,B.arr,B.dep,B.id)){dlgWarn(roomNotFreeMsg(room,B.arr,B.dep,B.id));return}
+    if(room!==B.room&&!roomFree(room,AR,B.dep,B.id)){dlgWarn(roomNotFreeMsg(room,AR,B.dep,B.id));return}
     const done=[];
     if(was&&!S.dnm){const why=B.roomBlock.reason||'';B.roomBlock=null;histB(B,`Do not move turned off; room ${B.room} can change`);log(`Do not move OFF, room ${B.room} RSVN ${rsvn}${why?': '+why:''}`,B.id);done.push('Do not move is off')}
     if(tc){const old=B.type;B.type=S.type;histB(B,`Room type ${old} → ${S.type}: ${S.tWhy.trim()}`);log(`Room type changed ${old} → ${S.type} RSVN ${rsvn}: ${S.tWhy.trim()}`,B.id);done.push('room type '+S.type)}
@@ -7872,13 +7873,15 @@ function assignArrival(id){
 VIEWS['fo.arrivals']=(el,arg)=>{
   const sp=dateSpan(arg);const waiting=b=>['confirmed','tentative'].includes(b.status);
   /* only guests who have not checked in yet, and no-shows (which can be recalled) */
+  const hasNsF=l=>l.some(b=>b.status==='noshow');
   const list=listFilter(sortArrivals(arrivalsIn(sp.from,sp.to).filter(waiting).concat(allBookings().filter(b=>!skipOcc(b)&&b.status==='noshow'&&b.arr>=sp.from&&b.arr<=sp.to))),arrFBy,arrQ);
+  const hasNs=hasNsF(list);
   el.innerHTML=pageHead('Arrivals',`<label class="ufl">From date ${ufDate('arF',sp.from)}</label><label class="ufl">To date ${ufDate('arT',sp.to)}</label>${listFilterBox('arS','arQ',arrFBy,arrQ)}<button type="button" class="btn gold" id="arGo">${ic('search',16)} Search</button>`,'under')+
   `<div class="panel"><table class="grid arrfit">
-   <tr><th></th><th>RSVN#</th><th>Room</th><th>Room type</th><th>Guest name</th><th>PAX</th><th>Arrival</th><th>Departure</th><th class="n">Nts</th><th>Company / Travel agent</th><th>Rate code</th><th class="n">Rate total</th><th>ETA / Flight</th><th>Status</th><th class="c">Assign</th><th class="c">Check in</th><th class="c">No-Show Recall</th></tr>
+   <tr><th></th><th>RSVN#</th><th>Room</th><th>Room type</th><th>Guest name</th><th>PAX</th><th>Arrival</th><th>Departure</th><th class="n">Nts</th><th>Company / Travel agent</th><th>Rate code</th><th class="n">Rate total</th><th>ETA / Flight</th><th>Status</th><th class="c">Assign</th><th class="c">Check in</th>${hasNs?'<th class="c">No-Show Recall</th>':''}</tr>
    ${list.map(b=>{const r=resOf(b),g=G(b.guestId);
-     return `<tr class="click" data-open="${b.id}" title="${b.roomBlock?esc('Do not move: '+b.roomBlock.reason):'Right-click, or the Room button, to assign a room'}"><td>${stIcons(b,'')}</td><td>${r.no}</td><td class="nowrap"><span class="rmdn">${b.room?esc(b.room):'<span class="bad">—</span>'}${dnmOn(b)?`<button type="button" class="dnmtri dnmbtn" data-dnm="${b.id}" title="Do not move: ${esc(b.roomBlock.reason||'')} (click to see or clear)" aria-label="Do not move reason">${ic('warn',12)}</button>`:''}</span></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td class="n">${nights(b)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n">${m2(stayTotal(b))}</td><td>${esc(b.eta)}${b.flightArr?' · '+esc(b.flightArr)+' '+esc(b.flightArrTime):''}</td><td class="nowrap">${stBadge(b)}</td><td class="c">${waiting(b)?`<button type="button" class="sic cibig asgbig" data-room="${b.id}" title="${b.room?'Room: change the room or Do not move':'Assign a room'}" aria-label="Assign room">${ic('key',22)}</button>`:'<span class="sub">—</span>'}</td><td class="c">${b.arr<=H.set.bd&&['confirmed','tentative'].includes(b.status)?`<button type="button" class="sic cibig" data-ci="${b.id}" title="Check in" aria-label="Check in">${ic('bed',22)}</button>`:'<span class="sub">—</span>'}</td><td class="c">${b.status==='noshow'?`<button type="button" class="sic cibig rcbig" data-recall="${b.id}" title="Recall no-show" aria-label="Recall no-show">${ic('undo',22)}</button>`:'<span class="sub">—</span>'}</td></tr>`}).join('')||`<tr><td colspan="17" class="empty">${sp.from===H.set.bd&&sp.to===H.set.bd?'All of today\'s arrivals are checked in.<br><span class="sub">Checked-in guests are now in <b>In House</b> and <b>Reservations List</b>.</span>':'No arrivals in this period.'}</td></tr>`}
-   <tr class="tot"><td colspan="5">Total</td><td>${sum(list,b=>b.adults)}/${sum(list,b=>b.children)}</td><td colspan="2">${list.length} room(s)</td><td class="n">${sum(list,nights)}</td><td colspan="8"></td></tr></table></div>`;
+     return `<tr class="click" data-open="${b.id}" title="${b.roomBlock?esc('Do not move: '+b.roomBlock.reason):'Right-click, or the Room button, to assign a room'}"><td>${stIcons(b,'')}</td><td>${r.no}</td><td class="nowrap"><span class="rmdn">${b.room?esc(b.room):'<span class="bad">—</span>'}${dnmOn(b)?`<button type="button" class="dnmtri dnmbtn" data-dnm="${b.id}" title="Do not move: ${esc(b.roomBlock.reason||'')} (click to see or clear)" aria-label="Do not move reason">${ic('warn',12)}</button>`:''}</span></td><td>${b.type}</td><td>${esc(gName(g))}${b.copyOf?' (Copy)':''}</td><td>${pax(b)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td class="n">${nights(b)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td>${b.rateCode}</td><td class="n">${m2(stayTotal(b))}</td><td>${esc(b.eta)}${b.flightArr?' · '+esc(b.flightArr)+' '+esc(b.flightArrTime):''}</td><td class="nowrap">${stBadge(b)}</td><td class="c">${waiting(b)||b.status==='noshow'?`<button type="button" class="sic cibig asgbig" data-room="${b.id}" title="${b.room?'Room: change the room or Do not move':'Assign a room'}" aria-label="Assign room">${ic('key',22)}</button>`:'<span class="sub">—</span>'}</td><td class="c">${b.arr<=H.set.bd&&['confirmed','tentative'].includes(b.status)?`<button type="button" class="sic cibig" data-ci="${b.id}" title="Check in" aria-label="Check in">${ic('bed',22)}</button>`:'<span class="sub">—</span>'}</td>${hasNs?`<td class="c">${b.status==='noshow'?`<button type="button" class="sic cibig rcbig" data-recall="${b.id}" title="Recall no-show" aria-label="Recall no-show">${ic('undo',22)}</button>`:'<span class="sub">—</span>'}</td>`:''}</tr>`}).join('')||`<tr><td colspan="${hasNs?17:16}" class="empty">${sp.from===H.set.bd&&sp.to===H.set.bd?'All of today\'s arrivals are checked in.<br><span class="sub">Checked-in guests are now in <b>In House</b> and <b>Reservations List</b>.</span>':'No arrivals in this period.'}</td></tr>`}
+   <tr class="tot"><td colspan="5">Total</td><td>${sum(list,b=>b.adults)}/${sum(list,b=>b.children)}</td><td colspan="2">${list.length} room(s)</td><td class="n">${sum(list,nights)}</td><td colspan="${hasNs?8:7}"></td></tr></table></div>`;
   const pick=()=>{const spn=readPair(el,'arF','arT');if(!spn){toast('Enter From date and To date as dd/mm/yyyy.');return}go.stay=true;go('fo.arrivals',spn)};
   $('#arGo',el).onclick=()=>{arrFBy=$('#arS',el).value;arrQ=$('#arQ',el).value;pick()};$('#arQ',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#arGo',el).click()}};bindDatePick(el);
   bindSide(el,'',()=>render());
