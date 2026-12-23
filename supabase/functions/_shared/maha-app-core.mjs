@@ -2710,8 +2710,11 @@ function closeModal(w){w=w&&w._wrap?w._wrap:(w||MODALS[MODALS.length-1]);if(!w)r
 function closeAllModals(){while(MODALS.length)closeModal()}
 /* ---- System dialogs: a white box in the middle of the page with the answer buttons and a close (X) icon. They return a Promise. ---- */
 const dlgText=t=>esc(String(t==null?'':t)).replace(/\n/g,'<br>');
+const dlgIc=n=>{try{return typeof nfi==='function'?nfi(n):''}catch(e){return ''}};
 function dlgOpen(title,body,buttons,w){return new Promise(res=>{let done=false;const fin=v=>{if(done)return;done=true;res(v)};
-  const m=modal(esc(title),`<div class="dlgbody">${body}</div><div class="btns end dlgbtns">${buttons.map((b,i)=>`<button class="btn ${b.cls||''}" data-dl="${i}">${esc(b.t)}</button>`).join('')}</div>`,{w:w||460,cls:'dlg'});
+  const dng=buttons.some(b=>/\bred\b/.test(b.cls||''));   /* a box that deletes: dark-red action + grey Cancel; every other box: green action + red Cancel */
+  const bk=b=>{const c=b.cls||'',x=c.replace(/\b(gold|red|ghost|purple)\b/g,'').trim();if(/\bred\b/.test(c))return ['wdel '+x,dlgIc('trash')];if(/\b(gold|purple)\b/.test(c))return ['wsave '+x,dlgIc('ck')];if(/\bghost\b/.test(c))return [(dng?'wgrey ':'wcancel ')+x,dlgIc('x')];return ['btn '+c,'']};
+  const m=modal(esc(title),`<div class="dlgbody">${body}</div><div class="btns end dlgbtns">${buttons.map((b,i)=>{const k=bk(b);return `<button type="button" class="${k[0]}" data-dl="${i}">${k[1]}${esc(b.t)}</button>`}).join('')}</div>`,{w:w||460,cls:'dlg'});
   m._wrap._onclose=()=>fin(buttons.length&&buttons[0].cancel!==undefined?buttons[0].cancel:null);
   buttons.forEach((b,i)=>{const el=m.querySelector(`[data-dl="${i}"]`);el.onclick=()=>{const v=b.get?b.get(m):b.v;if(v===undefined)return;fin(v);closeModal(m)}});
   const inp=m.querySelector('input.dlgin');if(inp)inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const last=m.querySelector('[data-dl="'+(buttons.length-1)+'"]');last&&last.click()}};
@@ -7252,7 +7255,7 @@ function checkIn(B,express){
   if(B.arr<H.set.bd){const fbn=nightRate(H,B);B.arr=H.set.bd;if(B.dep<=B.arr)B.dep=addD(B.arr,1);B.nightly={};dates(B.arr,B.dep).forEach(d=>B.nightly[d]=fbn)}
   B.status='inhouse';B.statusDate=H.set.bd;B.checkinDate=H.set.bd;B.checkinTime=Date.now();B.checkinUser=user().name;
   const rm=RM(B.room);if(rm)rm.hkOcc='occ';
-  histB(B,'Checked in to room '+B.room);log(`Checked in RSVN ${res.no} room ${B.room}`,B.id);postNoShowNights(B);saveDB();
+  histB(B,'Checked in to room '+B.room);log(`Checked in RSVN ${res.no} room ${B.room}`,B.id);postNoShowNights(B);applyNsDeposit(B);saveDB();
   toast(`${gName(G(B.guestId))} checked in (I) to room ${B.room}`);return true}
 /* the screens that check a guest in without a chosen room ask first, in the white box */
 async function checkInUI(B){if(!can('checkin')||B.room||!['confirmed','tentative'].includes(B.status))return checkIn(B,true);const r=autoRoom(B);if(r&&!(B.arr>H.set.bd&&ruleOn(H,'blockFutureArrivalCheckIn'))&&!await dlgConfirm(`Assign vacant clean room ${r.no} and check in?`,{title:'Check in',yes:'Check in',no:'Cancel',danger:false}))return false;return checkIn(B,true)}
@@ -8638,8 +8641,8 @@ function mealBind(q,p,adId,chId,rcId,B,canEdit){const g=k=>q('#'+p+k),num=e=>Mat
   g('AbC').addEventListener('input',()=>{q('#'+chId).value=num(g('AbC'));paint()});
   ['XA','XC','FA','FC'].forEach(k=>g(k).addEventListener('input',paint));sync(false)}
 function newReservation(el,pre,walkin,o){
-  const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:(walkin?H.roomTypes[0].code:'');
-  const pg=!(o&&o.popup);let nrDirty=false;const BL=walkin?'':'<option value=""></option>';   /* a normal reservation starts with these boxes empty: staff choose them */
+  const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:'';
+  const pg=!(o&&o.popup);let nrDirty=false;const BL='<option value=""></option>';   /* a normal reservation starts with these boxes empty: staff choose them */
   const dis_=(id,ic_,t,cls)=>`<button type="button" class="fbtn${cls||''}" id="${id}" title="${t}" aria-label="${t}" disabled>${tbi(ic_,18)}<span>${t}</span></button>`;
   el.innerHTML=(pg?pageHead(walkin?'Walk-In':'New Reservation'):'')+`<div class="rscreen${pg?'':' nres'}">
    ${pg?`<div class="toolbar rtbn"><button type="button" class="fbtn" id="nSave" title="Save reservation" aria-label="Save reservation">${tbi('device-floppy',18)}<span>Save</span></button>${dis_('aCI','login','Check in',' acc')}${dis_('aCan','x','Cancel',' dng')}${dis_('aMail','mail','Mail')}${dis_('aDep','cash','Deposit')}${dis_('aProf','user-circle','Guest profile')}${dis_('aRate','adjustments','Rate setup')}${dis_('aMore','chevron-down','More')}</div>`:''}
@@ -8649,11 +8652,11 @@ function newReservation(el,pre,walkin,o){
     <div class="rcol">
      <div class="pn"><div class="pnh grey">${ic('bed',15)} Rooms</div><div class="pnb kv2">
        ${fld('Hotel code',`<input value="${H.code}" disabled>`)}${fld('Booking type',`<select id="nBt">${opt('FD','FD (definite)')}${walkin?'':opt('FT','FT (tentative)')}</select>`)}
-       ${fld('Arrival',`<input type="date" id="nA" value="${walkin||pre.arr?arr:''}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${walkin||pre.arr?dep:''}">`)}
+       ${fld('Arrival',`<input type="date" id="nA" value="${walkin||pre.arr?arr:''}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${pre.arr||pre.dep?dep:''}">`)}
        ${fld('Room nights',`<input id="nNts" disabled>`)}${fld('# of room',`<input value="1" disabled>`)}
-       ${fld('Adult# / Child#',`<div class="two"><input type="number" id="nAd" value="${walkin?2:''}" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}
+       ${fld('Adult# / Child#',`<div class="two"><input type="number" id="nAd" value="" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}
        ${fld('Room type',`<select id="nRt">${BL}${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
-       ${fld('Rate code',`<select id="nRc">${BL}${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,walkin?'RO':'')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
+       ${fld('Rate code',`<select id="nRc">${BL}${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
     ${fld('Room',`<select id="nRm"></select>`)}
      </div></div>
      <div class="pn"><div class="pnh orange">${ic('meal',15)} Meal</div><div class="pnb kv2">${fld('Meal type',`<input id="nMeal" disabled>`)}${mealGridHtml('n',{bA:0,bC:0,xA:0,xC:0,fA:0,fC:0,amt:0},false,true)}</div></div>
@@ -8665,9 +8668,9 @@ function newReservation(el,pre,walkin,o){
      <div class="pn"><div class="pnh lblue">${ic('chart',15)} Production</div><div class="pnb g4">
        ${fld('Market',`<select id="nMk">${MARKETS.map(x=>opt(x,x,walkin?'WIN':'FIT')).join('')}</select>`)}${fld('BK country',`<input id="nBkc" value="${esc(bkcDefault(H))}" autocomplete="off" placeholder="Choose a country">`)}
        ${fld('BK channel',`<select id="nChn">${CHANNELS.map(x=>opt(x,x,walkin?'WIN':'EML')).join('')}</select>`)}${fld('BK source',`<select id="nSrc">${SOURCES.map(x=>opt(x,x,walkin?'WALK-IN':'DIRECT')).join('')}</select>`)}
-       ${fld('Country',`<input id="nCty">`)}${fld('Nationality',`<input id="nN" value="${walkin?esc(H.set.nat):''}" autocomplete="off">`)}
+       ${fld('Country',`<input id="nCty">`)}${fld('Nationality',`<input id="nN" value="" autocomplete="off">`)}
        ${fld('Sales mgr.',`<select id="nSm">${SALES.map(x=>opt(x,x)).join('')}</select>`)}${fld('Guest type',`<input id="nGt">`)}
-       ${fld('Company / T/A',`<select id="nCo">${BL}${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'')).join('')}</select>`,'span2')}
+       ${fld('Company / T/A',`<select id="nCo">${BL}${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,'')).join('')}</select>`,'span2')}
        ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}${fld('Bill name',`<input id="nBn">`)}
        ${fld('Bill address',`<input id="nBa">`,'span2')}${fld('Bill tax ID',`<input id="nBtx">`)}${fld('Bill branch',`<input id="nBbr">`)}
        ${fld('Passport',`<input id="nPass">`)}${fld('Member ID',`<input disabled>`)}${fld('Booker ID',`<input disabled value="0">`)}</div></div>
@@ -8718,7 +8721,7 @@ function newReservation(el,pre,walkin,o){
     const FULL=ruleOn(H,'requireFullNewReservation');
     if(FULL)[['nT','title'],['nSrc','booking source'],['nCo','company'],['nMk','market'],['nBt','booking type'],['nRc','rate code']].forEach(x=>{if(!q('#'+x[0]).value)mark(x[0],x[1])});
     if(!last)mark('nL','guest last name');
-    if(!walkin){if(!t)mark('nRt','room type');if(!rcd)mark('nRc','rate code');if(!q('#nCo').value)mark('nCo','company / T/A');if(!(+q('#nAd').value>=1))mark('nAd','adults (at least 1)')}
+    {if(!t)mark('nRt','room type');if(!rcd)mark('nRc','rate code');if(!q('#nCo').value)mark('nCo','company / T/A');if(!(+q('#nAd').value>=1))mark('nAd','adults (at least 1)')}
     if(!a)mark('nA','arrival date');
     if(!d||(a&&d<=a))mark('nD','departure (must be after arrival)');
     else if(a&&a<H.set.bd)mark('nA','arrival (cannot be before the business date)');
@@ -10136,7 +10139,7 @@ function roomPostedTonight(B){return B.lines.some(l=>l.kind==='room'&&l.night===
 const tonightIH=()=>allBookings().filter(b=>b.status==='inhouse'&&!skipOcc(b)&&b.arr<=H.set.bd&&b.dep>H.set.bd);
 async function markNoShow(B){if(!B||!need('res.cancel'))return false;const g=G(B.guestId);
   if(!await dlgConfirm(`Mark ${gName(g)} as a no-show?`))return false;
-  B.status='noshow';B.statusDate=H.set.bd;histB(B,'No-show');
+  B.status='noshow';B.statusDate=H.set.bd;histB(B,'No-show');holdNsDeposit(B);
   const night=B.arr,fee=r2(B.nightly[night]!==undefined?billRate(B,night):rateFor(H,B.type,B.rateCode));
   if(fee>0&&!B.lines.some(l=>l.code==='160')&&await dlgConfirm(`Post the no-show charge of ${m2(fee)} ${bCur(B)} for ${fd(night)}?`)){
     addLine(H,B,{...lineCtx(),folio:1,code:'160',desc:'No-show Charge',ref:B.room||String(resOf(B).no),amt:fee,kind:'post',remark:'No-show '+fd(night)});
@@ -10174,6 +10177,9 @@ function postRoomNight(b,bd,s,who,remark,pbd,noExtras){const lbd=pbd||bd;
     }
 }
 /* A recalled no-show: the nights before the recall date are posted to the folio at check-in, at the original rates, on today's business date */
+/* No-show deposit rule: the deposit stays on the reservation (it is already income, never refunded or removed). When the no-show is recalled and the guest checks in, it goes to the room folio once. */
+function holdNsDeposit(B){const d=resDeps(B);if(d.length){B.nsDeposit=true;histB(B,'No-show: reservation deposit '+m2(sum(d,l=>Math.abs(l.amt)))+' stays on the reservation')}}
+function applyNsDeposit(B){if(!B.nsDeposit)return 0;delete B.nsDeposit;const d=resDeps(B);let n=0;d.forEach(l=>{if((l.folio||1)!==1){l.folio=1;n++}});if(d.length)histB(B,'Reservation deposit '+m2(sum(d,l=>Math.abs(l.amt)))+' posted to the room folio at check-in (once)');return d.length}
 function postNoShowNights(B){const ns=B.nsNights;if(!ns)return 0;const bd=H.set.bd,sh=curShift();let n=0;
   Object.keys(ns).sort().forEach(d=>{if(B.lines.some(l=>l.kind==='room'&&l.night===d))return;const had=B.nightly[d];B.nightly[d]=ns[d];
     try{postRoomNight(B,d,sh,'System (no-show nights)','No-Show Nights post',bd,true);n++}finally{if(had===undefined)delete B.nightly[d];else B.nightly[d]=had}});
@@ -10327,7 +10333,7 @@ function closeDayWork(bd,nd,opts){const auto=!!(opts&&opts.auto);
     ()=>{H.set.lockedThrough=bd;archiveDummyLines(H);const nd2=closeDayDirty(bd);if(nd2)log('Close Day: '+nd2+' occupied room'+(nd2===1?'':'s')+' set to dirty')},()=>{log('Close Day '+fd(bd)+' done')},()=>{H.set.bd=nd;cdWarnSet('Close Day','done')}];
 }
 /* ---------- Automatic Close Day: the same code the staff use, run as "System (auto)". The server runs it too. ---------- */
-function autoNoShow(B){B.status='noshow';B.statusDate=H.set.bd;histB(B,'No-show (auto)');log('No-show (auto) RSVN '+resOf(B).no,B.id)}
+function autoNoShow(B){B.status='noshow';B.statusDate=H.set.bd;histB(B,'No-show (auto)');holdNsDeposit(B);log('No-show (auto) RSVN '+resOf(B).no,B.id)}
 function autoCheckOut(B){B.status='out';B.statusDate=H.set.bd;B.checkoutTime=Date.now();const rm=RM(B.room);if(rm){rm.hk='dirty';rm.hkOcc='vac';rm.hkNote='Vacant dirty after check-out'}
   histB(B,'Checked out (auto) - room vacant dirty (VD)');log('Checked out (auto) RSVN '+resOf(B).no+' room '+B.room,B.id)}
 function autoExtend(B,nd){const old=B.dep;B.extended=true;const fbx=nightRate(H,B);dates(B.arr,nd).forEach(d=>{if(B.nightly[d]===undefined)B.nightly[d]=fbx});B.dep=nd;
