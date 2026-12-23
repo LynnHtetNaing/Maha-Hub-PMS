@@ -9408,7 +9408,7 @@ function postModal(B,after,folio,hk){if(hk?!needHk():!need('post'))return;if(B.n
       ${fld('Amount',`<div class="amtrow"><input id="niA" class="n niamt" inputmode="decimal" placeholder="0.00"><button class="btn ghost sm" id="niCalc" title="Calculator">${ic('grid',20)}</button></div><div id="niPad"></div>`)}${cs?'<div id="niCur"></div>':''}
       ${fld('Remark',`<textarea id="niM" rows="3"></textarea>`)}
       <div class="quote" id="niQ"></div><div class="err" id="niE"></div>
-      <div class="btns end"><button class="btn red" id="niX">${nfi('x')}Close</button><button class="btn purple" id="niP">${ic('check',14)}Post</button></div></div></div>`;
+      <div class="btns end"><button class="btn red" id="niX">${nfi('x')}Close</button><button class="btn purple" id="niP">${nfi('ck')}Post</button></div></div></div>`;
     if(hk){['niKa','niKr'].forEach(id=>{const b=$('#'+id,m);if(b)b.remove()});const fs_=$('.fseg',m);if(fs_&&fs_.closest('label'))fs_.closest('label').style.display='none'}
     if(MOB_Q.matches){const fm=$('.fseg',m);if(fm&&fm.closest('label'))fm.closest('label').style.display='none'}
     const keep=['niR','niA','niM'].map(id=>[id,m._v&&m._v[id]]);keep.forEach(([id,v])=>{if(v!=null)$('#'+id,m).value=v});
@@ -9574,7 +9574,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
       ${fld('Reference#',`<input id="pyR" maxlength="60" placeholder="Reference info (max 60 characters)">`,'pyh')}
       ${fld('Amount',`<div class="amtrow"><input id="pyA" class="n niamt" inputmode="decimal" placeholder="0.00" value="${cs&&cs.cur!==bCur(B)?'':defAmt()}" ${strictAmt?'readonly data-strict="1"':''}><button class="btn ghost sm" id="pyCalc" title="Calculator" ${strictAmt?'disabled':''}>${ic('grid',20)}</button></div><div id="pyPad"></div>`,'pyh')}${cs&&!multi?'<div id="pyCur"></div>':''}
       ${fld('Remark',`<textarea id="pyM" rows="2"></textarea>`)}${multi?`<div><button type="button" class="mpb" id="pyConf">${nfi('ck')}Confirm</button></div>${mTbl}`:''}<div class="err" id="pyE"></div>
-      <div class="btns end"><button class="btn red" id="pyX">${nfi('x')}Close</button><button class="btn purple" id="pyP" ${multi&&!(mLines.length&&Math.abs(mNet())<0.005)?'disabled':''}>${ic('check',14)}${adv?(deposit?'Post deposit':'Post advance payment'):multi?'Post '+mLines.length+' payment'+(mLines.length===1?'':'s'):'Post payment'}</button></div>`}</div></div>`;
+      <div class="btns end"><button class="btn red" id="pyX">${nfi('x')}Close</button><button class="btn purple" id="pyP" ${multi&&!(mLines.length&&Math.abs(mNet())<0.005)?'disabled':''}>${nfi('ck')}${adv?(deposit?'Post deposit':'Post advance payment'):multi?'Post '+mLines.length+' payment'+(mLines.length===1?'':'s'):'Post payment'}</button></div>`}</div></div>`;
     if(m._v)['pyR','pyA','pyM'].forEach(id=>{if(m._v[id]!=null&&m._v[id]!=='')$('#'+id,m).value=m._v[id]});
     const pick=code=>{if(code==='__mahapay'){if(mpStatus&&!mpStatus.configured){toast("Maha Pay is not set up for this hotel yet. Ask the provider to link Stripe first.");return}save();multi=false;mLines.length=0;mahaPayOn=true;cur=null;paint();return}const c0=TCODES.find(c=>c.code===code);if(c0&&c0.refund){closeModal(m);psEntry(B,'refund',after,c0.code);return}save();cur=c0;mahaPayOn=false;payTab=cur.ptab;payRef=false;if(m._v)m._v.pyA='';paint();$('#pyA',m).focus()};
     $$('[data-pt]',m).forEach(b=>b.onclick=()=>{save();mahaPayOn=false;payTab=b.dataset.pt;paint()});
