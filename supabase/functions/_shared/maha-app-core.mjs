@@ -9299,7 +9299,7 @@ function proformaModal(B){
   const r=resOf(B),g=G(B.guestId),cur=bCur(B),pb=H.set.pfBank||{};
   const nn=nights(B),roomTot=r2(sum(dates(B.arr,B.dep),d=>+B.nightly[d]||0)),dep0=r2(sum(resDeps(B),l=>Math.abs(l.amt)));
   let L=[{d:'Room, '+nn+' night'+(nn===1?'':'s'),a:roomTot}],mode='detail',qr=pb.qr||'';
-  const m=modal('Proforma invoice','<div id="pfB"></div>',{w:560,cls:'pfmodal'});
+  const m=modal('Proforma invoice','<div id="pfB"></div>',{w:660,cls:'pfmodal'});
   const owed=()=>r2(sum(L,x=>pfNum(x.a))-pfNum($('#pfDep',m).value));
   const upd=()=>{$('#pfOw',m).value=m2(owed())};
   const paintL=()=>{$('#pfL',m).innerHTML='<table class="pft2"><tr><th>Description</th><th class="n">Amount</th><th></th></tr>'+L.map((x,i)=>`<tr><td><input data-pd="${i}" value="${esc(x.d)}"></td><td><input class="n" data-pa="${i}" inputmode="decimal" value="${x.a?m2(x.a):''}"></td><td><button type="button" class="mprm" data-px="${i}" title="Remove this line">${nfi('x')}</button></td></tr>`).join('')+`<tr><td colspan="3"><button type="button" class="mpb" id="pfAdd">${nfi('plus')}Add a line</button></td></tr></table>`;
@@ -9313,7 +9313,7 @@ function proformaModal(B){
    <div id="pfL"></div>
    <div class="pfg"><label>Deposit received<input id="pfDep" class="n" inputmode="decimal" value="${m2(dep0)}"></label><label>Amount owed (${esc(cur)})<input id="pfOw" class="n" readonly></label></div>
    <div class="pfg"><label>Bank<input id="pfBk" value="${esc(pb.bank||'')}"></label><label>Account name<input id="pfAn" value="${esc(pb.name||'')}"></label></div>
-   <div class="pfg"><label>Account no.<input id="pfAc" value="${esc(pb.no||'')}"></label><label>QR code<span class="pfqr"><label class="mpb" for="pfQf">${nfi('upload')}Add picture</label><input type="file" id="pfQf" accept="image/*" hidden><img id="pfQ" alt="" ${qr?`src="${qr}"`:'hidden'}></span></label></div>
+   <div class="pfg"><label>Account no.<input id="pfAc" value="${esc(pb.no||'')}"></label><div class="pfqw"><span class="pflab">QR code</span><span class="pfqr"><label class="mpb" for="pfQf">${nfi('upload')}Add picture</label><input type="file" id="pfQf" accept="image/*" style="display:none"><img id="pfQ" alt="" ${qr?`src="${qr}"`:'hidden'}></span></div></div>
    <label class="pfn">Note (optional)<textarea id="pfN" rows="2" placeholder="Extra sentence for the letter"></textarea></label>
    <div class="err" id="pfE"></div>
    <div class="wfoot"><span class="fsp"></span><button type="button" class="wsave" id="pfP">${nfi('print')}Print</button><button type="button" class="wcancel" id="pfX">${nfi('x')}Cancel</button></div>`;
