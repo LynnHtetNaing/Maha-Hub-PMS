@@ -8293,8 +8293,7 @@ VIEWS['inq.history']=el=>{
   const q=BHq.q.trim().toLowerCase();
   const list=all.filter(b=>{if(!q)return true;const r=resOf(b),g=G(b.guestId);const hay=BHq.by==='rsvn'?r.no:BHq.by==='room'?(b.room||''):gName(g);return String(hay).toLowerCase().includes(q)});
   el.innerHTML=pageHead('Booking History',`<label class="ufl">Search by <select id="bhBy"><option value="guest" ${BHq.by==='guest'?'selected':''}>Guest</option><option value="rsvn" ${BHq.by==='rsvn'?'selected':''}>RSVN#</option><option value="room" ${BHq.by==='room'?'selected':''}>Room</option></select></label><label class="ufl">Find <input id="bhq" class="ufq" value="${esc(BHq.q)}" placeholder="Type here"></label><button class="btn gold" id="bhGo">${ic('search',16)} Search</button>`,'under')+`<div class="panel scroll"><table class="grid cpct"><tr><th>RSVN#</th><th>Guest</th><th>Room</th><th>Arrival</th><th>Departure</th><th class="n">Nts</th><th>Company / Travel agent</th><th class="n">Total charges</th><th></th></tr>
-  ${list.map(b=>{const r=resOf(b);return `<tr class="co-row"><td>${r.no}</td><td>${esc(gName(G(b.guestId)))}</td><td>${esc(b.room)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td class="n">${nights(b)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td class="n">${m2(charges(b))}</td><td>${stBadge(b)} <button class="btn sm ghost" data-fol="${b.id}">Folio</button></td></tr>`}).join('')||'<tr><td colspan="9" class="empty">No checked-out bookings yet.</td></tr>'}</table></div>`;
-  $$('[data-fol]',el).forEach(b=>b.onclick=()=>go('bill.open',b.dataset.fol));
+  ${list.map(b=>{const r=resOf(b);return `<tr class="co-row"><td>${r.no}</td><td>${esc(gName(G(b.guestId)))}</td><td>${esc(b.room)}</td><td>${fd(b.arr)}</td><td>${fd(b.dep)}</td><td class="n">${nights(b)}</td><td>${esc(coTag(CO(r.companyId)))}</td><td class="n">${m2(charges(b))}</td><td>${stBadge(b)}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">No checked-out bookings yet.</td></tr>'}</table></div>`;
   $('#bhGo',el).onclick=()=>{BHq.by=$('#bhBy',el).value;BHq.q=$('#bhq',el).value;render()};
   $('#bhq',el).addEventListener('keydown',e=>{if(e.key==='Enter')$('#bhGo',el).click()});
 };
@@ -9299,7 +9298,7 @@ function proformaModal(B){
   const r=resOf(B),g=G(B.guestId),cur=bCur(B),pb=H.set.pfBank||{};
   const nn=nights(B),roomTot=r2(sum(dates(B.arr,B.dep),d=>+B.nightly[d]||0)),dep0=r2(sum(resDeps(B),l=>Math.abs(l.amt)));
   let L=[{d:'Room, '+nn+' night'+(nn===1?'':'s'),a:roomTot}],mode='detail',qr=pb.qr||'';
-  const m=modal('Proforma invoice','<div id="pfB"></div>',{w:560,cls:'pfmodal'});
+  const m=modal('Proforma invoice','<div id="pfB"></div>',{w:660,cls:'pfmodal'});
   const owed=()=>r2(sum(L,x=>pfNum(x.a))-pfNum($('#pfDep',m).value));
   const upd=()=>{$('#pfOw',m).value=m2(owed())};
   const paintL=()=>{$('#pfL',m).innerHTML='<table class="pft2"><tr><th>Description</th><th class="n">Amount</th><th></th></tr>'+L.map((x,i)=>`<tr><td><input data-pd="${i}" value="${esc(x.d)}"></td><td><input class="n" data-pa="${i}" inputmode="decimal" value="${x.a?m2(x.a):''}"></td><td><button type="button" class="mprm" data-px="${i}" title="Remove this line">${nfi('x')}</button></td></tr>`).join('')+`<tr><td colspan="3"><button type="button" class="mpb" id="pfAdd">${nfi('plus')}Add a line</button></td></tr></table>`;
@@ -9313,7 +9312,7 @@ function proformaModal(B){
    <div id="pfL"></div>
    <div class="pfg"><label>Deposit received<input id="pfDep" class="n" inputmode="decimal" value="${m2(dep0)}"></label><label>Amount owed (${esc(cur)})<input id="pfOw" class="n" readonly></label></div>
    <div class="pfg"><label>Bank<input id="pfBk" value="${esc(pb.bank||'')}"></label><label>Account name<input id="pfAn" value="${esc(pb.name||'')}"></label></div>
-   <div class="pfg"><label>Account no.<input id="pfAc" value="${esc(pb.no||'')}"></label><label>QR code<span class="pfqr"><label class="mpb" for="pfQf">${nfi('upload')}Add picture</label><input type="file" id="pfQf" accept="image/*" hidden><img id="pfQ" alt="" ${qr?`src="${qr}"`:'hidden'}></span></label></div>
+   <div class="pfg"><label>Account no.<input id="pfAc" value="${esc(pb.no||'')}"></label><div class="pfqw"><span class="pflab">QR code</span><span class="pfqr"><label class="mpb" for="pfQf">${nfi('upload')}Add picture</label><input type="file" id="pfQf" accept="image/*" style="display:none"><img id="pfQ" alt="" ${qr?`src="${qr}"`:'hidden'}></span></div></div>
    <label class="pfn">Note (optional)<textarea id="pfN" rows="2" placeholder="Extra sentence for the letter"></textarea></label>
    <div class="err" id="pfE"></div>
    <div class="wfoot"><span class="fsp"></span><button type="button" class="wsave" id="pfP">${nfi('print')}Print</button><button type="button" class="wcancel" id="pfX">${nfi('x')}Cancel</button></div>`;
