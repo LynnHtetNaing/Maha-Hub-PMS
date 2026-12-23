@@ -9,6 +9,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('company / agent mode lists every company and shows Tax ID, address, commission, email / phone', src.includes('<select id="bsCo">') && src.includes('Commission rate %') && src.includes('<label>Tax ID</label>'));
   T('the calendar button is as tall as its box', src.includes('.bsmodal .dpk{display:flex;align-items:stretch;width:100%}'));
   T('Additional charge is a button on the Reservation Detail toolbar with its own icon, and no longer on the Billing page', src.includes("tbR('aAC','calendar-plus'") && src.includes("q('#aAC').onclick=()=>additionalCharge(B,reopen)") && src.includes('"calendar-plus":') && !src.includes("tbF('fAC'"));
+  T('Additional charge drop-down lists only the 32 approved extra-charge codes', src.includes("const ACX=['104','110','120','109','150','140','141'") && src.includes("'462','722'];"));
   const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
   const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
   const a = createApp(makeEnv());

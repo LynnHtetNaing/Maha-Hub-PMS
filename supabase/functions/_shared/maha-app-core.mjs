@@ -8728,7 +8728,8 @@ function bsMarks(B){let h='';(B.bsetup||[]).filter(x=>x.on!==false&&x.mode==='ro
 function additionalCharge(B,after){
   const g=G(B.guestId),r=resOf(B);const lastNight=addD(B.dep,-1);
   const m=modal('Additional charge','<div id="acB"></div>',{w:1040,cls:'acmodal'});const q=x=>m.querySelector(x);m._wrap._onclose=()=>after&&after();
-  const codes=()=>TCODES.filter(c=>c.type==='c'&&!c.auto&&!c.hidden&&!codeClosed(c)&&c.code!=='100');
+  const ACX=['104','110','120','109','150','140','141','320','321','322','323','324','405','406','407','408','720','344','461','702','402','421','460','520','521','526','528','701','730','490','462','722'];
+  const codes=()=>ACX.map(k=>TCODES.find(c=>c.code===k)).filter(c=>c&&c.type==='c'&&!c.hidden&&!codeClosed(c));
   const blank=()=>({code:'',desc:'',type:'every1',amt:0,pax:0,paxch:0,from:B.arr>H.set.bd?B.arr:H.set.bd,to:lastNight,folio:1});
   let D=blank(),edit=null;
   const paint=()=>{const list=B.extras||[];
