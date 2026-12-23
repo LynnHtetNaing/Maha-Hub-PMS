@@ -64,7 +64,7 @@ T('a deposit that was already corrected keeps all its lines (nothing is lost)', 
 /* the names on the screens: the Billing / Folio keeps ADVANCE PAYMENT; only a reservation deposit is called Reservation Deposit */
 T('the folio toolbar button is still Advance payment', /tbF\('fAdv','wallet','Advance payment/.test(src));
 T('the window of an in-house advance is titled Advance Payment, a reservation deposit Reservation Deposit', /modal\(adv\?\(deposit\?'Reservation Deposit':'Advance Payment'\):\(noBill0\?'Refund':'Payment'\)/.test(src));
-T('its button says Post advance payment for an advance and Post deposit for a deposit', /adv\?\(deposit\?'Post deposit':'Post advance payment'\):'Post payment'/.test(src));
+T('its button says Post advance payment for an advance and Post deposit for a deposit', /adv\?\(deposit\?'Post deposit':'Post advance payment'\):multi\?/.test(src));
 T('the reservation page icon is the $ Reservation Deposit', /tbR\('aDep','dollar',resDeps\(B\)\.length\?\(\['confirmed','tentative'\]\.includes\(B\.status\)\?'Reservation deposits \(see, add, correct, refund\)':'Reservation deposits \(see, print, correct, refund\)'\):'Reservation Deposit'/.test(src));
 T('once checked in, a reservation that already has a deposit still shows the $ Deposit button (to view and reprint it), but Add more deposit stays disabled so a new one cannot be taken after arrival', /\$\('#dpAdd',m\)\.onclick=\(\)=>\{closeModal\(m\);payModal\(B,after,1,'adv'\)\};/.test(src) && /id="dpAdd" \$\{can\('pay'\)&&\['confirmed','tentative'\]\.includes\(B\.status\)\?'':'disabled'\}/.test(src));
 
