@@ -12,6 +12,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('Additional charge drop-down lists only the 32 approved extra-charge codes', src.includes("const ACX=['104','110','120','109','150','140','141'") && src.includes("'462','722'];"));
   T('after Close Day the stay can still change Pax, Meal, Remark, Services, ETA / ETD, flights and contact details', src.includes("['dep','rate','roomType','room','rateCode','pax','soft','contact']") && src.includes("setI('adults',Math.max(1,+q('#bAd').value||1))"));
   T('Billing Set Up folio tabs have a dark-mode look', src.includes('html[data-mode=dark] .bsmodal .bstab{'));
+  T('Notices window: + new, − delete selected, pencil edit selected; Comment has the seven Alert-when rows; Flag is sent to a searched user', src.includes('id="nfAdd"') && src.includes('id="nfDel"') && src.includes('id="nfEd"') && src.includes('Guest inquiry') && src.includes('Search a user') && src.includes('n.toUser===user().id'));
   const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
   const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
   const a = createApp(makeEnv());

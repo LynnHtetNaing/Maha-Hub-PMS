@@ -7125,14 +7125,14 @@ const pax=B=>`${B.adults}/${B.children}`;
 
 /* ---------- notifications (Section 10) ---------- */
 function notifsFor(res,section){if(!res||!res.notifs)return [];const s=curShift(),key=user().id+'|'+(s?s.id:'');
-  return res.notifs.filter(n=>!n.done&&(n.sections.includes('All')||n.sections.includes(section))&&!n.seen[key+'|'+section])}
+  return res.notifs.filter(n=>!n.done&&(!n.toUser||n.toUser===user().id)&&(n.sections.includes('All')||n.sections.includes(section))&&!n.seen[key+'|'+section])}
 /* Notices drop down from the top (as in OneHotel). They show EVERY time the screen is opened, refreshed or searched again, and stay until closed (X hides it for this visit only). "Done" hides it for good. */
 let noteGone={},noteLastK='';
 function noteGoReset(v,arg){const k=String(v)+'|'+(arg&&arg.id?arg.id:arg);if(k!==noteLastK||window.__noteFresh){noteLastK=k;noteGone={};const c=document.getElementById('ohNotes');if(c)c.innerHTML=''}window.__noteFresh=false}
 function noteBox(){let c=document.getElementById('ohNotes');if(!c){c=document.createElement('div');c.id='ohNotes';document.body.appendChild(c)}return c}
 function showNotifs(res,section,opt){
   if(!res||!res.notifs)return;const c=noteBox();
-  const list=res.notifs.filter(n=>!n.done&&(n.sections.includes('All')||n.sections.includes(section))&&!noteGone[res.no+'|'+section+'|'+n.id]);
+  const list=res.notifs.filter(n=>!n.done&&(!n.toUser||n.toUser===user().id)&&(n.sections.includes('All')||n.sections.includes(section))&&!noteGone[res.no+'|'+section+'|'+n.id]);
   list.forEach(n=>{const key=res.no+'|'+section+'|'+n.id;if(c.querySelector('[data-k="'+key+'"]'))return;
     const d=document.createElement('div');d.className='ohn';d.dataset.k=key;
     d.innerHTML='<span class="nb"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0"/></svg></span><div class="nt"><div class="nf">'+(opt&&opt.room?'Room '+esc(opt.room)+' &middot; ':'')+esc(n.from||n.by||'')+' &middot; '+esc(fdt(n.at))+'</div><div class="nx">'+esc(n.text)+'</div>'+(can('notif')?'<button type="button" class="nd">Done</button>':'')+'</div><button type="button" class="nc" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
@@ -7142,7 +7142,7 @@ function showNotifs(res,section,opt){
     c.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')))})}
 /* Check-in / Check-out: the notice shows when the button is pressed, and the action goes on only after every notice is closed or marked Done */
 function noticeGate(res,section){
-  const pend=((res&&res.notifs)||[]).filter(n=>!n.done&&(n.sections.includes('All')||n.sections.includes(section))&&!noteGone[res.no+'|'+section+'|'+n.id]);
+  const pend=((res&&res.notifs)||[]).filter(n=>!n.done&&(!n.toUser||n.toUser===user().id)&&(n.sections.includes('All')||n.sections.includes(section))&&!noteGone[res.no+'|'+section+'|'+n.id]);
   if(!pend.length)return false;
   showNotifs(res,section);toast('Read the notice first: close it or press Done, then '+(section==='Check-in'?'check in':'check out')+' again.');return true}
 /* Housekeeping screens: notices ticked Housekeeping (or All) of the guests who are in house, with the room number */
@@ -7150,37 +7150,55 @@ function showHkNotifs(){try{(H.reservations||[]).forEach(r=>{(r.bookings||[]).fi
 const NSECTIONS=['Reservation','Check-in','Front desk','Billing / Folio','Cashier','Housekeeping','Check-out','Guest inquiry','All'];
 const NKINDS=[['message','Message'],['comment','Comment'],['flag','Flag']],NFLAGTO=[['Front desk','Front desk'],['Housekeeping','Housekeeping'],['Cashier','Cashier']];
 const NALERTS=['Reservation','Check-in','Front desk','Housekeeping','Check-out','Cashier','Guest inquiry'];
-function notifForm(res){if(!need('notif'))return;let edit=null,kind='message';
+/* Notices window: Message / Comment / Flag. Toolbar: + new, - delete the selected one, pencil edit the selected one. From, Date and Time are filled in by the system. */
+const NFI={msg:'M3 6h18v12H3zM3 7l9 7l9 -7',cmt:'M4 5h16v11H11l-5 4v-4H4z',flag:'M5 21V4M5 4h11l-2 4l2 4H5',plus:'M12 5v14M5 12h14',minus:'M5 12h14',edit:'M4 20h4l10.5 -10.5a2.8 2.8 0 0 0 -4 -4L4 16zM13.5 6.5l4 4',save:'M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 4v4h-6v-4',x:'M6 6l12 12M18 6l-12 12',cal:'M4 5h16v16H4zM16 3v4M8 3v4M4 11h16',clock:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18zM12 7v5l3 2',find:'M10 4a6 6 0 1 0 0 12a6 6 0 0 0 0 -12zM15 15l5 5',ck:'M5 12l5 5l9 -10'};
+const nfi=(n,z)=>'<svg class="i" viewBox="0 0 24 24" width="'+(z||15)+'" height="'+(z||15)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+NFI[n]+'"/></svg>';
+const NALERT_OPTS=[['Reservation','Reservation change'],['Check-in','Check in'],['Front desk','Front desk change'],['Housekeeping','Housekeeping (show alert sign)'],['Check-out','Check out after show check out complete'],['Cashier','Cashier (show alert sign)'],['Guest inquiry','Guest inquiry']];
+function notifForm(res){if(!need('notif'))return;let sel=null,mode='new',kind='message',toId='';
   const kindOf=n=>n.kind||'message',kName=k=>(NKINDS.find(x=>x[0]===k)||NKINDS[0])[1];
-  const row=n=>'<tr class="'+(n.done?'done':'')+'"><td>'+esc(fd(new Date(n.at).toISOString().slice(0,10)))+'</td><td>'+esc(new Date(n.at).toTimeString().slice(0,5))+'</td><td>'+esc(n.from||'')+'</td><td>'+esc(n.text)+(kindOf(n)==='flag'&&n.to?' <span class="muted">&rarr; '+esc(n.to)+'</span>':'')+'</td><td>'+esc(n.sections.join(', '))+(n.done?' &middot; done by '+esc(n.done.user):'')+'</td><td class="nact"><button class="btn sm ghost" data-ned="'+n.id+'">Edit</button> <button class="btn sm ghost" data-ndl="'+n.id+'">Delete</button></td></tr>';
-  const m=modal('Notifications','<div class="ttabs nftabs">'+NKINDS.map(k=>'<button type="button" data-nk="'+k[0]+'" class="'+(k[0]==='message'?'on':'')+'">'+k[1]+'</button>').join('')+'</div>'+
-   '<div class="hrow nfhead">'+fld('Date','<input id="nfDate" disabled>')+fld('Time','<input id="nfTime" disabled>')+fld('From','<input id="nfFrom" disabled>')+'<span id="nfToW">'+fld('To','<select id="nfTo">'+NFLAGTO.map(x=>'<option>'+x[1]+'</option>').join('')+'</select>')+'</span></div>'+
-   '<div class="form1">'+fld('<span id="nfTL">Message</span>','<textarea id="nfText" rows="3" autofocus></textarea>')+
-   '<div class="f" id="nfAlertW"><span>Alert when</span><div class="chks nfg">'+NALERTS.map(s=>'<label class="chk"><input type="checkbox" value="'+s+'" '+(s==='Reservation'?'checked':'')+'> <span>'+s+'</span></label>').join('')+'<label class="chk nfall"><input type="checkbox" value="All"> <span>All</span></label></div></div>'+
-   '<div class="btns nfbtns"><button class="btn gold" id="nfSave">Save</button><button class="btn ghost" id="nfX">Cancel</button></div></div><div id="nfList"></div>',{w:760});
-  const clock=()=>{const d=new Date();$('#nfDate',m).value=fd(d.toISOString().slice(0,10));$('#nfTime',m).value=d.toTimeString().slice(0,5);$('#nfFrom',m).value=user().name||''};
-  const tab=k=>{kind=k;edit=null;$$('.nftabs button',m).forEach(b=>b.classList.toggle('on',b.dataset.nk===k));
-    $('#nfAlertW',m).hidden=k!=='comment';$('#nfToW',m).hidden=k!=='flag';$('#nfTL',m).textContent=k==='flag'?'Flag detail':kName(k);
-    $('#nfText',m).value='';$('#nfSave',m).textContent='Save';clock();paint()};
-  const paint=()=>{const L=$('#nfList',m),own=res.notifs.filter(n=>kindOf(n)===kind);
-    L.innerHTML=own.length?'<h3 class="mt">'+kName(kind)+'s</h3><table class="grid nftbl"><tr><th>Date</th><th>Time</th><th>From</th><th>'+(kind==='flag'?'Flag detail':kName(kind))+'</th><th>Shown in</th><th></th></tr>'+own.map(row).join('')+'</table>':'';
-    $$('[data-ned]',L).forEach(b=>b.onclick=()=>{const n=res.notifs.find(x=>x.id===b.dataset.ned);if(!n)return;edit=n;$('#nfText',m).value=n.text;
-      if(kind==='comment')$$('.chks input',m).forEach(c=>c.checked=n.sections.includes('All')?c.value==='All':n.sections.includes(c.value));
-      if(kind==='flag'&&n.to)$('#nfTo',m).value=n.to;$('#nfSave',m).textContent='Save changes';$('#nfText',m).focus()});
-    $$('[data-ndl]',L).forEach(b=>b.onclick=async()=>{if(!await dlgConfirm('Delete this notice?'))return;const i=res.notifs.findIndex(x=>x.id===b.dataset.ndl);if(i<0)return;res.notifs.splice(i,1);if(edit&&edit.id===b.dataset.ndl){edit=null;$('#nfText',m).value='';$('#nfSave',m).textContent='Save'}log('Notification deleted on RSVN '+res.no);saveDB();paint();toast('Notice deleted')})};
-  $$('.nftabs button',m).forEach(b=>b.onclick=()=>tab(b.dataset.nk));
-  $('.chks',m).addEventListener('change',e=>{const c=e.target;if(c.value==='All'&&c.checked)$$('.chks input',m).forEach(x=>{if(x!==c)x.checked=false});else if(c.checked){const al=$('.chks input[value=All]',m);if(al)al.checked=false}});
-  tab('message');
-  $('#nfX',m).onclick=()=>closeModal(m);
+  const staff=()=>(H.users||[]).map(u=>({id:u.id,name:u.username||u.name||'',role:u.position||u.role||''}));
+  const nameOfId=id=>{const u=staff().find(x=>x.id===id);return u?u.name:''};
+  const showIn=n=>{if(kindOf(n)==='flag')return n.toUser?nameOfId(n.toUser)||n.toName||'':(n.to||'');return (n.sections.includes('All')?'All':NALERT_OPTS.filter(o=>n.sections.includes(o[0])).map(o=>o[1].replace(/ \(.*$/,'').replace(/ after show.*$/,'')).join(', '))};
+  const row=n=>'<tr class="nfr '+(sel&&sel.id===n.id?'sel':'')+(n.done?' done':'')+'" data-nid="'+n.id+'"><td>'+esc(fd(new Date(n.at).toISOString().slice(0,10)))+'</td><td>'+esc(new Date(n.at).toTimeString().slice(0,5))+'</td><td>'+esc(n.from||'')+'</td><td>'+esc(n.text)+'</td><td>'+esc(showIn(n))+(n.done?' &middot; done by '+esc(n.done.user):'')+'</td></tr>';
+  const tabBtn=(k,ic0)=>'<button type="button" data-nk="'+k+'" class="'+(k==='message'?'on':'')+'">'+nfi(ic0)+kName(k)+'</button>';
+  const m=modal('Message / Comment / Flag','<div class="nfm"><div class="nftabs">'+tabBtn('message','msg')+tabBtn('comment','cmt')+tabBtn('flag','flag')+'</div>'+
+   '<div class="nfbar"><button type="button" class="nfib" id="nfAdd" title="New">'+nfi('plus')+'</button><button type="button" class="nfib" id="nfDel" title="Delete the selected one" disabled>'+nfi('minus')+'</button><button type="button" class="nfib" id="nfEd" title="Edit the selected one" disabled>'+nfi('edit')+'</button><span class="nft" id="nfMode"></span></div>'+
+   '<div class="nfent"><h4>Entry data</h4><div class="nfeb">'+
+   '<div id="nfStd"><div class="nfrow"><label>Date</label><span class="nfico"><input id="nfDate" disabled>'+nfi('cal')+'</span></div><div class="nfrow"><label>Time</label><span class="nfico"><input id="nfTime" disabled>'+nfi('clock')+'</span></div><div class="nfrow"><label>From</label><input id="nfFrom" disabled></div></div>'+
+   '<div id="nfFl" hidden><div class="nftwo"><div class="nfrow"><label>Date</label><span class="nfico"><input id="nfDate2" disabled>'+nfi('cal')+'</span></div><div class="nfrow"><label>Time</label><span class="nfico"><input id="nfTime2" disabled>'+nfi('clock')+'</span></div></div>'+
+   '<div class="nftwo"><div class="nfrow"><label>From</label><input id="nfFrom2" disabled></div><div class="nfrow"><label>To</label><span class="nfico"><input id="nfTo" autocomplete="off" placeholder="Search a user">'+nfi('find')+'<div class="nfsug" id="nfSug" hidden></div></span></div></div></div>'+
+   '<div class="nfrow"><label id="nfTL">Message</label><textarea id="nfText" rows="3"></textarea></div>'+
+   '<div class="nfrow" id="nfAlertW" hidden><label>Alert when</label><div class="nfalv">'+NALERT_OPTS.map(o=>'<label><input type="checkbox" value="'+o[0]+'"><b>'+nfi('ck')+'</b><span>'+o[1]+'</span></label>').join('')+'</div></div>'+
+   '<div class="nfacts"><button type="button" class="nfsave" id="nfSave">'+nfi('save')+'Save</button><button type="button" class="nfcan" id="nfX">'+nfi('x')+'Cancel</button></div></div></div>'+
+   '<div class="panel nfpan"><table class="nftbl"><thead><tr><th>Date</th><th>Time</th><th>From</th><th id="nfH1">Message</th><th id="nfH2">Shown in</th></tr></thead><tbody id="nfList"></tbody></table></div></div>',{w:860,cls:'nfmodal'});
+  const clock=()=>{const d=new Date(),dd=fd(d.toISOString().slice(0,10)),tt=d.toTimeString().slice(0,5),fr=user().name||'';['nfDate','nfDate2'].forEach(i=>$('#'+i,m).value=dd);['nfTime','nfTime2'].forEach(i=>$('#'+i,m).value=tt);['nfFrom','nfFrom2'].forEach(i=>$('#'+i,m).value=fr)};
+  const clearForm=()=>{$('#nfText',m).value='';$('#nfTo',m).value='';toId='';$$('.nfalv input',m).forEach(c=>c.checked=c.value==='Reservation')};
+  const reset=()=>{sel=null;mode='new';clearForm();clock();paint()};
+  const paint=()=>{const own=res.notifs.filter(n=>kindOf(n)===kind),fl=kind==='flag';
+    $('#nfStd',m).hidden=fl;$('#nfFl',m).hidden=!fl;$('#nfAlertW',m).hidden=kind!=='comment';$('#nfTL',m).textContent=fl?'Flag Detail':kName(kind);
+    $('#nfH1',m).textContent=fl?'Flag detail':kName(kind);$('#nfH2',m).textContent=fl?'To':'Shown in';
+    $('#nfList',m).innerHTML=own.length?own.map(row).join(''):'<tr><td colspan="5" class="empty">No '+kName(kind).toLowerCase()+'s yet.</td></tr>';
+    $$('.nfr',m).forEach(r=>r.onclick=()=>{sel=res.notifs.find(x=>x.id===r.dataset.nid)||null;mode='view';clearForm();clock();paint()});
+    $('#nfDel',m).disabled=!sel;$('#nfEd',m).disabled=!sel;$('#nfMode',m).textContent=mode==='edit'?'Editing the selected '+kName(kind).toLowerCase():mode==='view'?'Selected':'New'};
+  $$('.nftabs button',m).forEach(b=>b.onclick=()=>{kind=b.dataset.nk;$$('.nftabs button',m).forEach(x=>x.classList.toggle('on',x===b));reset()});
+  $('#nfAdd',m).onclick=reset;$('#nfX',m).onclick=reset;
+  $('#nfEd',m).onclick=()=>{if(!sel)return;mode='edit';$('#nfText',m).value=sel.text;
+    if(kind==='comment')$$('.nfalv input',m).forEach(c=>c.checked=sel.sections.includes('All')||sel.sections.includes(c.value));
+    if(kind==='flag'){toId=sel.toUser||'';$('#nfTo',m).value=sel.toUser?nameOfId(sel.toUser):(sel.to||'')}paint();$('#nfText',m).focus()};
+  $('#nfDel',m).onclick=async()=>{if(!sel)return;if(!await dlgConfirm('Delete this '+kName(kind).toLowerCase()+'?'))return;const i=res.notifs.findIndex(x=>x.id===sel.id);if(i<0)return;res.notifs.splice(i,1);log('Notification deleted on RSVN '+res.no);saveDB();reset();toast('Notice deleted')};
+  const sug=()=>{const q=$('#nfTo',m).value.trim().toLowerCase(),L=staff().filter(u=>(u.name+' '+u.role).toLowerCase().includes(q));$('#nfSug',m).innerHTML=L.map(u=>'<div data-u="'+esc(u.id)+'">'+esc(u.name)+'<small>'+esc(u.role)+'</small></div>').join('')||'<div>No user found</div>';$('#nfSug',m).hidden=false};
+  const to_=$('#nfTo',m);to_.onfocus=to_.onclick=sug;to_.oninput=()=>{toId='';sug()};to_.onblur=()=>setTimeout(()=>{const s2=$('#nfSug',m);if(s2)s2.hidden=true},150);
+  $('#nfSug',m).onmousedown=e=>{const d=e.target.closest('[data-u]');if(d){toId=d.dataset.u;to_.value=nameOfId(toId)}};
+  clearForm();clock();paint();
   $('#nfSave',m).onclick=()=>{const t=$('#nfText',m).value.trim();
     if(!t){toast('Write the '+(kind==='flag'?'flag detail':kName(kind).toLowerCase())+' first.');return}
-    let S,to=null;
-    if(kind==='comment'){const secs=$$('.chks input:checked',m).map(c=>c.value);if(!secs.length){toast('Choose at least one "Alert when".');return}S=secs.includes('All')?['All']:secs}
-    else if(kind==='flag'){to=$('#nfTo',m).value;S=[to]}
+    let S,to=null,toUser=null,toName=null;
+    if(kind==='comment'){const secs=$$('.nfalv input:checked',m).map(c=>c.value);if(!secs.length){toast('Choose at least one "Alert when".');return}S=secs}
+    else if(kind==='flag'){if(!toId){toast('Search and choose the user this flag is for.');return}toUser=toId;toName=nameOfId(toId);to=toName;S=['All']}
     else S=['Reservation','Check-in'];
-    if(edit){edit.text=t;edit.sections=S;edit.kind=kind;edit.to=to;edit.edited={at:Date.now(),by:user().name};log('Notification edited on RSVN '+res.no)}
-    else{res.notifs.push({id:uid(),kind,to,from:user().name,text:t,at:Date.now(),by:user().name,shift:curShift().name,sections:S,seen:{},done:null});log('Notification added to RSVN '+res.no)}
-    saveDB();const was=edit;edit=null;$('#nfText',m).value='';$('#nfSave',m).textContent='Save';paint();toast(was?'Notice updated':kName(kind)+' saved')}}
+    if(mode==='edit'&&sel){sel.text=t;sel.sections=S;sel.kind=kind;sel.to=to;sel.toUser=toUser;sel.toName=toName;sel.edited={at:Date.now(),by:user().name};log('Notification edited on RSVN '+res.no)}
+    else{res.notifs.push({id:uid(),kind,to,toUser,toName,from:user().name,text:t,at:Date.now(),by:user().name,shift:curShift().name,sections:S,seen:{},done:null});log('Notification added to RSVN '+res.no)}
+    saveDB();const was=mode==='edit';reset();toast(was?'Notice updated':kName(kind)+' saved')}}
 
 /* ---------- check-in / check-out ---------- */
 function roomIsVC(rm,exceptId){if(!rm||rm.dummy||rm.hk!=='clean')return false;const bd=H.set.bd;
