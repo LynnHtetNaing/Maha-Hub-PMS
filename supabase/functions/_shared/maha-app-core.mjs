@@ -8453,7 +8453,7 @@ ${(['confirmed','tentative'].includes(B.status)||resDeps(B).length)?tbR('aDep','
   $$('[data-bt]',box).forEach(t=>t.onclick=()=>reservationScreen(box,r,bookingById(t.dataset.bt),Object.assign({},o,{shareGid:t.dataset.sg||null})));
   const reopen=()=>{saveDB();reservationScreen(box,r,bookingById(B.id),o)};
   q('#gOpen').onclick=q('#aProf').onclick=()=>guestProfile(g.id,reopen);
-  if(q('#aShare'))q('#aShare').onclick=()=>sharersModal(B,reopen);
+  if(q('#aShare'))q('#aShare').onclick=()=>addSharer(B,reopen);   /* + Add Guest goes straight to the add-guest form */
   document.querySelectorAll('#view [data-sp]').forEach(b=>b.onclick=()=>guestProfile(b.dataset.sp,reopen));document.querySelectorAll('#view [data-sr]').forEach(b=>b.onclick=async()=>{if(await dlgConfirm('Remove '+gName(G(b.dataset.sr))+' from this room? The guest profile stays in the guest list.'))removeSharer(B,b.dataset.sr,reopen)});
   q('#aRate').onclick=()=>advanceRate(B,reopen);
   q('#aNotif').onclick=()=>notifForm(r);{const lg=q('#aLog');if(lg)lg.onclick=()=>resLogs(B)}
