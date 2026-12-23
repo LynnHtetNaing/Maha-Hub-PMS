@@ -8630,8 +8630,8 @@ function mealBind(q,p,adId,chId,rcId,B,canEdit){const g=k=>q('#'+p+k),num=e=>Mat
   g('AbC').addEventListener('input',()=>{q('#'+chId).value=num(g('AbC'));paint()});
   ['XA','XC','FA','FC'].forEach(k=>g(k).addEventListener('input',paint));sync(false)}
 function newReservation(el,pre,walkin,o){
-  const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:H.roomTypes[0].code;
-  const pg=!(o&&o.popup);let nrDirty=false;
+  const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:(walkin?H.roomTypes[0].code:'');
+  const pg=!(o&&o.popup);let nrDirty=false;const BL=walkin?'':'<option value=""></option>';   /* a normal reservation starts with these boxes empty: staff choose them */
   const dis_=(id,ic_,t,cls)=>`<button type="button" class="fbtn${cls||''}" id="${id}" title="${t}" aria-label="${t}" disabled>${tbi(ic_,18)}<span>${t}</span></button>`;
   el.innerHTML=(pg?pageHead(walkin?'Walk-In':'New Reservation'):'')+`<div class="rscreen${pg?'':' nres'}">
    ${pg?`<div class="toolbar rtbn"><button type="button" class="fbtn" id="nSave" title="Save reservation" aria-label="Save reservation">${tbi('device-floppy',18)}<span>Save</span></button>${dis_('aCI','login','Check in',' acc')}${dis_('aCan','x','Cancel',' dng')}${dis_('aMail','mail','Mail')}${dis_('aDep','cash','Deposit')}${dis_('aProf','user-circle','Guest profile')}${dis_('aRate','adjustments','Rate setup')}${dis_('aMore','chevron-down','More')}</div>`:''}
@@ -8643,9 +8643,9 @@ function newReservation(el,pre,walkin,o){
        ${fld('Hotel code',`<input value="${H.code}" disabled>`)}${fld('Booking type',`<select id="nBt">${opt('FD','FD (definite)')}${walkin?'':opt('FT','FT (tentative)')}</select>`)}
        ${fld('Arrival',`<input type="date" id="nA" value="${arr}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${dep}">`)}
        ${fld('Room nights',`<input id="nNts" disabled>`)}${fld('# of room',`<input value="1" disabled>`)}
-       ${fld('Adult# / Child#',`<div class="two"><input type="number" id="nAd" value="2" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}
-       ${fld('Room type',`<select id="nRt">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
-       ${fld('Rate code',`<select id="nRc">${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
+       ${fld('Adult# / Child#',`<div class="two"><input type="number" id="nAd" value="${walkin?2:''}" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}
+       ${fld('Room type',`<select id="nRt">${BL}${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
+       ${fld('Rate code',`<select id="nRc">${BL}${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,walkin?'RO':'')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
     ${fld('Room',`<select id="nRm"></select>`)}
      </div></div>
      <div class="pn"><div class="pnh orange">${ic('meal',15)} Meal</div><div class="pnb kv2">${fld('Meal type',`<input id="nMeal" disabled>`)}${mealGridHtml('n',{bA:0,bC:0,xA:0,xC:0,fA:0,fC:0,amt:0},false,true)}</div></div>
@@ -8653,13 +8653,13 @@ function newReservation(el,pre,walkin,o){
     <div class="rcol wide">
      <div class="pn"><div class="pnh blue">${ic('user',15)} Customer</div><div class="pnb g4">
        ${fld('Last name',`<input id="nL" autofocus>`)}${fld('First name',`<input id="nF">`)}
-       ${fld('Title',`<select id="nT">${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('VIP',`<label class="vipsw"><input type="checkbox" id="nVip"><i></i></label>`)}</div></div>
+       ${fld('Title',`<select id="nT">${BL}${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('VIP',`<label class="vipsw"><input type="checkbox" id="nVip"><i></i></label>`)}</div></div>
      <div class="pn"><div class="pnh lblue">${ic('chart',15)} Production</div><div class="pnb g4">
        ${fld('Market',`<select id="nMk">${MARKETS.map(x=>opt(x,x,walkin?'WIN':'FIT')).join('')}</select>`)}${fld('BK country',`<input id="nBkc" value="${esc(H.set.country.slice(0,3).toUpperCase())}">`)}
        ${fld('BK channel',`<select id="nChn">${CHANNELS.map(x=>opt(x,x,walkin?'WIN':'EML')).join('')}</select>`)}${fld('BK source',`<select id="nSrc">${SOURCES.map(x=>opt(x,x,walkin?'WALK-IN':'DIRECT')).join('')}</select>`)}
-       ${fld('Country',`<input id="nCty">`)}${fld('Nationality',`<input id="nN" value="${esc(H.set.nat)}" autocomplete="off">`)}
+       ${fld('Country',`<input id="nCty">`)}${fld('Nationality',`<input id="nN" value="${walkin?esc(H.set.nat):''}" autocomplete="off">`)}
        ${fld('Sales mgr.',`<select id="nSm">${SALES.map(x=>opt(x,x)).join('')}</select>`)}${fld('Guest type',`<input id="nGt">`)}
-       ${fld('Company / T/A',`<select id="nCo">${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'c6')).join('')}</select>`,'span2')}
+       ${fld('Company / T/A',`<select id="nCo">${BL}${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'')).join('')}</select>`,'span2')}
        ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}${fld('Bill name',`<input id="nBn">`)}
        ${fld('Bill address',`<input id="nBa">`,'span2')}${fld('Bill tax ID',`<input id="nBtx">`)}${fld('Bill branch',`<input id="nBbr">`)}
        ${fld('Passport',`<input id="nPass">`)}${fld('Member ID',`<input disabled>`)}${fld('Booker ID',`<input disabled value="0">`)}</div></div>
@@ -8709,6 +8709,7 @@ function newReservation(el,pre,walkin,o){
     const FULL=ruleOn(H,'requireFullNewReservation');
     if(FULL)[['nT','title'],['nSrc','booking source'],['nCo','company'],['nMk','market'],['nBt','booking type'],['nRc','rate code']].forEach(x=>{if(!q('#'+x[0]).value)mark(x[0],x[1])});
     if(!last)mark('nL','guest last name');
+    if(!walkin){if(!t)mark('nRt','room type');if(!rcd)mark('nRc','rate code');if(!q('#nCo').value)mark('nCo','company / T/A');if(!(+q('#nAd').value>=1))mark('nAd','adults (at least 1)')}
     if(!a)mark('nA','arrival date');
     if(!d||(a&&d<=a))mark('nD','departure (must be after arrival)');
     else if(a&&a<H.set.bd)mark('nA','arrival (cannot be before the business date)');
