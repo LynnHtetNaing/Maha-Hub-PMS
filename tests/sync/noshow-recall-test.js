@@ -41,5 +41,7 @@ let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + 
   T('Arrivals shows only guests not yet checked in, plus no-shows', !src.includes("['inhouse','out'].includes(b.status)&&b.arr>=sp.from&&b.arr<=sp.to") && !src.includes('data-ns="${b.id}'));
   T('Departures shows the guests due out for the chosen dates (in house), no Checked Out rows', !src.includes("const due=b.status==='inhouse'&&b.dep<=bd0,out=b.status==='out'") && src.includes("return b.status==='inhouse'})"));
   T('Departures: Due Out label only for today, later departures show a dash', src.includes("const depBadge=b=>(b.status==='inhouse'&&b.dep>bd0)?"));
+  T('Arrivals: No-Show Recall column only when the list has a no-show; no-shows get Assign and Recall but no Check in', src.includes("${hasNs?'<th class=\"c\">No-Show Recall</th>':''}") && src.includes("waiting(b)||b.status==='noshow'?") && src.includes("['confirmed','tentative','noshow'].includes(B.status)"));
+  T('a checked-in guest is simply In House (no separate Checked In label)', !src.includes("label:'Checked In'") && src.includes("return {k:'IH',cls:'ih',label:'In House'}"));
   process.exit(fails ? 1 : 0);
 })();
