@@ -5092,7 +5092,7 @@ const MENU=[
  {t:'Dashboard',flat:'fo.status',items:[['Dashboard','fo.status','','fn.inq.status']]},
  {t:'Profile',items:[['Guest Profile','profile.guests','profile','fn.profile.guests'],['Company / Agency','profile.companies','','fn.profile.companies'],['Rate Codes','profile.rates','','fn.profile.rates']]},
  {t:'Reservation',items:[['New Reservation','res.new','res.create','fn.res.new'],['Walk-In','res.walkin','res.create','fn.res.walkin'],['Reservations List','res.list','','fn.res.list'],['Group Reservation','res.group','res.create','fn.res.group'],['Advance Rate Setup','res.rate','rate','fn.res.rate']]},
- {t:'Front Office',items:[['Arrivals','fo.arrivals','','fn.fo.arrivals'],['Departures','fo.departures','','fn.fo.departures'],['In House','fo.inhouse','','fn.fo.inhouse'],['Room Grid','fo.grid','','fn.res.grid'],['Duty Roster','fo.roster','','fn.fo.roster']]},
+ {t:'Front Office',items:[['Arrivals','fo.arrivals','','fn.fo.arrivals'],['Departures','fo.departures','','fn.fo.departures'],['In House','fo.inhouse','','fn.fo.inhouse'],['Room Grid','fo.grid','','fn.res.grid'],['Duty Roster','fo.roster','','fn.fo.roster'],['Express Post','fo.express','','fn.fo.express']]},
  {t:'Billing / Folio',items:[['Folio','bill.folio','','fn.bill.folio'],['Folio Inquiry','bill.inquiry','','fn.bill.inquiry'],['Transaction Inquiry','bill.trans','','fn.bill.trans'],['City Ledger','bill.city','pay','fn.bill.city'],['Master Folio','bill.master','','fn.bill.master']]},
  {t:'Room Management',items:[['Housekeeping Status','rm.hkstatus','','fn.rm.hkstatus'],['Room Status','rm.roomstatus','roomstatus','fn.rm.roomstatus'],['HK Folio','rm.hkfolio','','fn.rm.hkfolio'],['Out of Order','rm.ooo','','fn.rm.ooo']]},
  {t:'Inquiry',items:[['Booking History','inq.history','','fn.inq.history'],['Forecast','inq.forecast','','fn.inq.forecast']]},
@@ -5909,7 +5909,7 @@ function mIc(n,cls){return '<svg class="mi'+(cls?' '+cls:'')+'" viewBox="0 0 24 
 const MG_ICON={'Dashboard':'board','Profile':'user','Reservation':'calplus','Front Office':'desk','Billing / Folio':'receipt','Room Management':'bed','Inquiry':'search','Close Day':'moon','Help':'help','Report':'chart','Setup':'gear','Provider':'gear','Property set-up':'building','Rates & profiles':'tag','People & access':'users','Finance & data':'db','Billing':'receipt',
  'Hotels':'building','PMS':'building','Channel Manager':'swap','CRM System':'users','Maha Pay':'wallet','Logs':'clip','System Settings':'gear','Whole system':'layers','Team & records':'users','Account':'user','Hotel':'building','Connections':'swap','Records':'clip','Hotel Setup':'building','Booking Engine':'search'};
 const MV_ICON={'profile.guests':'user','profile.companies':'building','profile.rates':'tag','res.new':'calplus','res.walkin':'login','res.list':'list','res.group':'users','res.rate':'sliders','fo.grid':'grid',
- 'fo.arrivals':'arrin','fo.departures':'arrout','fo.inhouse':'bed','fo.roster':'clip','bill.folio':'receipt','bill.inquiry':'filesearch','bill.trans':'swap','bill.city':'book','bill.master':'layers','set.approve':'check',
+ 'fo.arrivals':'arrin','fo.departures':'arrout','fo.inhouse':'bed','fo.roster':'clip','fo.express':'wand','bill.folio':'receipt','bill.inquiry':'filesearch','bill.trans':'swap','bill.city':'book','bill.master':'layers','set.approve':'check',
  'rm.hkstatus':'spark','rm.roomstatus':'grid','rm.hkfolio':'receipt','rm.ooo':'ban','fo.status':'board','inq.guest':'user','inq.history':'history','inq.forecast':'trend','cd.close':'moon','cd.shift':'clock','cd.petty':'wallet','cd.handover':'swap','help.home':'help',
  'set.hotel':'building','set.features':'sliders','set.users':'users','set.codes':'hash','set.rooms':'bed','ac.buy':'cart','set.backup':'db','prov.billing':'receipt','prov.nonvat':'receipt','sbill.subscription':'receipt','sbill.quotation':'clip','prov.exit':'login','prov.log':'history',
  /* Hotel Setup, one subtitle per section, and the rest of the Provider group inside a hotel */
@@ -7160,7 +7160,7 @@ const NSECTIONS=['Reservation','Check-in','Front desk','Billing / Folio','Cashie
 const NKINDS=[['message','Message'],['comment','Comment'],['flag','Flag']],NFLAGTO=[['Front desk','Front desk'],['Housekeeping','Housekeeping'],['Cashier','Cashier']];
 const NALERTS=['Reservation','Check-in','Front desk','Housekeeping','Check-out','Cashier','Guest inquiry'];
 /* Notices window: Message / Comment / Flag. Toolbar: + new, - delete the selected one, pencil edit the selected one. From, Date and Time are filled in by the system. */
-const NFI={layers:'M4 8l8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4',clear:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18zM5.6 5.6l12.8 12.8',help:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4 -1 .9 -1 1.7M12 17h.01',user:'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0 -8zM4 21a8 8 0 0 1 16 0',trash:'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7V4h6v3',msg:'M3 6h18v12H3zM3 7l9 7l9 -7',cmt:'M4 5h16v11H11l-5 4v-4H4z',flag:'M5 21V4M5 4h11l-2 4l2 4H5',plus:'M12 5v14M5 12h14',minus:'M5 12h14',edit:'M4 20h4l10.5 -10.5a2.8 2.8 0 0 0 -4 -4L4 16zM13.5 6.5l4 4',save:'M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 4v4h-6v-4',x:'M6 6l12 12M18 6l-12 12',cal:'M4 5h16v16H4zM16 3v4M8 3v4M4 11h16',clock:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18zM12 7v5l3 2',find:'M10 4a6 6 0 1 0 0 12a6 6 0 0 0 0 -12zM15 15l5 5',ck:'M5 12l5 5l9 -10'};
+const NFI={upload:'M12 16V4M7 9l5-5 5 5M5 20h14',print:'M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z',layers:'M4 8l8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4',clear:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18zM5.6 5.6l12.8 12.8',help:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4 -1 .9 -1 1.7M12 17h.01',user:'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0 -8zM4 21a8 8 0 0 1 16 0',trash:'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7V4h6v3',msg:'M3 6h18v12H3zM3 7l9 7l9 -7',cmt:'M4 5h16v11H11l-5 4v-4H4z',flag:'M5 21V4M5 4h11l-2 4l2 4H5',plus:'M12 5v14M5 12h14',minus:'M5 12h14',edit:'M4 20h4l10.5 -10.5a2.8 2.8 0 0 0 -4 -4L4 16zM13.5 6.5l4 4',save:'M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 4v4h-6v-4',x:'M6 6l12 12M18 6l-12 12',cal:'M4 5h16v16H4zM16 3v4M8 3v4M4 11h16',clock:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18zM12 7v5l3 2',find:'M10 4a6 6 0 1 0 0 12a6 6 0 0 0 0 -12zM15 15l5 5',ck:'M5 12l5 5l9 -10'};
 const nfi=(n,z)=>'<svg class="i" viewBox="0 0 24 24" width="'+(z||15)+'" height="'+(z||15)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+NFI[n]+'"/></svg>';
 const NALERT_OPTS=[['Reservation','Reservation change'],['Check-in','Check in'],['Front desk','Front desk change'],['Housekeeping','Housekeeping (show alert sign)'],['Check-out','Check out after show check out complete'],['Cashier','Cashier (show alert sign)'],['Guest inquiry','Guest inquiry']];
 function notifForm(res){if(!need('notif'))return;let sel=null,mode='new',kind='message',toId='';
@@ -8387,18 +8387,20 @@ function reservationScreen(box,r,B,o={}){
   const upcoming=dates(B.arr,B.dep).filter(d=>d>=H.set.bd);const dr=B.nightly[upcoming[0]||B.arr]||0;
   const rc=H.rateCodes.find(x=>x.code===B.rateCode)||{};
   const RB={};
-  const RICON={aAC:'calendar-plus',aSave:'device-floppy',aProf:'user-circle',aRate:'adjustments',aNotif:'message',aCopy:'copy',aAdd:'plus',aShare:'users',aDep:'cash',aRef:'arrow-back-up',aFol:'folder',aCI:'login',aCan:'x',aNS:'user-x',aRecall:'refresh',aReinst:'refresh',aBack:'arrow-left',aLog:'history',aMail:'mail'};
-  const RLAB={aAC:'Additional charge',aSave:'Save',aProf:'Guest profile',aRate:'Rate setup',aNotif:'Notices',aCopy:'Copy to new reservation',aAdd:'Add another room',aShare:'Add sharing guest',aDep:'Deposit',aRef:'Refund',aFol:'Open folio',aCI:'Check in',aCan:'Cancel',aNS:'Mark no-show',aRecall:'Recall no-show',aReinst:'Reinstate',aBack:'Check back in',aLog:'User logs',aMail:'Mail'};
+  const RICON={aAC:'calendar-plus',aSave:'device-floppy',aProf:'user-circle',aRate:'adjustments',aNotif:'message',aCopy:'copy',aAdd:'plus',aShare:'users',aDep:'cash',aRef:'arrow-back-up',aFol:'folder',aCI:'login',aCan:'x',aNS:'user-x',aRecall:'refresh',aReinst:'refresh',aBack:'arrow-left',aLog:'history',aMail:'mail',aPro:'file-text',aAllow:'lock',aPos:'wallet'};
+  const RLAB={aAC:'Additional charge',aSave:'Save',aProf:'Guest profile',aRate:'Rate setup',aNotif:'Notices',aCopy:'Copy to new reservation',aAdd:'Add another room',aShare:'Add sharing guest',aDep:'Deposit',aRef:'Refund',aFol:'Open folio',aCI:'Check in',aCan:'Cancel',aNS:'Mark no-show',aRecall:'Recall no-show',aReinst:'Reinstate',aBack:'Check back in',aLog:'User logs',aMail:'Mail',aPro:'Proforma invoice',aAllow:'Set Allow Posting',aPos:'POS charge limit'};
   const RCLS={aCI:' acc',aRef:' acc',aCan:' dng'};
   const tbR=(id,icon,title,dis)=>{RB[id]={title,dis};return ''};
   if(['confirmed','tentative'].includes(B.status)){tbR('aCan','x','Cancel booking',!can('res.cancel'));if(B.arr<=H.set.bd)tbR('aNS','log','Mark no-show',!can('res.cancel'))}
   if(B.status==='noshow'&&B.dep>H.set.bd)tbR('aRecall','x','Recall no-show',false);
   if(B.status==='cancelled'&&!closedBooking(B)&&B.dep>H.set.bd)tbR('aReinst','x','Reinstate',false);
   if(canCheckBack(B))tbR('aBack','left','Check back in (Auto)',false);
+  if(['confirmed','tentative','inhouse'].includes(B.status)&&!closedBooking(B))tbR('aPro','file-text','Proforma invoice: type the lines and print a letter',!can('print'));
+  if(['confirmed','inhouse'].includes(B.status)&&!closedBooking(B)){tbR('aAllow','lock','Set Allow Posting',!can('post'));tbR('aPos','wallet','POS charge limit',!can('post'))}
   const RTB=()=>{void `${tbR('aSave','save','Save changes',!(canEd||GE))}${tbR('aMail','mail','Send the booking confirmation by mail',!can('print'))}${tbR('aProf','idc','Guest profile')}${tbR('aRate','cal','Advance rate setup')}${['confirmed','inhouse'].includes(B.status)?tbR('aAC','calendar-plus','Additional charge: posted by itself at Close Day with the room night',closedBooking(B)||!can('post')||mode!=='full'&&mode!=='restricted'):''}${tbR('aNotif','message','Notices of this reservation')}${tbR('aLog','log','User logs of this reservation: who created it and what was changed')}${tbR('aCopy','copy','Copy to new reservation (extension)',!can('res.create'))}
 ${(['confirmed','tentative'].includes(B.status)||resDeps(B).length)?tbR('aDep','dollar',resDeps(B).length?(['confirmed','tentative'].includes(B.status)?'Reservation deposits (see, add, correct, refund)':'Reservation deposits (see, print, correct, refund)'):'Reservation Deposit',!can('pay')&&!resDeps(B).length):''}${['confirmed','tentative','cancelled','noshow'].includes(B.status)&&psPaid(B)>0.004?tbR('aRef','pay','Payment / Refund. Give money back, for example when the guest cancels',false):''}${B.status==='out'?tbR('aFol','folder','Open folio'):''}`;
    const bt=(id,menu)=>{const x=RB[id];if(!x)return '';return `<button type="button" class="${menu?'fmi':'fbtn'}${menu?'':(RCLS[id]||'')}" id="${id}" title="${esc(x.title)}" aria-label="${esc(x.title)}" ${x.dis?'disabled':''}>${tbi(RICON[id]||'plus',menu?17:18)}<span>${esc(RLAB[id]||x.title)}</span></button>`};
-   const main=['aSave','aRef','aReinst','aRecall','aFol','aMail','aDep','aProf','aRate','aAC','aNotif'].map(k=>bt(k,false)).join(''),more=['aLog','aCopy','aNS','aCan','aBack'].map(k=>bt(k,true)).join('');
+   const main=['aSave','aRef','aReinst','aRecall','aFol','aMail','aDep','aProf','aRate','aAC','aNotif'].map(k=>bt(k,false)).join(''),more=['aLog','aCopy','aPro','aAllow','aPos','aNS','aCan','aBack'].map(k=>bt(k,true)).join('');
    return `<div class="toolbar rtbn">${main}<span class="fmore"><button type="button" class="fbtn" id="rMoreB" aria-haspopup="menu" aria-expanded="false"><span>More</span>${tbi('chevron-down',16)}</button><div class="fmm" id="rMoreM" role="menu" hidden>${more}</div></span>${user().isProv?'<button class="btn sm red" id="aPDel">Provider: delete booking</button>':''}<span class="fsp"></span>${stBadge(B)}</div>`};
   const lockNote=mode==='closed'&&!(B.status==='noshow'&&B.dep>H.set.bd)?`<div class="lockbar">This booking was closed by Close Day on ${fd(B.statusDate)}. Billing, dates and rates are final; only the provider can amend it. Guest details can still be edited.</div>`:
     B.status==='noshow'?`<div class="lockbar">No-show recorded for business date ${fd(B.statusDate)}. It can be recalled until the departure date.</div>`:'';
@@ -8472,6 +8474,7 @@ Reason (kept in the amendment log):`);if(!why||!why.trim())return;
   if(q('#aRef'))q('#aRef').onclick=()=>payModal(B,reopen,1,'pay');
   if(q('#aDinv'))q('#aDinv').onclick=()=>{if(need('print'))printDeposit(B)};
   if(q('#aFol'))q('#aFol').onclick=()=>{const w=MODALS.find(x=>x.contains&&x.contains(box));if(w){w._onclose=null;closeModal(w)}go('bill.open',B.id)};   /* Open folio from the Reservation Detail pop-up: close the pop-up and land on the folio at the same time */
+  if(q('#aPro'))q('#aPro').onclick=()=>proformaModal(B);if(q('#aAllow'))q('#aAllow').onclick=()=>allowPostModal(B);if(q('#aPos'))q('#aPos').onclick=()=>posLimitModal(B);
   q('#aCopy').onclick=()=>{if(!need('res.create'))return;const nb=copyReservation(B);MODALS.slice().forEach(w=>{if(w.contains(box))closeModal(w)});NAVSTACK.length=0;VIEW='res.list';VARG=null;go('res.open',nb.id);toast('Copied to a new reservation. Choose the room and dates for the extension, then save.')};
   if(q('#aAdd'))q('#aAdd').onclick=()=>{if(!need('res.create'))return;const nb=newBooking(H,{guestId:B.guestId,type:B.type,arr:B.arr,dep:B.dep,rateCode:B.rateCode,market:B.market,channel:B.channel,source:B.source,salesMgr:B.salesMgr});curInherit(nb,B);r.bookings.push(nb);histB(nb,'Room added to reservation');log('Added room to RSVN '+r.no);reservationScreen(box,r,nb,o);saveDB()};
   if(q('#aCI'))q('#aCI').onclick=async()=>{if(await checkInUI(B))reopen()};
@@ -8744,7 +8747,7 @@ function newReservation(el,pre,walkin,o){
     if(!walkin)autoConfirmMail(B);
     if(o&&o.saved&&!walkin){o.saved(B,r,depN);return}
     nrDirty=false;window.onbeforeunload=null;
-    {const ld=document.createElement('div');ld.className='nrload';ld.innerHTML='<i></i><span>Saving</span>';el.appendChild(ld);setTimeout(()=>{toast(`Reservation ${r.no} created`);go('res.open',B.id)},700)}};   /* check-in is a separate step (reservation page or Room Grid) */
+    {const ld=document.createElement('div');ld.className='nrload';ld.innerHTML='<i></i><span>Saving</span>';el.appendChild(ld);setTimeout(()=>{go('res.open',B.id)},700)}};   /* check-in is a separate step (reservation page or Room Grid) */
     /* a deposit is checked BEFORE anything is saved, so the reservation is never saved without the deposit the staff typed */
     if(depN>0){if(!can('pay')){toast('You cannot take a deposit because payment is locked for your account.');return}
       if(curShift()&&curShift().noShift)noShiftGate('payment',finish);else finish(null)}else finish(null)};
@@ -8876,7 +8879,7 @@ function advanceRate(B,after){
     $$('[data-rc]',m).forEach(b=>b.onclick=()=>{const code=b.dataset.rc;
       if(sel){const e=getEd(sel);e.code=code;if(e.cur===bCur(B))e.amt=amountFor(B,code,sel);ed=e;paint();return}
       pick=pick===code?null:code;paint()});
-    $('#arHelp',m).onclick=()=>toast('Click a night (today or later) to change its amount, or click another rate code on the left to change its code. Save applies it. The wand gives a picked code to every night you can still change.');
+    $('#arHelp',m).onclick=()=>dlgAlert('Click a night (today or later) to change its amount, or click another rate code on the left to change its code. Save applies it. The wand gives a picked code to every night you can still change.','Help');
     $('#arApply',m).onclick=()=>{if(!guard())return;if(!pick){toast('Click a rate code on the left first.');return}const ns=stay.filter(editable);if(!ns.length){toast('No night can be changed.');return}
       ns.forEach(d=>setNightCode(B,d,pick,amountFor(B,pick,d)));histB(B,'Rate code '+pick+' applied to '+ns.length+' night(s)');log('Advance rate code '+pick+' RSVN '+resOf(B).no,B.id);saveDB();pick=null;sel=null;ed=null;paint();toast('Rate code applied to '+ns.length+' night(s)')};
     $('#arCopy',m).onclick=()=>{if(!sel){toast('Click a night first.');return}if(!guard())return;const v=B.nightly[sel],c=codeOn(B,sel),fx=nightFxOn(B,sel)?{cur:B.nightFx[sel].cur,rate:B.nightFx[sel].rate}:null;stay.filter(d=>d>sel&&editable(d)).forEach(d=>setNightCode(B,d,c,v,fx));histB(B,'Rate '+m2(v)+' ('+c+') copied from '+fd(sel));log('Advance rate copy RSVN '+resOf(B).no,B.id);saveDB();ed=null;paint()};
@@ -8946,7 +8949,7 @@ function guestProfile(gid,after){
      '<div class="gqtabs gqbt">'+[['remark','Remark / Comments'],['visit','Visit info']].map(t=>'<button type="button" class="gqtab'+(btab===t[0]?' on':'')+'" data-bt2="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>'+
      '<div class="gqwide">'+bodyT[btab]+'</div><div class="err" id="gpErr"></div>';
     $$('[data-mt]',m).forEach(b=>b.onclick=()=>{collect();tab=b.dataset.mt;paint()});$$('[data-bt2]',m).forEach(b=>b.onclick=()=>{collect();btab=b.dataset.bt2;paint()});
-    $('#gpX',m).onclick=()=>closeModal(m);$('#gpH',m).onclick=()=>toast('Edit the details and press Save. Every change is recorded with your shift. Cards come from the card payments at Billing / Folio.');$('#gpC',m).onclick=()=>toast(gName(v)+' · '+(v.phone||'no phone')+' · '+(v.email||'no email'));
+    $('#gpX',m).onclick=()=>closeModal(m);$('#gpH',m).onclick=()=>dlgAlert('Edit the details and press Save. Every change is recorded with your shift. Cards come from the card payments at Billing / Folio.','Help');$('#gpC',m).onclick=()=>toast(gName(v)+' · '+(v.phone||'no phone')+' · '+(v.email||'no email'));
     $('#gpReg',m).onclick=()=>{const b=stays.find(x=>['inhouse','confirmed','tentative'].includes(x.status))||stays[0];if(!b){toast('This guest has no booking.');return}if(need('print'))printRegCard(b)};
     if($('#gpP',m))$('#gpP',m).onclick=()=>{if(!E)return;collect();const dd=g._draft;dd.pdpa=!dd.pdpa;dd.pdpaLog=(dd.pdpaLog||[]).concat({at:Date.now(),user:user().name,v:dd.pdpa});paint()};
     if($('#gpF',m))$('#gpF',m).onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image(),rd=new FileReader();rd.onload=()=>{img.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,360/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);collect();g._draft.photo=c.toDataURL('image/jpeg',.7);paint()};img.src=rd.result};rd.readAsDataURL(f)};
@@ -9130,17 +9133,17 @@ function folioPane(el,id,onRe){
    /* a checked-out folio (Folio Inquiry, or a checked-out guest opened from Billing / Folio) has nothing left to post, pay, transfer, split, offset or lock -
       show only what still works, all on the outside as plain buttons, with no "More" to dig through */
    const simple=B.status==='out';
-   const IC2={fPost:'plus',fPay:'cash',fAdv:'wallet',fMove:'arrows-exchange',fInv:'printer',fDet:'file-text',fView:'plus',fRate:'adjustments',fBS:'arrows-exchange',fAC:'calendar-plus',fSplit:'arrows-split',fOff:'circle-minus',fReg:'id',fNot:'message',fLog:'history',fBack:'arrow-left',fCCI:'arrow-back-up',fOut:'logout'};
-   const LB={fPost:'Post',fPay:'Payment',fAdv:'Advance',fMove:'Transfer',fInv:'Print',fDet:'Detail',fView:'Add Folio',fRate:'Rate setup',fBS:'Billing Set Up',fAC:'Additional charge',fSplit:'Split selected line',fOff:'Offset selected line',fReg:'Registration card',fNot:'Notices',fLog:'User logs',fBack:'Check back in',fCCI:'Cancel check-in',fOut:'Check out'};
+   const IC2={fPost:'plus',fPay:'cash',fAdv:'wallet',fMove:'arrows-exchange',fInv:'printer',fDet:'file-text',fView:'plus',fRate:'adjustments',fBS:'arrows-exchange',fAC:'calendar-plus',fSplit:'arrows-split',fOff:'circle-minus',fReg:'id',fNot:'message',fLog:'history',fBack:'arrow-left',fCCI:'arrow-back-up',fOut:'logout',fAR:'calendar-plus'};
+   const LB={fPost:'Post',fPay:'Payment',fAdv:'Advance',fMove:'Transfer',fInv:'Print',fDet:'Detail',fView:'Add Folio',fRate:'Rate setup',fBS:'Billing Set Up',fAC:'Additional charge',fSplit:'Split selected line',fOff:'Offset selected line',fReg:'Registration card',fNot:'Notices',fLog:'User logs',fBack:'Check back in',fCCI:'Cancel check-in',fOut:'Check out',fAR:'Advance room post'};
    const tbF=(id,icon,title,dis,blocked)=>{const lk=id==='fLock',ic3=lk?(icon==='unlock'?'lock-open':'lock'):(IC2[id]||'plus'),lb=lk?(icon==='unlock'?'Unlock folio':'Lock folio'):(LB[id]||title);
     const main=['fPost','fPay','fAdv','fMove','fInv','fDet','fOut','fBack','fNot'].includes(id)||(simple&&['fLog'].includes(id));
     FB[id]=`<button type="button" class="${main?'fbtn'+(id==='fOut'?' out':''):'fmi'}${blocked?' blocked':''}" id="${id}" title="${esc(title)}" aria-label="${esc(title)}" ${dis?'disabled':''}${blocked?' aria-disabled="true"':''}>${tbi(ic3,main?18:17)}<span>${esc(lb)}</span></button>`;return ''};
    void `${tbF('fView','grid','Add Folio',folNum(B)>=4)}${tbF('fPost','plus','Post new transaction. After check-out: Rebate or Adjust (+)',B.status==='inhouse'?(closed||!can('post')):B.status!=='out')}${tbF('fMove','move','Transfer selected line to another room',closed||!can('move')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}
     ${tbF('fDet','detail','Reservation detail')}${tbF('fRate','cal','Advance rate setup')}${tbF('fBS','swap','Billing Set Up',B.status!=='inhouse'||closed||!can('post'))}${tbF('fPay','pay','Payment – freezes this folio and posts one red receipt line. Also Refund',(B.status==='out'?false:(closed||!can('pay')))||['cancelled','noshow'].includes(B.status))}${tbF('fAdv','wallet','Advance payment – credit on this folio, grey (+) and red receipt (−) on Folio 4',closed||!can('pay')||['cancelled','noshow','out'].includes(B.status))}
-    ${tbF('fSplit','split','Split selected transaction',closed||!can('post')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel))}${tbF('fOff','offset','Offset (freeze) selected transaction',closed||!can('corrpost')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}${tbF('fLock',folLocked(B,act)?'unlock':'lock',folLocked(B,act)?'Unlock Folio '+act:'Lock Folio '+act,closed||!can('post'))}${tbF('fInv','print','Print the red receipt, a one-line guest folio for the advance credit, or a guest folio of this folio',!can('print'))}
+    ${tbF('fSplit','split','Split selected transaction',closed||!can('post')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel))}${tbF('fOff','offset','Offset (freeze) selected transaction',closed||!can('corrpost')||!sel||sel.fixed||frozen(sel)||sel.settled||payLocked(sel)||folLocked(B,sel.folio))}${B.status==='inhouse'&&!roomPostedTonight(B)&&B.dep>H.set.bd&&B.arr<=H.set.bd?tbF('fAR','cal','Advance room post: post tonight\'s room charge now, before Close Day',closed||!can('post')):''}${tbF('fLock',folLocked(B,act)?'unlock':'lock',folLocked(B,act)?'Unlock Folio '+act:'Lock Folio '+act,closed||!can('post'))}${tbF('fInv','print','Print the red receipt, a one-line guest folio for the advance credit, or a guest folio of this folio',!can('print'))}
     ${tbF('fReg','card','Print registration card',!can('print'))}${tbF('fNot','message','Notices of this reservation')}${tbF('fLog','log','User logs of this folio')}${back?tbF('fBack','left','Check back in (Auto)',!can('checkin')):''}${B.status==='inhouse'?(cancelCheckInBlock(B)?`${tbF('fCCI','undo','Cancel Check-In – blocked: '+CCI_BLOCK_MSG,false,true)}`:tbF('fCCI','undo','Cancel Check-In – back to Reservation, room becomes VD',!can('checkin'))):''}${tbF('fOut','out','Check out',!can('checkout')||B.status!=='inhouse')}`;
    const mainKeys=simple?['fInv','fDet','fNot','fLog']:['fPost','fPay','fAdv','fMove','fInv','fDet','fNot'];
-   const rows=simple?'':['fView','fRate','fBS','fSplit','fOff','fLock','fReg','fLog','fCCI'].map(k=>FB[k]||'').join('');
+   const rows=simple?'':['fView','fRate','fBS','fSplit','fOff','fAR','fLock','fReg','fLog','fCCI'].map(k=>FB[k]||'').join('');
    const more=rows?`<span class="fmore"><button type="button" class="fbtn" id="fMoreB" aria-haspopup="menu" aria-expanded="false"><span>More</span>${tbi('chevron-down',16)}</button><div class="fmm" id="fMoreM" role="menu" hidden>${rows}</div></span>`:'';
    return `<div class="toolbar ftb ftbn">${mainKeys.map(k=>FB[k]||'').join('')}${more}<span class="fsp"></span>${FB.fBack||''}${simple?'':FB.fOut||''}</div>`};
   el.innerHTML=`${FTB()}
@@ -9217,6 +9220,9 @@ function folioPane(el,id,onRe){
   ;($('#fLock',el)||{}).onclick=async ()=>{if(!need('post'))return;const a=actNow();B.locks=B.locks||{};const on=!B.locks[a];if(on&&!await dlgConfirm(`Lock Folio ${a}? Nothing can be posted, paid, moved, split or changed in it until it is unlocked.`))return;B.locks[a]=on;histB(B,(on?'Locked':'Unlocked')+' folio '+a);log(`${on?'Locked':'Unlocked'} folio ${a} RSVN ${r.no}`,B.id);reopen();toast(on?`Folio ${a} locked`:`Folio ${a} unlocked`)};
   ;($('#fMove',el)||{}).onclick=()=>moveToRoom(B,curLine(),reopen,actNow());
   ;($('#fDet',el)||{}).onclick=()=>{const m=modal('Guest information','<div id="rdB"></div>',{w:1240,cls:'rdmodal'});m._wrap._onclose=reopen;reservationScreen($('#rdB',m),r,B,{compact:false})};
+  ;($('#fAR',el)||{}).onclick=async()=>{if(!need('post'))return;if(B.noPost&&B.noPost.on){toast('Posting is not allowed for this room.');return}
+    if(!await dlgConfirm('Post tonight\'s room charge ('+fd(H.set.bd)+') now? Close Day will not post it again.',{title:'Advance room post',danger:false}))return;
+    noShiftGate('post',sh=>{if(roomPostedTonight(B)){toast('Tonight\'s room charge is already posted.');return}postRoomNight(B,H.set.bd,sh);histB(B,'Advance room post '+fd(H.set.bd));log('Advance room post RSVN '+resOf(B).no,B.id);saveDB();reopen()})};
   ;($('#fRate',el)||{}).onclick=()=>advanceRate(B,reopen);($('#fBS',el)||{}).onclick=()=>billingSetUp(B,reopen);($('#fInv',el)||{}).onclick=()=>invoiceChooser(B);($('#fReg',el)||{}).onclick=()=>{if(need('print'))printRegCard(B)};
   ;($('#fNot',el)||{}).onclick=()=>notifForm(r);($('#fLog',el)||{}).onclick=()=>folioLogs(B);
   ;($('#fOut',el)||{}).onclick=async()=>{if(await checkOut(B))reopen()};
@@ -9286,7 +9292,104 @@ const HK_TABS=['MINIBAR','LAUNDRY','MISSING & DAMAGE','MISC.'];
 /* HK Folio: only charges (no adjust or rebate) in Minibar, Laundry, Missing & Damage and Misc.; never cash codes */
 function hkCode(c){return !!c&&c.type==='c'&&HK_TABS.includes(c.tab)&&!c.auto&&!c.hidden&&!c.adjFor&&!c.rebFor&&!c.rebate&&!/^Adjust|^Rebate/i.test(c.desc)&&c.code!=='721'}
 function needHk(){return (can('post')||can('hkpost'))?need():need('hkpost')}
-function postModal(B,after,folio,hk){if(hk?!needHk():!need('post'))return;const gone=B.status==='out';if(hk){if(!HK_TABS.includes(postTab))postTab=HK_TABS[0];postKind='c'}if(B.status!=='inhouse'&&!gone){toast('Charges can be posted to in-house guests only.');return}
+/* ---------- More menu: Proforma invoice (typed by the user, fixed letter), Set Allow Posting, POS charge limit ---------- */
+const pfNum=v=>r2(+String(v==null?'':v).replace(/,/g,'')||0);
+function proformaModal(B){
+  if(!need('print'))return;
+  const r=resOf(B),g=G(B.guestId),cur=bCur(B),pb=H.set.pfBank||{};
+  const nn=nights(B),roomTot=r2(sum(dates(B.arr,B.dep),d=>+B.nightly[d]||0)),dep0=r2(sum(resDeps(B),l=>Math.abs(l.amt)));
+  let L=[{d:'Room, '+nn+' night'+(nn===1?'':'s'),a:roomTot}],mode='detail',qr=pb.qr||'';
+  const m=modal('Proforma invoice','<div id="pfB"></div>',{w:560,cls:'pfmodal'});
+  const owed=()=>r2(sum(L,x=>pfNum(x.a))-pfNum($('#pfDep',m).value));
+  const upd=()=>{$('#pfOw',m).value=m2(owed())};
+  const paintL=()=>{$('#pfL',m).innerHTML='<table class="pft2"><tr><th>Description</th><th class="n">Amount</th><th></th></tr>'+L.map((x,i)=>`<tr><td><input data-pd="${i}" value="${esc(x.d)}"></td><td><input class="n" data-pa="${i}" inputmode="decimal" value="${x.a?m2(x.a):''}"></td><td><button type="button" class="mprm" data-px="${i}" title="Remove this line">${nfi('x')}</button></td></tr>`).join('')+`<tr><td colspan="3"><button type="button" class="mpb" id="pfAdd">${nfi('plus')}Add a line</button></td></tr></table>`;
+    $$('[data-pd]',m).forEach(i=>i.oninput=()=>{L[+i.dataset.pd].d=i.value});
+    $$('[data-pa]',m).forEach(i=>{i.oninput=()=>{L[+i.dataset.pa].a=i.value;upd()};i.onblur=()=>{if(i.value.trim()!=='')i.value=m2(pfNum(i.value))}});
+    $$('[data-px]',m).forEach(b=>b.onclick=()=>{L.splice(+b.dataset.px,1);paintL();upd()});
+    $('#pfAdd',m).onclick=()=>{L.push({d:'',a:''});paintL();upd()}};
+  $('#pfB',m).innerHTML=`<div class="pftg"><span class="on" data-pm="detail">Detail</span><span data-pm="summary">Summary</span></div>
+   <div class="pfg"><label>Send to<input id="pfTo" value="${esc(gName(g))}"></label><label>Pay by<input type="date" id="pfBy" value="${esc(B.arr)}"></label></div>
+   <div class="pfg"><label>Arrival<input type="date" id="pfA" value="${esc(B.arr)}"></label><label>Departure<input type="date" id="pfD" value="${esc(B.dep)}"></label></div>
+   <div id="pfL"></div>
+   <div class="pfg"><label>Deposit received<input id="pfDep" class="n" inputmode="decimal" value="${m2(dep0)}"></label><label>Amount owed (${esc(cur)})<input id="pfOw" class="n" readonly></label></div>
+   <div class="pfg"><label>Bank<input id="pfBk" value="${esc(pb.bank||'')}"></label><label>Account name<input id="pfAn" value="${esc(pb.name||'')}"></label></div>
+   <div class="pfg"><label>Account no.<input id="pfAc" value="${esc(pb.no||'')}"></label><label>QR code<span class="pfqr"><label class="mpb" for="pfQf">${nfi('upload')}Add picture</label><input type="file" id="pfQf" accept="image/*" hidden><img id="pfQ" alt="" ${qr?`src="${qr}"`:'hidden'}></span></label></div>
+   <label class="pfn">Note (optional)<textarea id="pfN" rows="2" placeholder="Extra sentence for the letter"></textarea></label>
+   <div class="err" id="pfE"></div>
+   <div class="wfoot"><span class="fsp"></span><button type="button" class="wsave" id="pfP">${nfi('print')}Print</button><button type="button" class="wcancel" id="pfX">${nfi('x')}Cancel</button></div>`;
+  paintL();upd();$('#pfDep',m).oninput=upd;$('#pfDep',m).onblur=()=>{$('#pfDep',m).value=m2(pfNum($('#pfDep',m).value))};
+  $$('[data-pm]',m).forEach(b=>b.onclick=()=>{mode=b.dataset.pm;$$('[data-pm]',m).forEach(x=>x.classList.toggle('on',x===b))});
+  $('#pfQf',m).onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>400000){$('#pfE',m).textContent='The picture is too big. Use one under 400 KB.';return}
+    const rd=new FileReader();rd.onload=()=>{qr=String(rd.result);const im=$('#pfQ',m);im.src=qr;im.hidden=false;$('#pfE',m).textContent=''};rd.readAsDataURL(f)};
+  $('#pfX',m).onclick=()=>closeModal(m);
+  $('#pfP',m).onclick=()=>{const e=$('#pfE',m);const lines=L.filter(x=>String(x.d).trim()||pfNum(x.a));
+    if(!lines.length){e.textContent='Add at least one line.';return}
+    const arr=$('#pfA',m).value,dep=$('#pfD',m).value;if(!arr||!dep||dep<=arr){e.textContent='Check the arrival and departure dates.';return}
+    const to=$('#pfTo',m).value.trim()||gName(g),by=$('#pfBy',m).value,total=r2(sum(lines,x=>pfNum(x.a))),paid=pfNum($('#pfDep',m).value),ow=r2(total-paid);
+    const bank=$('#pfBk',m).value.trim(),an=$('#pfAn',m).value.trim(),ac=$('#pfAc',m).value.trim(),note=$('#pfN',m).value.trim();
+    H.set.pfBank={bank,name:an,no:ac,qr};
+    const nts=Math.max(1,dates(arr,dep).length);
+    const rows=lines.map(x=>`<tr><td>${esc(x.d)}</td><td>${m2(pfNum(x.a))}</td></tr>`).join('');
+    const html=`<div class="ppage port inv">${hotelHead()}<div class="pfl"><div class="pfd">${fd(H.set.bd)} · Reservation ${r.no}</div>
+     <p>Dear ${esc(to)},</p>
+     <p>Thank you for choosing ${esc(H.set.name)}. We are pleased to confirm your stay from <b>${fd(arr)}</b> to <b>${fd(dep)}</b> (${nts} night${nts===1?'':'s'}).</p>
+     ${mode==='detail'?`<table class="pft"><tbody>${rows}<tr class="tot"><td>Total</td><td>${m2(total)} ${esc(cur)}</td></tr>${paid?`<tr><td>Deposit received</td><td>-${m2(paid)}</td></tr>`:''}</tbody></table>`:`<p>The total for your stay is <b>${m2(total)} ${esc(cur)}</b>${paid?`, of which ${m2(paid)} has been received`:''}.</p>`}
+     <p>The amount owed to us is <span class="pfa">${m2(ow)} ${esc(cur)}</span>${by?`, please pay by <b>${fd(by)}</b>`:''}.</p>
+     ${(bank||an||ac||qr)?`<div class="pfbank"><div><b>Bank transfer</b>${bank?'<br>Bank: '+esc(bank):''}${an?'<br>Account name: '+esc(an):''}${ac?'<br>Account no.: '+esc(ac):''}<br>Reference: ${r.no}</div>${qr?`<img src="${qr}" alt="QR code">`:''}</div>`:''}
+     ${note?`<p>${esc(note).replace(/\n/g,'<br>')}</p>`:''}
+     <p>We look forward to welcoming you.<br>${esc(H.set.name)}</p></div></div>`;
+    B.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:curShift()?curShift().name:'',what:'Proforma invoice printed ('+m2(ow)+' owed)'});log('Proforma invoice RSVN '+r.no,B.id);saveDB();closeModal(m);
+    printPages(html,'Proforma invoice RSVN '+r.no,{to:r.email||g.email||'',rsvn:String(r.no),subject:'Proforma invoice '+r.no+' · '+H.set.name,html,guest:gName(g),stay:{rsvn:r.no,room:B.room||'',arr:fd(arr),dep:fd(dep)}})}}
+/* Set Allow Posting: while it is off, nobody can post by hand to this room (Close Day room and extra-charge posting still run) */
+function allowPostModal(B){
+  if(!need('post'))return;let on=!(B.noPost&&B.noPost.on);
+  const m=modal('Set Allow Posting','<div id="apB"></div>',{w:380,cls:'pfmodal'});
+  $('#apB',m).innerHTML=`<div class="pftg"><span data-ap="1" class="${on?'on':''}">Allow</span><span data-ap="0" class="${on?'':'on'}">Do not allow</span></div>
+   <label class="pfn">Remark<input id="apR" value="${esc((B.noPost&&B.noPost.remark)||'')}" placeholder="Why"></label>
+   <div class="wfoot"><span class="fsp"></span><button type="button" class="wsave" id="apS">${nfi('ck')}Save</button><button type="button" class="wcancel" id="apX">${nfi('x')}Cancel</button></div>`;
+  $$('[data-ap]',m).forEach(b=>b.onclick=()=>{on=b.dataset.ap==='1';$$('[data-ap]',m).forEach(x=>x.classList.toggle('on',x===b))});
+  $('#apX',m).onclick=()=>closeModal(m);
+  $('#apS',m).onclick=()=>{const rm=$('#apR',m).value.trim();B.noPost=on?null:{on:true,remark:rm,by:user().name,at:Date.now()};
+    histB(B,on?'Posting allowed again':'Posting not allowed'+(rm?': '+rm:''));log((on?'Posting allowed':'Posting not allowed')+' RSVN '+resOf(B).no,B.id);saveDB();closeModal(m);toast(on?'Posting is allowed.':'Posting is not allowed for this room.')}}
+/* POS charge limit: stored on the booking; it is checked when a POS is linked to the room posting */
+function posLimitModal(B){
+  if(!need('post'))return;const cur0=B.posLimit||{type:'none',amt:0};let ty=cur0.type;
+  const m=modal('POS charge limit','<div id="plB"></div>',{w:380,cls:'pfmodal'});
+  $('#plB',m).innerHTML=`<div class="pftg"><span data-pl="per" class="${ty==='per'?'on':''}">Per charge</span><span data-pl="total" class="${ty==='total'?'on':''}">Total</span><span data-pl="none" class="${ty==='none'?'on':''}">No limit</span></div>
+   <label class="pfn">Limit amount<input id="plA" class="n" inputmode="decimal" value="${cur0.amt?m2(cur0.amt):''}"></label><div class="err" id="plE"></div>
+   <div class="wfoot"><span class="fsp"></span><button type="button" class="wsave" id="plS">${nfi('ck')}Save</button><button type="button" class="wcancel" id="plX">${nfi('x')}Cancel</button></div>`;
+  $$('[data-pl]',m).forEach(b=>b.onclick=()=>{ty=b.dataset.pl;$$('[data-pl]',m).forEach(x=>x.classList.toggle('on',x===b))});
+  $('#plX',m).onclick=()=>closeModal(m);
+  $('#plS',m).onclick=()=>{const a=pfNum($('#plA',m).value);if(ty!=='none'&&!(a>0)){$('#plE',m).textContent='Enter the limit amount.';return}
+    B.posLimit=ty==='none'?null:{type:ty,amt:a};histB(B,ty==='none'?'POS charge limit removed':'POS charge limit '+(ty==='per'?'per charge ':'in total ')+m2(a));saveDB();closeModal(m);toast(ty==='none'?'POS charge limit removed.':'POS charge limit saved.')}}
+/* Express Post: one charge to many in-house rooms */
+VIEWS['fo.express']=el=>{
+  const codes=TCODES.filter(c=>c.type==='c'&&!c.auto&&!c.hidden&&!codeClosed(c)&&POST_TABS.includes(c.tab)&&c.code!=='203'&&!c.rebFor&&!c.adjFor&&!/^Adjust/i.test(c.desc));
+  const ih=allBookings().filter(b=>b.status==='inhouse'&&!skipOcc(b)&&b.room).sort((a,b)=>String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
+  const sel=new Set(ih.filter(b=>!(b.noPost&&b.noPost.on)).map(b=>b.id));
+  el.innerHTML=pageHead('Express Post','','act')+`<div class="panel pad exp">
+   <div class="exg"><label>Charge code<select id="exC"><option value=""></option>${codes.map(c=>`<option value="${esc(c.code)}">${esc(c.code)} ${esc(c.desc)}</option>`).join('')}</select></label>
+   <label>Amount per room<input id="exA" class="n" inputmode="decimal" placeholder="0.00"></label>
+   <label>Folio#<select id="exF">${[1,2,3,4].map(n=>`<option>${n}</option>`).join('')}</select></label>
+   <label>Remark<input id="exR" maxlength="60" placeholder="Optional"></label></div>
+   <table class="grid"><tr><th style="width:30px"><input type="checkbox" id="exAll" checked></th><th>Room</th><th>Guest</th><th>Departure</th><th class="n">Balance</th></tr>
+   ${ih.map(b=>{const off=b.noPost&&b.noPost.on;return `<tr><td><input type="checkbox" data-eb="${b.id}" ${off?'disabled':'checked'}></td><td>${esc(b.room)}</td><td>${esc(gName(G(b.guestId)))}${off?' <span class="pill r" title="Posting is not allowed for this room">No posting</span>':''}</td><td>${fd(b.dep)}</td><td class="n">${m2(bal(b))}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty">No guest is in house.</td></tr>'}</table>
+   <div class="err" id="exE"></div>
+   <div class="wfoot"><span class="fsp" id="exT"></span><button type="button" class="wcancel" id="exX">${nfi('clear')}Clear</button><button type="button" class="wsave" id="exP">${nfi('ck')}Post</button></div></div>`;
+  const cnt=()=>{const a=pfNum($('#exA',el).value);$('#exT',el).textContent=sel.size+' room'+(sel.size===1?'':'s')+(a>0?' · '+m2(a*sel.size)+' in total':'');$('#exP',el).lastChild.textContent='Post to '+sel.size+' room'+(sel.size===1?'':'s')};
+  $$('[data-eb]',el).forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.eb):sel.delete(c.dataset.eb);cnt()});
+  $('#exAll',el).onchange=e=>{$$('[data-eb]:not(:disabled)',el).forEach(c=>{c.checked=e.target.checked;e.target.checked?sel.add(c.dataset.eb):sel.delete(c.dataset.eb)});cnt()};
+  $('#exA',el).oninput=cnt;cnt();
+  $('#exX',el).onclick=()=>VIEWS['fo.express'](el);
+  $('#exP',el).onclick=()=>noShiftGate('post',async sh=>{if(!need('post'))return;const e=$('#exE',el);e.textContent='';
+    const code=$('#exC',el).value,tc=TCODES.find(c=>c.code===code),a=pfNum($('#exA',el).value);
+    if(!tc){e.textContent='Choose a charge code.';return}if(!(a>0)){e.textContent='Enter an amount above 0.';return}if(!sel.size){e.textContent='Tick at least one room.';return}
+    const folio=+$('#exF',el).value||1,rm=$('#exR',el).value.trim(),list=ih.filter(b=>sel.has(b.id)&&!(b.noPost&&b.noPost.on)&&!folLocked(b,folio));
+    if(!list.length){e.textContent='No room can take this posting (locked folio or posting not allowed).';return}
+    if(!await dlgConfirm('Post '+tc.desc+' '+m2(a)+' to '+list.length+' room'+(list.length===1?'':'s')+' ('+m2(a*list.length)+' in total)?',{title:'Express Post',danger:false}))return;
+    list.forEach(b=>{addLine(H,b,{...lineCtx(sh),folio,code:tc.code,desc:tc.desc,ref:b.room||'',amt:a,kind:'post',remark:rm});histB(b,'Express Post '+tc.desc+' '+m2(a))});
+    log('Express Post '+tc.desc+' '+m2(a)+' to '+list.length+' room(s)');saveDB();toast('Posted to '+list.length+' room'+(list.length===1?'':'s')+'.');VIEWS['fo.express'](el)})};
+function postModal(B,after,folio,hk){if(hk?!needHk():!need('post'))return;if(B.noPost&&B.noPost.on){toast('Posting is not allowed for this room'+(B.noPost.remark?': '+B.noPost.remark:'')+'. Use More > Set Allow Posting to allow it again.');return}const gone=B.status==='out';if(hk){if(!HK_TABS.includes(postTab))postTab=HK_TABS[0];postKind='c'}if(B.status!=='inhouse'&&!gone){toast('Charges can be posted to in-house guests only.');return}
   let pf=MOB_Q.matches?1:(folio||1),cur=null;   /* phone view has one folio: no folio to choose */
   if(gone&&postKind==='c')postKind='adj';
   const cs=curUserOn()?{cur:bCur(B),rp:'',rr:bForeign(B)?String(B.curRate):''}:null;let Pq=null;
