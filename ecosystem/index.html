@@ -3041,7 +3041,7 @@ html .fbtn{height:32px;padding:0 11px;font-size:12.5px}
 @media (pointer:coarse){html .phead .btn,html .ufbar .btn,html .hsbar .btn,html .hkbar .btn,html .cdback .btn,html .pact .btn,html[data-skin] .phead .btn,html[data-skin] .ufbar .btn,html[data-skin] .pact .btn{height:38px}html .toolbar .tbtn,html[data-skin] .toolbar .tbtn{width:42px;height:40px}html .fbtn{height:38px}}
 .fctrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}.fctrow .fctabs{flex:0 1 auto}.fctrow .fcbtns{flex:1 1 auto;display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:0}.fcbtns .btn{min-height:0;height:32px;padding:0 12px;font-size:12.5px}.fct td.dcell{background:transparent!important;font-weight:400}
 html .rgband .btn,html .rgnav button,html[data-skin] .rgband .btn{min-height:0;height:32px;font-size:12.5px}
-.rtbn{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px}.rtbn .fsp{flex:1}.fbtn.acc{background:var(--accent,#176B50);border-color:transparent;color:#fff}.fbtn.dng{color:#c0392b;border-color:color-mix(in srgb,#d64541 45%,var(--line,#cdd9e2))}
+.rtbn{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;padding:8px 10px}.rtbn .fbtn{padding:0 9px;font-size:12px;gap:5px;flex:0 0 auto}.rtbn .fbtn svg{width:16px;height:16px}.rtbn .fmore{flex:0 0 auto}.rtbn .stbadge,.rtbn>span:last-child{flex:0 0 auto;white-space:nowrap}.btab.addg{background:transparent;border:1px dashed #0e8a82;color:#0e8a82;font-weight:700}.fmi#aCan{color:#c0392b}.rtbn .fsp{flex:1}.fbtn.acc{background:var(--accent,#176B50);border-color:transparent;color:#fff}.fbtn.dng{color:#c0392b;border-color:color-mix(in srgb,#d64541 45%,var(--line,#cdd9e2))}
 html[data-mode=dark] .fbtn.acc{background:color-mix(in srgb,var(--accent,#176B50) 30%,var(--card,#15241f));color:#bff0dc;border:1px solid color-mix(in srgb,var(--accent,#176B50) 55%,transparent)}html[data-mode=dark] .fbtn.dng{color:#ffb4b0}
 .ufbar.one{flex-wrap:nowrap;gap:8px}.ufbar.one .ufl{flex:0 1 auto;min-width:0;gap:6px;padding:2px 6px}.ufbar.one .ufq{flex:1 1 120px;width:auto;min-width:70px}.ufbar.one select{min-width:0;width:auto;max-width:150px}.ufbar.one .dpk input:not(.dph){width:92px;min-width:0}.ufbar.one .dpb{width:28px}.ufbar.one .btn{flex:none}
 .phead>.pgback,.fch .pgback,.hkh .pgback{margin-left:auto;flex:none}.phead.block{flex-wrap:nowrap;align-items:center;gap:8px}.phead.block h1{flex:1 1 auto;width:auto;min-width:0}.fch,.hkh{display:flex;align-items:center}
@@ -6475,6 +6475,7 @@ function histB(B,what){const s=curShift();B.hist.push({at:Date.now(),bd:H.set.bd
 /* ---- The centre note: "... was saved successfully." shows in the middle of the screen for 1.5 seconds, with no box. The Welcome message after sign-in uses the same place. ---- */
 const CN_MS=1500;
 function centerNote(text,kind,ms){
+  kind=(kind==='welcome'||kind==='warn')?kind:'info';   /* saved and information use the blue (i); a warning stays red */
   let w=document.getElementById('cnote');if(!w){w=document.createElement('div');w.id='cnote';w.setAttribute('role','status');w.setAttribute('aria-live','polite');document.body.appendChild(w)}
   const svg=p=>'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
   const chk=svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),warn=svg('<path d="M12 3.5l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>'),info=svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.2"/>');
@@ -6521,6 +6522,7 @@ function modal(title,html,o={}){
   setTimeout(()=>{const f=wrap.querySelector('[autofocus]');f&&f.focus()},40);
   const m=wrap.querySelector('.modal');m._wrap=wrap;return m;
 }
+function placeFmm(mb,mm){const r=mb.getBoundingClientRect(),w=Math.min(270,window.innerWidth*.92);mm.style.position='fixed';mm.style.top=(r.bottom+6)+'px';mm.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px'}
 function closeModal(w){w=w&&w._wrap?w._wrap:(w||MODALS[MODALS.length-1]);if(!w)return;w.remove();MODALS=MODALS.filter(x=>x!==w);if(w._onclose)w._onclose();if(!MODALS.length&&_remotePending){_remotePending=false;setTimeout(()=>{try{if(!MODALS.length&&DB&&DB.session){bindHotel();render()}}catch(e){}},0)}}
 function closeAllModals(){while(MODALS.length)closeModal()}
 /* ---- System dialogs: a white box in the middle of the page with the answer buttons and a close (X) icon. They return a Promise. ---- */
@@ -12145,7 +12147,9 @@ function editMode(B){if(!B)return 'full';if(closedBooking(B))return 'closed';if(
 
 /* ---------- reservation screen (Sections 8 and 10) ---------- */
 /* tabs of a reservation: one per room (main guest), and one beside it for each guest sharing that room */
-function resTabsHtml(r,B,sg){return `<div class="btabs">${r.bookings.map(b=>`<button class="btab ${b===B&&!sg?'on':''}" data-bt="${b.id}">${esc(G(b.guestId).last)}${b.room?' · '+b.room:''}</button>`+(b.shares||[]).map(id=>`<button class="btab sh ${b===B&&sg===id?'on':''}" data-bt="${b.id}" data-sg="${id}" title="Guest sharing room ${esc(b.room||'')}">${esc(G(id).last)}${b.room?' · '+b.room:''}</button>`).join('')).join('')}</div>`}
+const tabName=g=>{g=g||{};return (g.last||'')+(g.first?', '+g.first:'')};
+const canAddGuest=b=>b&&b.status==='inhouse'&&(can('profile')||can('res.edit')||can('checkin'))&&1+(b.shares||[]).length<(+b.adults||1)+(+b.children||0);
+function resTabsHtml(r,B,sg){return `<div class="btabs">${r.bookings.map(b=>`<button class="btab ${b===B&&!sg?'on':''}" data-bt="${b.id}">${esc(tabName(G(b.guestId)))}${b.room?' · '+b.room:''}</button>`+(b===B&&!sg&&canAddGuest(b)?`<button type="button" class="btab addg" id="aShare" title="Add a guest sharing this room">+ Add Guest</button>`:'')+(b.shares||[]).map(id=>`<button class="btab sh ${b===B&&sg===id?'on':''}" data-bt="${b.id}" data-sg="${id}" title="Guest sharing room ${esc(b.room||'')}">${esc(tabName(G(id)))}${b.room?' · '+b.room:''}</button>`).join('')).join('')}</div>`}
 /* the page of a guest who shares the room: the same look as the main guest's page, the guest's own details, saved to that guest's profile */
 function shareGuestScreen(box,r,B,gid,o){
   const g=G(gid),GE=can('profile')&&!user().provider,gd=GE?'':'disabled',docs=can('docs');
@@ -12200,14 +12204,14 @@ function reservationScreen(box,r,B,o={}){
   const RLAB={aAC:'Additional charge',aSave:'Save',aProf:'Guest profile',aRate:'Rate setup',aNotif:'Notices',aCopy:'Copy to new reservation',aAdd:'Add another room',aShare:'Add sharing guest',aDep:'Deposit',aRef:'Refund',aFol:'Open folio',aCI:'Check in',aCan:'Cancel',aNS:'Mark no-show',aRecall:'Recall no-show',aReinst:'Reinstate',aBack:'Check back in',aLog:'User logs',aMail:'Mail'};
   const RCLS={aCI:' acc',aRef:' acc',aCan:' dng'};
   const tbR=(id,icon,title,dis)=>{RB[id]={title,dis};return ''};
-  if(['confirmed','tentative'].includes(B.status)){tbR('aCI','bed','Check in',!can('checkin'));tbR('aCan','x','Cancel booking',!can('res.cancel'));if(B.arr<=H.set.bd)tbR('aNS','log','Mark no-show',!can('res.cancel'))}
+  if(['confirmed','tentative'].includes(B.status)){tbR('aCan','x','Cancel booking',!can('res.cancel'));if(B.arr<=H.set.bd)tbR('aNS','log','Mark no-show',!can('res.cancel'))}
   if(B.status==='noshow'&&B.dep>H.set.bd)tbR('aRecall','x','Recall no-show',false);
   if(B.status==='cancelled'&&!closedBooking(B)&&B.dep>H.set.bd)tbR('aReinst','x','Reinstate',false);
   if(canCheckBack(B))tbR('aBack','left','Check back in (Auto)',false);
-  const RTB=()=>{void `${tbR('aSave','save','Save changes',!(canEd||GE))}${tbR('aMail','mail','Send the booking confirmation by mail',!can('print'))}${tbR('aProf','idc','Guest profile')}${tbR('aRate','cal','Advance rate setup')}${['confirmed','inhouse'].includes(B.status)?tbR('aAC','calendar-plus','Additional charge: posted by itself at Close Day with the room night',closedBooking(B)||!can('post')||mode!=='full'&&mode!=='restricted'):''}${tbR('aNotif','message','Notices of this reservation')}${tbR('aLog','log','User logs of this reservation: who created it and what was changed')}${tbR('aCopy','copy','Copy to new reservation (extension)',!can('res.create'))}${tbR('aAdd','plus','Add another room to this reservation',!can('res.create')||mode!=='full')}
-     ${B.status==='inhouse'?tbR('aShare','user','Add a guest sharing this room (guests staying with the main guest)',!(can('profile')||can('res.edit')||can('checkin'))):''}${(['confirmed','tentative'].includes(B.status)||resDeps(B).length)?tbR('aDep','dollar',resDeps(B).length?(['confirmed','tentative'].includes(B.status)?'Reservation deposits (see, add, correct, refund)':'Reservation deposits (see, print, correct, refund)'):'Reservation Deposit',!can('pay')&&!resDeps(B).length):''}${['confirmed','tentative','cancelled','noshow'].includes(B.status)&&psPaid(B)>0.004?tbR('aRef','pay','Payment / Refund. Give money back, for example when the guest cancels',false):''}${['inhouse','out'].includes(B.status)?tbR('aFol','folder','Open folio'):''}`;
+  const RTB=()=>{void `${tbR('aSave','save','Save changes',!(canEd||GE))}${tbR('aMail','mail','Send the booking confirmation by mail',!can('print'))}${tbR('aProf','idc','Guest profile')}${tbR('aRate','cal','Advance rate setup')}${['confirmed','inhouse'].includes(B.status)?tbR('aAC','calendar-plus','Additional charge: posted by itself at Close Day with the room night',closedBooking(B)||!can('post')||mode!=='full'&&mode!=='restricted'):''}${tbR('aNotif','message','Notices of this reservation')}${tbR('aLog','log','User logs of this reservation: who created it and what was changed')}${tbR('aCopy','copy','Copy to new reservation (extension)',!can('res.create'))}
+${(['confirmed','tentative'].includes(B.status)||resDeps(B).length)?tbR('aDep','dollar',resDeps(B).length?(['confirmed','tentative'].includes(B.status)?'Reservation deposits (see, add, correct, refund)':'Reservation deposits (see, print, correct, refund)'):'Reservation Deposit',!can('pay')&&!resDeps(B).length):''}${['confirmed','tentative','cancelled','noshow'].includes(B.status)&&psPaid(B)>0.004?tbR('aRef','pay','Payment / Refund. Give money back, for example when the guest cancels',false):''}${B.status==='out'?tbR('aFol','folder','Open folio'):''}`;
    const bt=(id,menu)=>{const x=RB[id];if(!x)return '';return `<button type="button" class="${menu?'fmi':'fbtn'}${menu?'':(RCLS[id]||'')}" id="${id}" title="${esc(x.title)}" aria-label="${esc(x.title)}" ${x.dis?'disabled':''}>${tbi(RICON[id]||'plus',menu?17:18)}<span>${esc(RLAB[id]||x.title)}</span></button>`};
-   const main=['aSave','aCI','aCan','aRef','aReinst','aRecall','aFol','aMail','aShare','aDep','aProf','aRate','aAC','aNotif'].map(k=>bt(k,false)).join(''),more=['aLog','aCopy','aAdd','aNS','aBack'].map(k=>bt(k,true)).join('');
+   const main=['aSave','aRef','aReinst','aRecall','aFol','aMail','aDep','aProf','aRate','aAC','aNotif'].map(k=>bt(k,false)).join(''),more=['aLog','aCopy','aNS','aCan','aBack'].map(k=>bt(k,true)).join('');
    return `<div class="toolbar rtbn">${main}<span class="fmore"><button type="button" class="fbtn" id="rMoreB" aria-haspopup="menu" aria-expanded="false"><span>More</span>${tbi('chevron-down',16)}</button><div class="fmm" id="rMoreM" role="menu" hidden>${more}</div></span>${user().isProv?'<button class="btn sm red" id="aPDel">Provider: delete booking</button>':''}<span class="fsp"></span>${stBadge(B)}</div>`};
   const lockNote=mode==='closed'&&!(B.status==='noshow'&&B.dep>H.set.bd)?`<div class="lockbar">This booking was closed by Close Day on ${fd(B.statusDate)}. Billing, dates and rates are final; only the provider can amend it. Guest details can still be edited.</div>`:
     B.status==='noshow'?`<div class="lockbar">No-show recorded for business date ${fd(B.statusDate)}. It can be recalled until the departure date.</div>`:'';
@@ -12275,13 +12279,13 @@ function reservationScreen(box,r,B,o={}){
   if(q('#aPDel'))q('#aPDel').onclick=async ()=>{const why=await dlgAsk(`Delete booking RSVN ${r.no} (${gName(g)}) and all its folio lines for good?
 Reason (kept in the amendment log):`);if(!why||!why.trim())return;
     r.bookings=r.bookings.filter(b=>b!==B);if(!r.bookings.length)H.reservations=H.reservations.filter(x=>x!==r);const w=`Deleted booking RSVN ${r.no} ${gName(g)} (${B.lines.length} folio lines, ${m2(bal(B))} balance)`;H.amend.unshift({at:Date.now(),user:user().name,rsvn:r.no,what:w,reason:why.trim()});provLog(w+' – '+why.trim());saveDB();go('res.list');toast('Booking deleted and recorded')};
-  {const mb=q('#rMoreB'),mm=q('#rMoreM');if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function rx(e){if(!mb.isConnected){document.removeEventListener('click',rx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function rk(e){if(!mb.isConnected){document.removeEventListener('keydown',rk);return}if(e.key==='Escape')close()})}}
+  {const mb=q('#rMoreB'),mm=q('#rMoreM');if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;placeFmm(mb,mm);mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function rx(e){if(!mb.isConnected){document.removeEventListener('click',rx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function rk(e){if(!mb.isConnected){document.removeEventListener('keydown',rk);return}if(e.key==='Escape')close()})}}
   if(q('#aDep'))q('#aDep').onclick=()=>depositModal(B,reopen);
   if(q('#aRef'))q('#aRef').onclick=()=>payModal(B,reopen,1,'pay');
   if(q('#aDinv'))q('#aDinv').onclick=()=>{if(need('print'))printDeposit(B)};
   if(q('#aFol'))q('#aFol').onclick=()=>{const w=MODALS.find(x=>x.contains&&x.contains(box));if(w){w._onclose=null;closeModal(w)}go('bill.open',B.id)};   /* Open folio from the Reservation Detail pop-up: close the pop-up and land on the folio at the same time */
-  q('#aCopy').onclick=()=>{if(!need('res.create'))return;const nb=copyReservation(B);go('res.open',nb.id);toast('Copied to a new reservation. Choose the room and dates for the extension, then save.')};
-  q('#aAdd').onclick=()=>{if(!need('res.create'))return;const nb=newBooking(H,{guestId:B.guestId,type:B.type,arr:B.arr,dep:B.dep,rateCode:B.rateCode,market:B.market,channel:B.channel,source:B.source,salesMgr:B.salesMgr});curInherit(nb,B);r.bookings.push(nb);histB(nb,'Room added to reservation');log('Added room to RSVN '+r.no);reservationScreen(box,r,nb,o);saveDB()};
+  q('#aCopy').onclick=()=>{if(!need('res.create'))return;const nb=copyReservation(B);MODALS.slice().forEach(w=>{if(w.contains(box))closeModal(w)});NAVSTACK.length=0;VIEW='res.list';VARG=null;go('res.open',nb.id);toast('Copied to a new reservation. Choose the room and dates for the extension, then save.')};
+  if(q('#aAdd'))q('#aAdd').onclick=()=>{if(!need('res.create'))return;const nb=newBooking(H,{guestId:B.guestId,type:B.type,arr:B.arr,dep:B.dep,rateCode:B.rateCode,market:B.market,channel:B.channel,source:B.source,salesMgr:B.salesMgr});curInherit(nb,B);r.bookings.push(nb);histB(nb,'Room added to reservation');log('Added room to RSVN '+r.no);reservationScreen(box,r,nb,o);saveDB()};
   if(q('#aCI'))q('#aCI').onclick=async()=>{if(await checkInUI(B))reopen()};
   if(q('#aCan'))q('#aCan').onclick=async ()=>{if(!need('res.cancel'))return;if(B.lines.some(l=>isCharge(l))){toast('Charges are already posted. Correct them before cancelling.');return}if(Math.abs(bal(B))>0.004){toast('This booking holds a deposit. Refund or move it before cancelling.');return}
     if(!await dlgConfirm(`Cancel RSVN ${r.no} for ${gName(g)}?`))return;B.status='cancelled';B.statusDate=H.set.bd;histB(B,'Cancelled');log('Cancelled RSVN '+r.no);reopen()};
@@ -12449,8 +12453,8 @@ function mealBind(q,p,adId,chId,rcId,B,canEdit){const g=k=>q('#'+p+k),num=e=>Mat
   g('AbC').addEventListener('input',()=>{q('#'+chId).value=num(g('AbC'));paint()});
   ['XA','XC','FA','FC'].forEach(k=>g(k).addEventListener('input',paint));sync(false)}
 function newReservation(el,pre,walkin,o){
-  const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:H.roomTypes[0].code;
-  const pg=!(o&&o.popup);let nrDirty=false;
+  const arr=pre.arr||H.set.bd,dep=pre.dep&&pre.dep>arr?pre.dep:addD(arr,1),type=pre.room?RM(pre.room).type:(walkin?H.roomTypes[0].code:'');
+  const pg=!(o&&o.popup);let nrDirty=false;const BL=walkin?'':'<option value=""></option>';   /* a normal reservation starts with these boxes empty: staff choose them */
   const dis_=(id,ic_,t,cls)=>`<button type="button" class="fbtn${cls||''}" id="${id}" title="${t}" aria-label="${t}" disabled>${tbi(ic_,18)}<span>${t}</span></button>`;
   el.innerHTML=(pg?pageHead(walkin?'Walk-In':'New Reservation'):'')+`<div class="rscreen${pg?'':' nres'}">
    ${pg?`<div class="toolbar rtbn"><button type="button" class="fbtn" id="nSave" title="Save reservation" aria-label="Save reservation">${tbi('device-floppy',18)}<span>Save</span></button>${dis_('aCI','login','Check in',' acc')}${dis_('aCan','x','Cancel',' dng')}${dis_('aMail','mail','Mail')}${dis_('aDep','cash','Deposit')}${dis_('aProf','user-circle','Guest profile')}${dis_('aRate','adjustments','Rate setup')}${dis_('aMore','chevron-down','More')}</div>`:''}
@@ -12462,9 +12466,9 @@ function newReservation(el,pre,walkin,o){
        ${fld('Hotel code',`<input value="${H.code}" disabled>`)}${fld('Booking type',`<select id="nBt">${opt('FD','FD (definite)')}${walkin?'':opt('FT','FT (tentative)')}</select>`)}
        ${fld('Arrival',`<input type="date" id="nA" value="${arr}" ${walkin?'disabled':''}>`)}${fld('Departure',`<input type="date" id="nD" value="${dep}">`)}
        ${fld('Room nights',`<input id="nNts" disabled>`)}${fld('# of room',`<input value="1" disabled>`)}
-       ${fld('Adult# / Child#',`<div class="two"><input type="number" id="nAd" value="2" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}
-       ${fld('Room type',`<select id="nRt">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
-       ${fld('Rate code',`<select id="nRc">${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,'RO')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
+       ${fld('Adult# / Child#',`<div class="two"><input type="number" id="nAd" value="${walkin?2:''}" min="1"><input type="number" id="nCh" value="0" min="0"></div>`)}
+       ${fld('Room type',`<select id="nRt">${BL}${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code+' – '+t.name,type)).join('')}</select>`)}
+       ${fld('Rate code',`<select id="nRc">${BL}${H.rateCodes.map(x=>opt(x.code,x.code+' – '+x.desc,walkin?'RO':'')).join('')}</select>`)}${curUserOn()?fld('Currency',`<div class="curpick"><button type="button" class="btn ghost curbtn" id="nCurB">${esc(curMain())} &#9662;</button><div class="curmenu" id="nCurM" hidden></div><span class="sub" id="nCurR"></span></div>`):''}${fld('<span id="nRateL">Rate per night</span>',`<input type="number" id="nRate" class="n">`)}${fld('<span id="nCmL">Commission per night</span>',`<input id="nCm" disabled class="n">`)}${fld('<span id="nNtL">Net rate per night</span>',`<input id="nNt" disabled class="n">`)}${fld('Total rate',`<input id="nTot" disabled class="n">`)}${fld('<span id="nTcL">Total commission</span>',`<input id="nTc" disabled class="n">`)}${fld('<span id="nTnL">Total net rate</span>',`<input id="nTn" disabled class="n">`)}
     ${fld('Room',`<select id="nRm"></select>`)}
      </div></div>
      <div class="pn"><div class="pnh orange">${ic('meal',15)} Meal</div><div class="pnb kv2">${fld('Meal type',`<input id="nMeal" disabled>`)}${mealGridHtml('n',{bA:0,bC:0,xA:0,xC:0,fA:0,fC:0,amt:0},false,true)}</div></div>
@@ -12472,13 +12476,13 @@ function newReservation(el,pre,walkin,o){
     <div class="rcol wide">
      <div class="pn"><div class="pnh blue">${ic('user',15)} Customer</div><div class="pnb g4">
        ${fld('Last name',`<input id="nL" autofocus>`)}${fld('First name',`<input id="nF">`)}
-       ${fld('Title',`<select id="nT">${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('VIP',`<label class="vipsw"><input type="checkbox" id="nVip"><i></i></label>`)}</div></div>
+       ${fld('Title',`<select id="nT">${BL}${TITLES.map(t=>opt(t)).join('')}</select>`)}${fld('VIP',`<label class="vipsw"><input type="checkbox" id="nVip"><i></i></label>`)}</div></div>
      <div class="pn"><div class="pnh lblue">${ic('chart',15)} Production</div><div class="pnb g4">
        ${fld('Market',`<select id="nMk">${MARKETS.map(x=>opt(x,x,walkin?'WIN':'FIT')).join('')}</select>`)}${fld('BK country',`<input id="nBkc" value="${esc(H.set.country.slice(0,3).toUpperCase())}">`)}
        ${fld('BK channel',`<select id="nChn">${CHANNELS.map(x=>opt(x,x,walkin?'WIN':'EML')).join('')}</select>`)}${fld('BK source',`<select id="nSrc">${SOURCES.map(x=>opt(x,x,walkin?'WALK-IN':'DIRECT')).join('')}</select>`)}
-       ${fld('Country',`<input id="nCty">`)}${fld('Nationality',`<input id="nN" value="${esc(H.set.nat)}" autocomplete="off">`)}
+       ${fld('Country',`<input id="nCty">`)}${fld('Nationality',`<input id="nN" value="${walkin?esc(H.set.nat):''}" autocomplete="off">`)}
        ${fld('Sales mgr.',`<select id="nSm">${SALES.map(x=>opt(x,x)).join('')}</select>`)}${fld('Guest type',`<input id="nGt">`)}
-       ${fld('Company / T/A',`<select id="nCo">${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'c6')).join('')}</select>`,'span2')}
+       ${fld('Company / T/A',`<select id="nCo">${BL}${H.companies.map(c=>opt(c.id,`(${c.type}) ${c.name}`,walkin?'c7':'')).join('')}</select>`,'span2')}
        ${fld('Bill to',`<select id="nBill">${opt('company','Company / agency')}${opt('guest','Guest profile')}${opt('other','Another address')}</select>`)}${fld('Bill name',`<input id="nBn">`)}
        ${fld('Bill address',`<input id="nBa">`,'span2')}${fld('Bill tax ID',`<input id="nBtx">`)}${fld('Bill branch',`<input id="nBbr">`)}
        ${fld('Passport',`<input id="nPass">`)}${fld('Member ID',`<input disabled>`)}${fld('Booker ID',`<input disabled value="0">`)}</div></div>
@@ -12528,6 +12532,7 @@ function newReservation(el,pre,walkin,o){
     const FULL=ruleOn(H,'requireFullNewReservation');
     if(FULL)[['nT','title'],['nSrc','booking source'],['nCo','company'],['nMk','market'],['nBt','booking type'],['nRc','rate code']].forEach(x=>{if(!q('#'+x[0]).value)mark(x[0],x[1])});
     if(!last)mark('nL','guest last name');
+    if(!walkin){if(!t)mark('nRt','room type');if(!rcd)mark('nRc','rate code');if(!q('#nCo').value)mark('nCo','company / T/A');if(!(+q('#nAd').value>=1))mark('nAd','adults (at least 1)')}
     if(!a)mark('nA','arrival date');
     if(!d||(a&&d<=a))mark('nD','departure (must be after arrival)');
     else if(a&&a<H.set.bd)mark('nA','arrival (cannot be before the business date)');
@@ -13026,7 +13031,7 @@ function folioPane(el,id,onRe){
   ;($('#fRate',el)||{}).onclick=()=>advanceRate(B,reopen);($('#fBS',el)||{}).onclick=()=>billingSetUp(B,reopen);($('#fInv',el)||{}).onclick=()=>invoiceChooser(B);($('#fReg',el)||{}).onclick=()=>{if(need('print'))printRegCard(B)};
   ;($('#fNot',el)||{}).onclick=()=>notifForm(r);($('#fLog',el)||{}).onclick=()=>folioLogs(B);
   ;($('#fOut',el)||{}).onclick=async()=>{if(await checkOut(B))reopen()};
-  {const mb=$('#fMoreB',el),mm=$('#fMoreM',el);if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function fx(e){if(!mb.isConnected){document.removeEventListener('click',fx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function fk(e){if(!mb.isConnected){document.removeEventListener('keydown',fk);return}if(e.key==='Escape')close()})}}
+  {const mb=$('#fMoreB',el),mm=$('#fMoreM',el);if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;placeFmm(mb,mm);mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function fx(e){if(!mb.isConnected){document.removeEventListener('click',fx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function fk(e){if(!mb.isConnected){document.removeEventListener('keydown',fk);return}if(e.key==='Escape')close()})}}
   if($('#fBack',el))$('#fBack',el).onclick=()=>{if(checkBackIn(B))reopen()};
   if($('#fCCI',el))$('#fCCI',el).onclick=async()=>{if(await cancelCheckIn(B))go('res.open',B.id)};
 
@@ -14859,7 +14864,7 @@ async function chooseAreaAndEnter(props,welcome){
   await withLoading(curArea()==='back'?'Opening Backend':'Opening Frontend',1800,async()=>{
     /* the system keeps its own saved Light/Dark; the pre-system pages' button never changes it */
     clearPending();applySysPath('hub');renderShell();{const r=routeStart(curArea()==='back'?firstBackendView():firstHotelView());goFresh(r.v,r.arg)}});
-  if(welcome)centerNote(welcome,'saved',msgMs(welcome))}
+  if(welcome)toast(welcome)}
 async function afterLoginRoute(h,who,shift){
   const welcome=shift==='No shift'?`Welcome ${who}. ${fd(h.set.bd)}.`:`Welcome ${who}. ${shift} shift, ${fd(h.set.bd)}.`;
   setPending({who,shift});
