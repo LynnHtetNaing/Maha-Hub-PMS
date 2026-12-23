@@ -2702,6 +2702,7 @@ function modal(title,html,o={}){
   setTimeout(()=>{const f=wrap.querySelector('[autofocus]');f&&f.focus()},40);
   const m=wrap.querySelector('.modal');m._wrap=wrap;return m;
 }
+function placeFmm(mb,mm){const r=mb.getBoundingClientRect(),w=Math.min(270,window.innerWidth*.92);mm.style.position='fixed';mm.style.top=(r.bottom+6)+'px';mm.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px'}
 function closeModal(w){w=w&&w._wrap?w._wrap:(w||MODALS[MODALS.length-1]);if(!w)return;w.remove();MODALS=MODALS.filter(x=>x!==w);if(w._onclose)w._onclose();if(!MODALS.length&&_remotePending){_remotePending=false;setTimeout(()=>{try{if(!MODALS.length&&DB&&DB.session){bindHotel();render()}}catch(e){}},0)}}
 function closeAllModals(){while(MODALS.length)closeModal()}
 /* ---- System dialogs: a white box in the middle of the page with the answer buttons and a close (X) icon. They return a Promise. ---- */
@@ -8456,12 +8457,12 @@ function reservationScreen(box,r,B,o={}){
   if(q('#aPDel'))q('#aPDel').onclick=async ()=>{const why=await dlgAsk(`Delete booking RSVN ${r.no} (${gName(g)}) and all its folio lines for good?
 Reason (kept in the amendment log):`);if(!why||!why.trim())return;
     r.bookings=r.bookings.filter(b=>b!==B);if(!r.bookings.length)H.reservations=H.reservations.filter(x=>x!==r);const w=`Deleted booking RSVN ${r.no} ${gName(g)} (${B.lines.length} folio lines, ${m2(bal(B))} balance)`;H.amend.unshift({at:Date.now(),user:user().name,rsvn:r.no,what:w,reason:why.trim()});provLog(w+' – '+why.trim());saveDB();go('res.list');toast('Booking deleted and recorded')};
-  {const mb=q('#rMoreB'),mm=q('#rMoreM');if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function rx(e){if(!mb.isConnected){document.removeEventListener('click',rx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function rk(e){if(!mb.isConnected){document.removeEventListener('keydown',rk);return}if(e.key==='Escape')close()})}}
+  {const mb=q('#rMoreB'),mm=q('#rMoreM');if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;placeFmm(mb,mm);mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function rx(e){if(!mb.isConnected){document.removeEventListener('click',rx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function rk(e){if(!mb.isConnected){document.removeEventListener('keydown',rk);return}if(e.key==='Escape')close()})}}
   if(q('#aDep'))q('#aDep').onclick=()=>depositModal(B,reopen);
   if(q('#aRef'))q('#aRef').onclick=()=>payModal(B,reopen,1,'pay');
   if(q('#aDinv'))q('#aDinv').onclick=()=>{if(need('print'))printDeposit(B)};
   if(q('#aFol'))q('#aFol').onclick=()=>{const w=MODALS.find(x=>x.contains&&x.contains(box));if(w){w._onclose=null;closeModal(w)}go('bill.open',B.id)};   /* Open folio from the Reservation Detail pop-up: close the pop-up and land on the folio at the same time */
-  q('#aCopy').onclick=()=>{if(!need('res.create'))return;const nb=copyReservation(B);go('res.open',nb.id);toast('Copied to a new reservation. Choose the room and dates for the extension, then save.')};
+  q('#aCopy').onclick=()=>{if(!need('res.create'))return;const nb=copyReservation(B);MODALS.slice().forEach(w=>{if(w.contains(box))closeModal(w)});NAVSTACK.length=0;VIEW='res.list';VARG=null;go('res.open',nb.id);toast('Copied to a new reservation. Choose the room and dates for the extension, then save.')};
   q('#aAdd').onclick=()=>{if(!need('res.create'))return;const nb=newBooking(H,{guestId:B.guestId,type:B.type,arr:B.arr,dep:B.dep,rateCode:B.rateCode,market:B.market,channel:B.channel,source:B.source,salesMgr:B.salesMgr});curInherit(nb,B);r.bookings.push(nb);histB(nb,'Room added to reservation');log('Added room to RSVN '+r.no);reservationScreen(box,r,nb,o);saveDB()};
   if(q('#aCI'))q('#aCI').onclick=async()=>{if(await checkInUI(B))reopen()};
   if(q('#aCan'))q('#aCan').onclick=async ()=>{if(!need('res.cancel'))return;if(B.lines.some(l=>isCharge(l))){toast('Charges are already posted. Correct them before cancelling.');return}if(Math.abs(bal(B))>0.004){toast('This booking holds a deposit. Refund or move it before cancelling.');return}
@@ -9208,7 +9209,7 @@ function folioPane(el,id,onRe){
   ;($('#fRate',el)||{}).onclick=()=>advanceRate(B,reopen);($('#fBS',el)||{}).onclick=()=>billingSetUp(B,reopen);($('#fInv',el)||{}).onclick=()=>invoiceChooser(B);($('#fReg',el)||{}).onclick=()=>{if(need('print'))printRegCard(B)};
   ;($('#fNot',el)||{}).onclick=()=>notifForm(r);($('#fLog',el)||{}).onclick=()=>folioLogs(B);
   ;($('#fOut',el)||{}).onclick=async()=>{if(await checkOut(B))reopen()};
-  {const mb=$('#fMoreB',el),mm=$('#fMoreM',el);if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function fx(e){if(!mb.isConnected){document.removeEventListener('click',fx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function fk(e){if(!mb.isConnected){document.removeEventListener('keydown',fk);return}if(e.key==='Escape')close()})}}
+  {const mb=$('#fMoreB',el),mm=$('#fMoreM',el);if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;placeFmm(mb,mm);mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function fx(e){if(!mb.isConnected){document.removeEventListener('click',fx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function fk(e){if(!mb.isConnected){document.removeEventListener('keydown',fk);return}if(e.key==='Escape')close()})}}
   if($('#fBack',el))$('#fBack',el).onclick=()=>{if(checkBackIn(B))reopen()};
   if($('#fCCI',el))$('#fCCI',el).onclick=async()=>{if(await cancelCheckIn(B))go('res.open',B.id)};
 
