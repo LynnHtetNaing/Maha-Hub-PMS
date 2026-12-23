@@ -5,13 +5,13 @@ const sh = path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared');
 let fails = 0; const T = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : '')); if (!ok) fails++; };
 (async () => {
   const src = fs.readFileSync(process.argv[2] || 'ecosystem/index.html', 'utf8');
-  T('choosing a room refreshes Arrival, Departure, Guest name, Company and A/R #', src.includes("if(q('#bsR'))q('#bsR').onchange=()=>{keep();paint()}") && src.includes('TC=T?CO(resOf(T).companyId):null'));
-  T('company / agent mode lists every company and shows Tax ID, address, commission, email / phone', src.includes('<select id="bsCo">') && src.includes('Commission rate %') && src.includes('<label>Tax ID</label>'));
+  T('choosing a room refreshes Arrival, Departure, Guest name, Company and A/R #', src.includes('id="bsRIn"') && src.includes('TC=T?CO(resOf(T).companyId):null') && src.includes('pickBox(q(\'#bsRIn\')'));
+  T('company / agent mode lists every company and shows Tax ID, address, commission, email / phone', src.includes('id="bsCIn"') && src.includes('Commission rate %') && src.includes('<label>Tax ID</label>'));
   T('the calendar button is as tall as its box', src.includes('.bsmodal .dpk{display:flex;align-items:stretch;width:100%}'));
   T('Additional charge is a button on the Reservation Detail toolbar with its own icon, and no longer on the Billing page', src.includes("tbR('aAC','calendar-plus'") && src.includes("q('#aAC').onclick=()=>additionalCharge(B,reopen)") && src.includes('"calendar-plus":') && !src.includes("tbF('fAC'"));
   T('Additional charge drop-down lists only the 32 approved extra-charge codes', src.includes("const ACX=['104','110','120','109','150','140','141'") && src.includes("'462','722'];"));
   T('after Close Day the stay can still change Pax, Meal, Remark, Services, ETA / ETD, flights and contact details', src.includes("['dep','rate','roomType','room','rateCode','pax','soft','contact']") && src.includes("setI('adults',Math.max(1,+q('#bAd').value||1))"));
-  T('Billing Set Up folio tabs have a dark-mode look', src.includes('html[data-mode=dark] .bsmodal .bstab{'));
+  T('Billing Set Up folio tabs have a dark-mode look', src.includes('html[data-mode=dark] .bsmodal{--bl:'));
   T('Notices window: + new, − delete selected, pencil edit selected; Comment has the seven Alert-when rows; Flag is sent to a searched user', src.includes('id="nfAdd"') && src.includes('id="nfDel"') && src.includes('id="nfEd"') && src.includes('Guest inquiry') && src.includes('Search a user') && src.includes('n.toUser===user().id'));
   const { createApp } = await import(pathToFileURL(path.join(sh, 'maha-app-core.mjs')).href);
   const { makeEnv } = await import(pathToFileURL(path.join(sh, 'app-env.mjs')).href);
