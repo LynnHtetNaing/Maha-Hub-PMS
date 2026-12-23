@@ -9568,8 +9568,7 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
       <div class="err" id="mpErr"></div>
       <div class="btns end"><button class="btn red" id="mpClose">Close</button><button class="btn ghost" id="mpLinkGo" disabled>Send Payment Link</button><button class="btn purple" id="mpGo" disabled>Charge card</button></div>
       <div class="sub" id="mpBusy"></div>`:`<div class="defpay"><div class="dph">DEFAULT PAYMENT</div>${card?`<button class="dpc" id="pyDef">${ic('cardp',30)}<span>Credit card# •••• ${esc(card.last4)} · Exp. ${esc(card.exp||'')}</span></button>`:'<div class="sub pad">No card on file in the guest profile.</div>'}</div>
-      <div class="sub pynote"><b>${adv?(deposit?'Reservation deposit':'Advance payment'):(multi?'Net amount still to pay '+m2(mNet()):'Folio '+folio+': outstanding '+m2(folioBal(B,folio)))}</b></div>
-      ${(!adv&&!payRef)?`<button type="button" class="mpb ${multi?'on':''}" id="pyMulti">${nfi('layers')}Multi payment${multi?' (on)':''}</button>`:''}
+      <div class="sub pynote mprow"><b>${adv?(deposit?'Reservation deposit':'Advance payment'):(multi?'Net amount still to pay '+m2(mNet()):'Folio '+folio+': outstanding '+m2(folioBal(B,folio)))}</b>${(!adv&&!payRef)?`<button type="button" class="mpb ${multi?'on':''}" id="pyMulti">${nfi('layers')}Multi payment${multi?' (on)':''}</button>`:''}</div>
       ${fld('Tran code',`<div class="row gap"><input id="pyC" value="${cur?cur.code:''}" placeholder="Type code or name" autocomplete="off"><button class="btn ghost sm" id="pySr" title="Search">${ic('search',15)}</button></div><div id="pyHits"></div>`,'pyh')}
       ${fld('Description',`<input id="pyD" value="${cur?esc(cur.desc):''}">`,'pyh')}${cur&&cur.ptab==='CREDIT CARD'&&!cur.refund?`<div class="cardbox"><div class="cbh">${ic('cardp',16)} Card details <span class="sub">– only the last 4 digits are shown after saving</span></div><div class="form2">${fld('Card number',`<input id="cdN" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="23">`)}${fld('Expiry (MM/YY)',`<input id="cdE" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5">`)}</div></div>`:''}
       ${fld('Reference#',`<input id="pyR" maxlength="60" placeholder="Reference info (max 60 characters)">`,'pyh')}
@@ -9661,12 +9660,12 @@ function payModal(B,after,folio,mode){if(!need('pay'))return;if(['cancelled','no
   const doMulti=()=>noShiftGate('payment',sh=>{if(!need('pay'))return;const e=$('#pyE',m);
     if(!mLines.length||Math.abs(mNet())>0.004){e.textContent='Confirm lines until the net amount is 0.00.';return}
     if(!B.lines.some(l=>l.folio===folio&&isCharge(l)&&!l.settled&&!l.offset)){e.textContent='There is no open bill in this folio. A payment needs a bill.';return}
-    const posted=[];
-    mLines.forEach(x=>{let card=x.card;if(card){const vid='cv'+uid();DB.cardVault=DB.cardVault||[];DB.cardVault.push({id:vid,hotel:H.code,rsvn:resOf(B).no,pan:card.pan,exp:card.exp,holder:'',at:Date.now(),user:user().name});card={brand:card.brand,first4:card.first4,last4:card.last4,exp:card.exp,holder:'',vault:vid}}
+    const posted=[],mid='mp'+uid();
+    mLines.forEach((x,ix)=>{let card=x.card;if(card){const vid='cv'+uid();DB.cardVault=DB.cardVault||[];DB.cardVault.push({id:vid,hotel:H.code,rsvn:resOf(B).no,pan:card.pan,exp:card.exp,holder:'',at:Date.now(),user:user().name});card={brand:card.brand,first4:card.first4,last4:card.last4,exp:card.exp,holder:'',vault:vid}}
       const P_=postPayment(H,B,x.cur.code,x.a,{...lineCtx(sh),folio,ref:x.ref,remark:x.remark,deposit,adv,desc:x.desc});
       const refNo=x.ref||String(P_.A.sys).padStart(6,'0');if(!x.ref)[P_.A,P_.R,P_.C].filter(Boolean).forEach(y=>y.ref=refNo);
       if(card)[P_.A,P_.R,P_.C].filter(Boolean).forEach(y=>{y.card=card});
-      P_.A.fixed=true;posted.push(P_.A)});
+      P_.A.fixed=true;P_.A.multi=mid;P_.A.hist.push({at:Date.now(),user:user().name,shift:curShift()?curShift().name:'',a:'Part '+(ix+1)+' of '+mLines.length+' of one multi payment ('+m2(sum(mLines,y=>y.a))+' in total)'});posted.push(P_.A)});
     const ids=new Set(posted.map(p=>p.id)),g0=posted[0].group;
     B.lines.forEach(l=>{if(ids.has(l.id)||l.folio!==folio||l.offset||l.settled)return;l.settled=true;l.settledBy=g0;l.hist.push({at:Date.now(),user:user().name,shift:curShift()?curShift().name:'',a:'Frozen by payment '+posted[0].sys+' until a correct payment. After Close Day it stays frozen.'})});
     log('Multi payment '+m2(sum(mLines,x=>x.a))+' ('+mLines.map(x=>x.cur.desc+' '+m2(x.a)).join(', ')+') RSVN '+resOf(B).no+' folio '+folio,B.id);closeModal(m);after();toast('Payment recorded.')});
