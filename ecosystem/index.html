@@ -12567,7 +12567,7 @@ function newReservation(el,pre,walkin,o){
     if(!walkin)autoConfirmMail(B);
     if(o&&o.saved&&!walkin){o.saved(B,r,depN);return}
     nrDirty=false;window.onbeforeunload=null;
-    {const ld=document.createElement('div');ld.className='nrload';ld.innerHTML='<i></i><span>Saving</span>';el.appendChild(ld);setTimeout(()=>{toast(`Reservation ${r.no} created`);go('res.open',B.id)},700)}};   /* check-in is a separate step (reservation page or Room Grid) */
+    {const ld=document.createElement('div');ld.className='nrload';ld.innerHTML='<i></i><span>Saving</span>';el.appendChild(ld);setTimeout(()=>{go('res.open',B.id)},700)}};   /* check-in is a separate step (reservation page or Room Grid) */
     /* a deposit is checked BEFORE anything is saved, so the reservation is never saved without the deposit the staff typed */
     if(depN>0){if(!can('pay')){toast('You cannot take a deposit because payment is locked for your account.');return}
       if(curShift()&&curShift().noShift)noShiftGate('payment',finish);else finish(null)}else finish(null)};
@@ -12699,7 +12699,7 @@ function advanceRate(B,after){
     $$('[data-rc]',m).forEach(b=>b.onclick=()=>{const code=b.dataset.rc;
       if(sel){const e=getEd(sel);e.code=code;if(e.cur===bCur(B))e.amt=amountFor(B,code,sel);ed=e;paint();return}
       pick=pick===code?null:code;paint()});
-    $('#arHelp',m).onclick=()=>toast('Click a night (today or later) to change its amount, or click another rate code on the left to change its code. Save applies it. The wand gives a picked code to every night you can still change.');
+    $('#arHelp',m).onclick=()=>dlgAlert('Click a night (today or later) to change its amount, or click another rate code on the left to change its code. Save applies it. The wand gives a picked code to every night you can still change.','Help');
     $('#arApply',m).onclick=()=>{if(!guard())return;if(!pick){toast('Click a rate code on the left first.');return}const ns=stay.filter(editable);if(!ns.length){toast('No night can be changed.');return}
       ns.forEach(d=>setNightCode(B,d,pick,amountFor(B,pick,d)));histB(B,'Rate code '+pick+' applied to '+ns.length+' night(s)');log('Advance rate code '+pick+' RSVN '+resOf(B).no,B.id);saveDB();pick=null;sel=null;ed=null;paint();toast('Rate code applied to '+ns.length+' night(s)')};
     $('#arCopy',m).onclick=()=>{if(!sel){toast('Click a night first.');return}if(!guard())return;const v=B.nightly[sel],c=codeOn(B,sel),fx=nightFxOn(B,sel)?{cur:B.nightFx[sel].cur,rate:B.nightFx[sel].rate}:null;stay.filter(d=>d>sel&&editable(d)).forEach(d=>setNightCode(B,d,c,v,fx));histB(B,'Rate '+m2(v)+' ('+c+') copied from '+fd(sel));log('Advance rate copy RSVN '+resOf(B).no,B.id);saveDB();ed=null;paint()};
@@ -12769,7 +12769,7 @@ function guestProfile(gid,after){
      '<div class="gqtabs gqbt">'+[['remark','Remark / Comments'],['visit','Visit info']].map(t=>'<button type="button" class="gqtab'+(btab===t[0]?' on':'')+'" data-bt2="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>'+
      '<div class="gqwide">'+bodyT[btab]+'</div><div class="err" id="gpErr"></div>';
     $$('[data-mt]',m).forEach(b=>b.onclick=()=>{collect();tab=b.dataset.mt;paint()});$$('[data-bt2]',m).forEach(b=>b.onclick=()=>{collect();btab=b.dataset.bt2;paint()});
-    $('#gpX',m).onclick=()=>closeModal(m);$('#gpH',m).onclick=()=>toast('Edit the details and press Save. Every change is recorded with your shift. Cards come from the card payments at Billing / Folio.');$('#gpC',m).onclick=()=>toast(gName(v)+' · '+(v.phone||'no phone')+' · '+(v.email||'no email'));
+    $('#gpX',m).onclick=()=>closeModal(m);$('#gpH',m).onclick=()=>dlgAlert('Edit the details and press Save. Every change is recorded with your shift. Cards come from the card payments at Billing / Folio.','Help');$('#gpC',m).onclick=()=>toast(gName(v)+' · '+(v.phone||'no phone')+' · '+(v.email||'no email'));
     $('#gpReg',m).onclick=()=>{const b=stays.find(x=>['inhouse','confirmed','tentative'].includes(x.status))||stays[0];if(!b){toast('This guest has no booking.');return}if(need('print'))printRegCard(b)};
     if($('#gpP',m))$('#gpP',m).onclick=()=>{if(!E)return;collect();const dd=g._draft;dd.pdpa=!dd.pdpa;dd.pdpaLog=(dd.pdpaLog||[]).concat({at:Date.now(),user:user().name,v:dd.pdpa});paint()};
     if($('#gpF',m))$('#gpF',m).onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image(),rd=new FileReader();rd.onload=()=>{img.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,360/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);collect();g._draft.photo=c.toDataURL('image/jpeg',.7);paint()};img.src=rd.result};rd.readAsDataURL(f)};
