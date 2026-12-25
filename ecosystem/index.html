@@ -1922,6 +1922,11 @@ table.cfx td.bl{padding:6px 8px 6px 22px;position:relative}table.cfx td.bl div{m
 .rpinfo{display:flex;flex-direction:column;gap:8px;font-size:13px;color:#44535f;padding:12px 14px;background:#f7f9fb;border-radius:6px}.rpinfo div{display:flex;align-items:center;gap:8px}
 .rpfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:18px;flex-wrap:wrap}.rpleft{display:flex;gap:10px;flex-wrap:wrap}.rpsave{min-width:120px}
 @media (max-width:760px){.rpop .rpg{grid-template-columns:1fr;gap:22px}}
+/* Room window (refined): compact card, separate choice buttons, Cancel + Save bottom-right */
+.rpop{gap:0;padding:2px 2px 0}.rpop .rpst{display:flex;align-items:center;gap:10px;border-left:4px solid;background:#f4f8fb;border-radius:8px;padding:8px 12px;margin:0 0 16px}.rpop .rpst b{font-size:14px}.rpop .rpgst{margin:0 0 0 auto;font-size:12.5px}
+.rpop .rpg{grid-template-columns:1fr 1fr;gap:22px 18px}.rps h4{margin:0 0 5px;font-size:12px}.rpsegs button{padding:0 6px;min-height:30px;font-size:12px;border-radius:8px}
+.rpop .rpfoot{margin-top:18px;padding-top:12px;gap:8px;flex-wrap:nowrap}.rpop .rpfoot .fsp{flex:1}
+
 /* invoice: remarks under their line, soft totals table, continuation */
 .inv .ivrm td{font-style:italic;color:#333;padding:0 6px 6px 6px;text-align:left;font-size:12.5px}
 .inv .ivtot{border-collapse:collapse;border:1px solid #b8b8b8}.inv .ivtot td{border:1px solid #c4c4c4;padding:6px 12px}
@@ -15798,31 +15803,24 @@ async function closeDiscrepancy(no,after){const rm=RM(no),s=roomState(rm);if(!s.
 function roomPopup(no){const rm=RM(no),s=roomState(rm),E=can('hk')&&!user().provider;const d=E?'':'disabled';
   const g=s.occ?G(s.occ.guestId):s.arr?G(s.arr.guestId):null;
   const segs=(attr,cur,items)=>`<div class="rpsegs">${items.map(v=>`<button type="button" ${attr}="${v[0]}" aria-pressed="${cur===v[0]}" ${d}>${v[1]}</button>`).join('')}</div>`;
+  const bkg=s.occ||s.arr,badge=bkg?stBadge(bkg):'';
   const m=modal(`Room ${rm.no} – ${esc(RT(rm.type).name)}`,`<div class="rpop">
-   <div class="rpst" style="border-left-color:${HKCOL[s.key]}"><div class="rpstt"><span class="rpdot" style="background:${HKCOL[s.key]}"></span><b>${HKS.find(x=>x[0]===s.key)[1]} ${HKS.find(x=>x[0]===s.key)[2]}</b></div>${g?`<div class="rpgst">${esc(gName(g))}${s.occ?` · in house until ${fd(s.occ.dep)}`:' · arriving today'}</div>`:''}</div>
+   <div class="rpst" style="border-left-color:${HKCOL[s.key]}"><span class="rpdot" style="background:${HKCOL[s.key]}"></span><b>${HKS.find(x=>x[0]===s.key)[1]}${HKS.find(x=>x[0]===s.key)[2]?' · '+HKS.find(x=>x[0]===s.key)[2]:''}</b>${bkg?`<span class="rpgst">${esc(gName(g))} · ${fd(bkg.arr)} – ${fd(bkg.dep)}</span>${badge}`:''}</div>
    <div class="rpg">
-    <div class="rpcol">
-     <section class="rps"><h4>Housekeeping status</h4>${segs('data-rh',rm.hk,[['dirty','Dirty'],['clean','Clean'],['inspected','Inspected']])}</section>
-     <section class="rps"><h4>Housekeeping found</h4>${segs('data-ro',rm.hkOcc||'',[['occ','Occupied'],['vac','Vacant'],['','Not checked']])}<p class="rphint">Used to find Sleep / Skip discrepancies.</p></section>
-     <section class="rps"><h4>Do not disturb</h4>${segs('data-rd',rm.dnd||'',[['','Off'],['yes','DND'],['tel','DND (telephone)']])}</section>
-    </div>
-    <div class="rpcol">
-     <section class="rps"><h4>Special cleaning time</h4><input type="time" id="rpT" value="${esc(rm.cleanAt||'')}" ${d}></section>
-     <section class="rps"><h4>Notes for housekeeping</h4><textarea id="rpN" rows="3" ${d}>${esc(rm.hkNote||'')}</textarea></section>
-     <section class="rps"><label class="rpchk"><input type="checkbox" id="rpSB" ${rm.softBlock?'checked':''} ${d}><span><b>Soft block</b><br><small>Hold this room – automatic room assignment will skip it.</small></span></label></section>
-     ${rm.connect||rm.handicap||s.ooo?`<section class="rps rpinfo">${rm.connect?`<div>${ic('link2',15)} Connecting with room ${esc(rm.connect)}</div>`:''}${rm.handicap?`<div>${ic('access',15)} Handicap room</div>`:''}${s.ooo?`<div>${ic('warn',15)} Out of ${s.ooo==='OI'?'inventory':'order'}: ${esc(rm.ooo.reason)} until ${fd(rm.ooo.to)}</div>`:''}</section>`:''}
-    </div>
+    <section class="rps"><h4>Housekeeping status</h4>${segs('data-rh',rm.hk,[['dirty','Dirty'],['clean','Clean'],['inspected','Inspected']])}</section>
+    <section class="rps"><h4>Special cleaning time</h4><input type="time" id="rpT" value="${esc(rm.cleanAt||'')}" ${d}></section>
+    <section class="rps"><h4>Do not disturb</h4>${segs('data-rd',rm.dnd||'',[['','Off'],['yes','DND'],['tel','DND (tel.)']])}</section>
+    ${rm.connect||rm.handicap||s.ooo?`<section class="rps rpinfo">${rm.connect?`<div>${ic('link2',15)} Connecting with room ${esc(rm.connect)}</div>`:''}${rm.handicap?`<div>${ic('access',15)} Handicap room</div>`:''}${s.ooo?`<div>${ic('warn',15)} Out of ${s.ooo==='OI'?'inventory':'order'}: ${esc(rm.ooo.reason)} until ${fd(rm.ooo.to)}</div>`:''}</section>`:''}
    </div>
-   <div class="rpfoot"><div class="rpleft">${s.dtype?`<button class="btn red" id="rpDc">Close ${s.dtype} discrepancy</button>`:''}${s.occ?`<button class="btn ghost" id="rpF">Folio</button><button class="btn ghost" id="rpRs">Reservation</button>`:s.arr?`<button class="btn ghost" id="rpRs">Reservation</button>`:''}<button class="btn ghost" id="rpOO">Out of order…</button></div><button class="btn gold rpsave" id="rpS" ${d}>Save</button></div></div>`,{w:860});
+   <div class="rpfoot"><button type="button" class="btn ghost sm" id="rpLg">User logs</button>${s.dtype?`<button class="btn red sm" id="rpDc">Close ${s.dtype} discrepancy</button>`:''}<span class="fsp"></span><button type="button" class="wcancel" id="rpX">${nfi('x')}Cancel</button><button type="button" class="wsave" id="rpS" ${d}>${nfi('save')}Save</button></div></div>`,{w:640});
   const st={hk:rm.hk,hkOcc:rm.hkOcc||'',dnd:rm.dnd||''};
   const seg=(attr,key)=>$$(`[${attr}]`,m).forEach(b=>b.onclick=()=>{st[key]=b.getAttribute(attr);$$(`[${attr}]`,m).forEach(x=>x.setAttribute('aria-pressed',x===b))});
-  seg('data-rh','hk');seg('data-ro','hkOcc');seg('data-rd','dnd');
-  if($('#rpF',m))$('#rpF',m).onclick=()=>{closeModal(m);go('bill.open',s.occ.id)};if($('#rpRs',m))$('#rpRs',m).onclick=()=>{closeModal(m);go('res.open',(s.occ||s.arr).id)};
-  $('#rpOO',m).onclick=()=>{closeModal(m);go('rm.ooo')};if($('#rpDc',m))$('#rpDc',m).onclick=()=>closeDiscrepancy(no,()=>{closeModal(m);refresh()});
+  seg('data-rh','hk');seg('data-rd','dnd');$('#rpX',m).onclick=()=>closeModal(m);$('#rpLg',m).onclick=()=>{const rows=(rm.hist||[]).slice().sort((a,b)=>b.at-a.at);modal('User LOGs – Room '+rm.no,`<div class="scroll" style="max-height:60vh"><table class="grid"><tr><th>When</th><th>User</th><th>Shift</th><th>What happened</th></tr>${rows.length?rows.map(h=>`<tr><td>${fdt(h.at)}</td><td>${esc(h.user||'')}</td><td>${esc(sh1(h.shift||''))}</td><td>${esc(h.what||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nothing recorded yet.</td></tr>'}</table></div>`,{w:700})};
+  if($('#rpDc',m))$('#rpDc',m).onclick=()=>closeDiscrepancy(no,()=>{closeModal(m);refresh()});
   $('#rpS',m).onclick=()=>{if(!need('hk'))return;const ch=[];
-    if(st.hk!==rm.hk){rm.hk=st.hk;ch.push('status '+st.hk)}if(st.hkOcc!==(rm.hkOcc||'')){rm.hkOcc=st.hkOcc||null;ch.push('found '+(st.hkOcc||'not checked'))}if(st.dnd!==(rm.dnd||'')){rm.dnd=st.dnd||null;ch.push('DND '+(st.dnd||'off'))}
-    const t=$('#rpT',m).value,n=$('#rpN',m).value.trim(),sb=$('#rpSB',m).checked;if(t!==(rm.cleanAt||'')){rm.cleanAt=t||null;ch.push('clean time '+(t||'none'))}if(n!==(rm.hkNote||'')){rm.hkNote=n;ch.push('note')}if(sb!==!!rm.softBlock){rm.softBlock=sb;ch.push(sb?'soft block':'soft block removed')}
-    if(!ch.length){closeModal(m);return}log(`Room ${no}: ${ch.join(', ')}`);closeModal(m);refresh();toast(`Room ${no} updated`)}}
+    if(st.hk!==rm.hk){const o0=rm.hk;rm.hk=st.hk;ch.push('housekeeping status '+o0+' → '+st.hk)}if(st.dnd!==(rm.dnd||'')){const o1=rm.dnd||'off';rm.dnd=st.dnd||null;ch.push('do not disturb '+o1+' → '+(st.dnd||'off'))}
+    const t=$('#rpT',m).value;if(t!==(rm.cleanAt||'')){rm.cleanAt=t||null;ch.push('clean time '+(t||'none'))}
+    if(!ch.length){closeModal(m);return}{const sh=curShift();rm.hist=rm.hist||[];ch.forEach(w=>{rm.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:sh?sh.name:'',what:w});if(s.occ)histB(s.occ,'Room '+no+': '+w)})}log(`Room ${no}: ${ch.join(', ')}`);closeModal(m);refresh();toast(`Room ${no} updated`)}}
 
 /* ================= Provider console (the "backend" setup, prototype) ================= */
 const CUR_WORDS={THB:['BAHT','SATANG','Thailand'],MMK:['KYATS','PYAS','Myanmar'],USD:['US DOLLARS','CENTS',''],SGD:['SINGAPORE DOLLARS','CENTS','Singapore'],
