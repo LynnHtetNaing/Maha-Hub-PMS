@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="3d741de4d3">
+<meta name="maha-build" content="b50f7cc3bc">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -15858,14 +15858,22 @@ const HKS=[['vc','Vacant room','Clean','#3aa845','cln'],['vd','Vacant room','Dir
   ['sleep','Discrepancy - Sleep','','#aeb5ba'],['skip','Discrepancy - Skip','','#e27ad8']];
 const HKCOL=Object.fromEntries(HKS.map(s=>[s[0],s[3]]));
 const HKCODE={vc:'VC',vd:'VD',oc:'OC',od:'OD',dayuse:'DU',show:'SH',oo:'OO',oi:'OI',sleep:'SL',skip:'SK'};
-function autoPlan(floor){const rms=H.rooms.filter(r=>r.floor===floor).sort((a,b)=>String(a.no).localeCompare(String(b.no),undefined,{numeric:true}));const n=rms.length,top=Math.ceil(n/2),bot=n-top;
-  const cols=Math.max(top,bot+2),W=cols*10+2,Hh=42,pos={},feat=[];
-  rms.slice(0,top).forEach((r,i)=>pos[r.no]={x:1+i*10,y:3,w:10,h:14});
-  const coreAt=Math.min(bot,Math.floor(bot/2)+ (bot%2));
-  let c=0;rms.slice(top).forEach((r,i)=>{if(i===coreAt)c+=2;pos[r.no]={x:1+c*10,y:25,w:10,h:14};c++});
-  if(coreAt>=bot)c=bot;const cx=1+coreAt*10;feat.push({t:'stairs',x:cx,y:25,w:10,h:14},{t:'lift',x:cx+10,y:25,w:10,h:14});
-  return {W,H:Hh,rooms:pos,feat,auto:true}}
-function planFor(floor){return (H.floorPlans&&H.floorPlans[floor])||autoPlan(floor)}
+/* Automatic layout: the number of rows follows the number of rooms and the space on the screen, so a few rooms get big boxes and a lot of rooms get smaller ones.
+   cw / ch = the space for the plan in pixels (without them a wide screen is assumed). Rooms fill the rows from the top; stairs and lift follow the last room. */
+function autoPlan(floor,cw,ch){const rms=H.rooms.filter(r=>r.floor===floor).sort((a,b)=>String(a.no).localeCompare(String(b.no),undefined,{numeric:true})),n=rms.length;
+  const CWu=10,CHu=14,PAIR=14+8+14,SEP=6,T=(cw&&ch)?Math.min(3.4,Math.max(1.5,cw/ch)):2.4,pxW=cw||1000;
+  const dims=banks=>{const cols=Math.max(1,Math.ceil((n+2)/banks)),W=cols*CWu+2,pairs=Math.floor(banks/2),Hh=banks===1?3+CHu+3:3+pairs*PAIR+(pairs-1)*SEP+(banks%2?SEP+CHu:0)+3;return {banks,cols,W,H:Hh,r:W/Hh,box:pxW*CWu/W}};
+  const cand=[1,2,4,6,8].filter(k=>k===1||n>=k*2).map(dims);
+  const ok=cand.filter(c=>c.box>=58),pool=ok.length?ok:[cand.reduce((x,y)=>y.box>x.box?y:x)];
+  const best=pool.reduce((x,y)=>Math.abs(Math.log(y.r/T))<Math.abs(Math.log(x.r/T))?y:x);
+  const {banks,cols,W,H:Hh}=best,pos={},feat=[],corr=[];
+  const bankY=bi=>{if(banks===1)return 3;const p=Math.floor(bi/2);return 3+p*(PAIR+SEP)+(bi%2?14+8:0)};
+  const slot=i=>({x:1+(i%cols)*CWu,y:bankY(Math.floor(i/cols))});
+  rms.forEach((r,i)=>{const q=slot(i);pos[r.no]={x:q.x,y:q.y,w:CWu,h:CHu}});
+  const sq=slot(n),lq=slot(n+1);feat.push({t:'stairs',x:sq.x,y:sq.y,w:CWu,h:CHu},{t:'lift',x:lq.x,y:lq.y,w:CWu,h:CHu});
+  for(let p=0;p<Math.floor(banks/2);p++)corr.push({y:3+p*(PAIR+SEP)+16,h:4});
+  return {W,H:Hh,rooms:pos,feat,corr,auto:true}}
+function planFor(floor,cw,ch){return (H.floorPlans&&H.floorPlans[floor])||autoPlan(floor,cw,ch)}
 VIEWS['rm.hkstatus']=el=>{
   showHkNotifs();
   const fl=floorsList();if(!HKF.floor||(HKF.floor!=='dash'&&!fl.includes(HKF.floor)))HKF.floor=fl[0];
@@ -15885,7 +15893,7 @@ VIEWS['rm.hkstatus']=el=>{
   const tile=(x,style)=>{const a=at(x);return `<button class="hkt ${HKF.hi===x.rm.no?'hi':''} ${(!x.s.clean&&!x.s.ooo)?'isd':''}" data-rm="${x.rm.no}" style="${style};--d:${((parseInt(x.rm.no,10)||0)%7)*.37}s;background:${HKCOL[x.s.key]}" title="Room ${x.rm.no} – ${HKS.find(s=>s[0]===x.s.key)[1]} ${HKS.find(s=>s[0]===x.s.key)[2]}"><span class="tn">${x.rm.no}</span><span class="tt">${x.rm.type}</span><span class="tbot"><span class="tat">${a.top}</span><span class="tlo">${a.low}</span></span></button>`};
   if(HKF.floor==='dash'){
     R.innerHTML=`<div class="hkdashb">${fl.map(f=>{const rs=shown.filter(x=>x.rm.floor===f).sort((x,y)=>hkRoomOrder(x.rm,y.rm));return `<div class="dfl"><button class="dfh" data-gofl="${f}">${esc(floorName(f))} <span>${rs.length} rooms · ${rs.filter(x=>!x.rm.dummy&&x.s.occ).length} occupied · ${rs.filter(x=>!x.rm.dummy&&!x.s.clean&&!x.s.ooo).length} dirty</span></button><div class="dft">${rs.map(x=>tile(x,'position:relative')).join('')}</div></div>`}).join('')}</div>`}
-  else{const f=HKF.floor,p=planFor(f),rs=shown.filter(x=>x.rm.floor===f);
+  else{const f=HKF.floor,p=planFor(f,Math.max(400,(el.clientWidth||1000)-70),Math.max(340,innerHeight-420)),rs=shown.filter(x=>x.rm.floor===f);
     const pct=(v,t)=>(v/t*100).toFixed(3)+'%';
     const cells=rs.map(x=>{const q=p.rooms[x.rm.no];if(!q)return '';return tile(x,`left:${pct(q.x+.8,p.W)};top:${pct(q.y+.4,p.H)};width:${pct(q.w-1.6,p.W)};height:${pct(q.h-.8,p.H)}`)}).join('');
     const feats=p.feat.map(ft=>{const box=`left:${pct(ft.x,p.W)};top:${pct(ft.y,p.H)};width:${pct(ft.w,p.W)};height:${pct(ft.h,p.H)}`;
@@ -15894,7 +15902,7 @@ VIEWS['rm.hkstatus']=el=>{
     /* connecting rooms: a door marker between the two rooms (both on this floor) */
     const links=[];rs.forEach(x=>{const o=x.rm.connect;if(!o||x.rm.no>o)return;const a=p.rooms[x.rm.no],b=p.rooms[o];if(!a||!b)return;
       const cx=((a.x+a.w/2)+(b.x+b.w/2))/2,cy=((a.y+a.h/2)+(b.y+b.h/2))/2;links.push(`<div class="fplink" style="left:${pct(cx,p.W)};top:${pct(cy,p.H)}" title="Connecting rooms ${esc(x.rm.no)} – ${esc(o)}">${ic('link2',16)}</div>`)});
-    R.innerHTML=`<div class="fpc0"><div class="fpcanvas" style="aspect-ratio:${p.W}/${p.H};width:min(100%,calc((100vh - 440px)*${(p.W/p.H).toFixed(3)}));min-width:560px;margin:0 auto">${feats}${cells}${links.join('')}${p.auto?`<div class="fpcorr" style="top:${pct(19,p.H)};height:${pct(4,p.H)}"></div>`:''}</div></div>`}
+    R.innerHTML=`<div class="fpc0"><div class="fpcanvas" style="aspect-ratio:${p.W}/${p.H};width:${p.auto?'100%':`min(100%,calc((100vh - 440px)*${(p.W/p.H).toFixed(3)}))`};min-width:560px;margin:0 auto">${feats}${cells}${links.join('')}${p.auto?(p.corr||[]).map(c=>`<div class="fpcorr" style="top:${pct(c.y,p.H)};height:${pct(c.h,p.H)}"></div>`).join(''):''}</div></div>`}
   $('#hkFl',el).onchange=e=>{HKF.floor=e.target.value;HKF.hi=null;render()};
   $$('[data-gofl]',el).forEach(b=>b.onclick=()=>{HKF.floor=b.dataset.gofl;render()});
   HKF.mode='view';
@@ -17422,9 +17430,9 @@ function floorPlanEditor(box){const fl=floorsList();if(!fl.length){box.innerHTML
    <div class="fpeg"><div id="fpWrap"></div><div id="fpSel"></div></div>`;
   $('#fpF',box).onchange=e=>{FPE.floor=e.target.value;FPE.sel=null;render()};
   if(!plan){$('#fpWrap',box).innerHTML=`<div class="empty">${floorRooms.length?'This floor uses the automatic layout. Start from it, or start empty, to place rooms and facilities in their real positions.':'This floor has no rooms. Start it to add facilities such as a lobby, restaurant, pool or parking.'}</div>`;
-    const mk=empty=>{if(!provOnly())return;let a;if(!empty&&floorRooms.length){a=autoPlan(f);delete a.auto;a.feat.push({t:'exit',x:a.feat[0]?a.feat[0].x+3:1,y:21,w:4,h:3},{t:'corridor',x:0,y:16,w:a.W,h:4})}else a={W:62,H:34,rooms:{},feat:[]};H.floorPlans[f]=a;saved('Editable plan created')};
+    const mk=empty=>{if(!provOnly())return;let a;if(!empty&&floorRooms.length){a=autoPlan(f);delete a.auto;const cs=a.corr||[];delete a.corr;a.feat.push({t:'exit',x:a.feat[0]?a.feat[0].x+3:1,y:cs[0]?cs[0].y+2:a.H-3,w:4,h:3});cs.forEach(c=>a.feat.push({t:'corridor',x:0,y:c.y-3,w:a.W,h:c.h}))}else a={W:62,H:34,rooms:{},feat:[]};H.floorPlans[f]=a;saved('Editable plan created')};
     $('#fpStart',box).onclick=()=>mk(false);if($('#fpEmpty',box))$('#fpEmpty',box).onclick=()=>mk(true);return}
-  const U=15;
+  const U=Math.max(8,Math.min(24,Math.floor(((box.clientWidth||1100)-330)/(plan.W||60))));
   const label=it=>it.kind==='room'?`<b>${esc(it.id)}</b><span>${esc((RM(it.id)||{}).type||'')}</span>${(RM(it.id)||{}).handicap?'<em>'+ic('access',12)+'</em>':''}${(RM(it.id)||{}).connect?'<em class="cn">'+ic('link2',12)+' '+esc(RM(it.id).connect)+'</em>':''}`:
     it.t==='fac'?`${ic('f_'+it.fkind,22)}<span>${esc(it.label||(FAC[it.fkind]||['Facility'])[0])}</span>`:esc({stairs:'Stairs',lift:'Lift',exit:'Exit',corridor:'Corridor',block:'Wall'}[it.t]||it.t);
   const paint=()=>{const W=plan.W,Hh=plan.H;const items=[...plan.feat.map((q,i)=>({...q,fkind:q.kind,kind:'feat',id:String(i)})),...Object.entries(plan.rooms).map(([no,q])=>({kind:'room',id:no,...q}))];
