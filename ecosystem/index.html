@@ -1922,6 +1922,11 @@ table.cfx td.bl{padding:6px 8px 6px 22px;position:relative}table.cfx td.bl div{m
 .rpinfo{display:flex;flex-direction:column;gap:8px;font-size:13px;color:#44535f;padding:12px 14px;background:#f7f9fb;border-radius:6px}.rpinfo div{display:flex;align-items:center;gap:8px}
 .rpfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:18px;flex-wrap:wrap}.rpleft{display:flex;gap:10px;flex-wrap:wrap}.rpsave{min-width:120px}
 @media (max-width:760px){.rpop .rpg{grid-template-columns:1fr;gap:22px}}
+/* Room window (refined): compact card, separate choice buttons, Cancel + Save bottom-right */
+.rpop{gap:0;padding:2px 2px 0}.rpop .rpst{display:flex;align-items:center;gap:10px;border-left:4px solid;background:#f4f8fb;border-radius:8px;padding:8px 12px;margin:0 0 16px}.rpop .rpst b{font-size:14px}.rpop .rpgst{margin:0 0 0 auto;font-size:12.5px}
+.rpop .rpg{grid-template-columns:1fr 1fr;gap:22px 18px}.rps h4{margin:0 0 5px;font-size:12px}.rpsegs button{padding:0 6px;min-height:30px;font-size:12px;border-radius:8px}
+.rpop .rpfoot{margin-top:18px;padding-top:12px;gap:8px;flex-wrap:nowrap}.rpop .rpfoot .fsp{flex:1}
+
 /* invoice: remarks under their line, soft totals table, continuation */
 .inv .ivrm td{font-style:italic;color:#333;padding:0 6px 6px 6px;text-align:left;font-size:12.5px}
 .inv .ivtot{border-collapse:collapse;border:1px solid #b8b8b8}.inv .ivtot td{border:1px solid #c4c4c4;padding:6px 12px}
@@ -9738,7 +9743,7 @@ const MI={
  db:'M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
  search:'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5',desk:'M3 18h18M5 18a7 7 0 0114 0M12 8v3M10 8h4',folder:'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z'
 };
-function mIc(n,cls){return '<svg class="mi'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(MI[n]||MI.folder)+'"/></svg>'}
+function mIc(n,cls){return '<svg class="mi'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+((v=>v.charAt(0)==='<'?v:'<path d="'+v+'"/>')(MI[n]||(typeof IC!=='undefined'&&IC[n]&&IC[n].charAt(0)==='<'?IC[n]:'')||MI.folder))+'</svg>'}
 const MG_ICON={'Dashboard':'board','Profile':'user','Reservation':'calplus','Front Office':'desk','Billing / Folio':'receipt','Room Management':'bed','Inquiry':'search','Close Day':'moon','Help':'help','Report':'chart','Setup':'gear','Provider':'gear','Property set-up':'building','Rates & profiles':'tag','People & access':'users','Finance & data':'db','Billing':'receipt',
  'Hotels':'building','PMS':'building','Channel Manager':'swap','CRM System':'users','Maha Pay':'wallet','Logs':'clip','System Settings':'gear','Whole system':'layers','Team & records':'users','Account':'user','Hotel':'building','Connections':'swap','Records':'clip','Hotel Setup':'building','Booking Engine':'search'};
 const MV_ICON={'profile.guests':'user','profile.companies':'building','profile.rates':'tag','res.new':'calplus','res.walkin':'login','res.list':'list','res.group':'users','res.rate':'sliders','fo.grid':'grid',
@@ -15798,31 +15803,24 @@ async function closeDiscrepancy(no,after){const rm=RM(no),s=roomState(rm);if(!s.
 function roomPopup(no){const rm=RM(no),s=roomState(rm),E=can('hk')&&!user().provider;const d=E?'':'disabled';
   const g=s.occ?G(s.occ.guestId):s.arr?G(s.arr.guestId):null;
   const segs=(attr,cur,items)=>`<div class="rpsegs">${items.map(v=>`<button type="button" ${attr}="${v[0]}" aria-pressed="${cur===v[0]}" ${d}>${v[1]}</button>`).join('')}</div>`;
+  const bkg=s.occ||s.arr,badge=bkg?stBadge(bkg):'';
   const m=modal(`Room ${rm.no} – ${esc(RT(rm.type).name)}`,`<div class="rpop">
-   <div class="rpst" style="border-left-color:${HKCOL[s.key]}"><div class="rpstt"><span class="rpdot" style="background:${HKCOL[s.key]}"></span><b>${HKS.find(x=>x[0]===s.key)[1]} ${HKS.find(x=>x[0]===s.key)[2]}</b></div>${g?`<div class="rpgst">${esc(gName(g))}${s.occ?` · in house until ${fd(s.occ.dep)}`:' · arriving today'}</div>`:''}</div>
+   <div class="rpst" style="border-left-color:${HKCOL[s.key]}"><span class="rpdot" style="background:${HKCOL[s.key]}"></span><b>${HKS.find(x=>x[0]===s.key)[1]}${HKS.find(x=>x[0]===s.key)[2]?' · '+HKS.find(x=>x[0]===s.key)[2]:''}</b>${bkg?`<span class="rpgst">${esc(gName(g))} · ${fd(bkg.arr)} – ${fd(bkg.dep)}</span>${badge}`:''}</div>
    <div class="rpg">
-    <div class="rpcol">
-     <section class="rps"><h4>Housekeeping status</h4>${segs('data-rh',rm.hk,[['dirty','Dirty'],['clean','Clean'],['inspected','Inspected']])}</section>
-     <section class="rps"><h4>Housekeeping found</h4>${segs('data-ro',rm.hkOcc||'',[['occ','Occupied'],['vac','Vacant'],['','Not checked']])}<p class="rphint">Used to find Sleep / Skip discrepancies.</p></section>
-     <section class="rps"><h4>Do not disturb</h4>${segs('data-rd',rm.dnd||'',[['','Off'],['yes','DND'],['tel','DND (telephone)']])}</section>
-    </div>
-    <div class="rpcol">
-     <section class="rps"><h4>Special cleaning time</h4><input type="time" id="rpT" value="${esc(rm.cleanAt||'')}" ${d}></section>
-     <section class="rps"><h4>Notes for housekeeping</h4><textarea id="rpN" rows="3" ${d}>${esc(rm.hkNote||'')}</textarea></section>
-     <section class="rps"><label class="rpchk"><input type="checkbox" id="rpSB" ${rm.softBlock?'checked':''} ${d}><span><b>Soft block</b><br><small>Hold this room – automatic room assignment will skip it.</small></span></label></section>
-     ${rm.connect||rm.handicap||s.ooo?`<section class="rps rpinfo">${rm.connect?`<div>${ic('link2',15)} Connecting with room ${esc(rm.connect)}</div>`:''}${rm.handicap?`<div>${ic('access',15)} Handicap room</div>`:''}${s.ooo?`<div>${ic('warn',15)} Out of ${s.ooo==='OI'?'inventory':'order'}: ${esc(rm.ooo.reason)} until ${fd(rm.ooo.to)}</div>`:''}</section>`:''}
-    </div>
+    <section class="rps"><h4>Housekeeping status</h4>${segs('data-rh',rm.hk,[['dirty','Dirty'],['clean','Clean'],['inspected','Inspected']])}</section>
+    <section class="rps"><h4>Special cleaning time</h4><input type="time" id="rpT" value="${esc(rm.cleanAt||'')}" ${d}></section>
+    <section class="rps"><h4>Do not disturb</h4>${segs('data-rd',rm.dnd||'',[['','Off'],['yes','DND'],['tel','DND (tel.)']])}</section>
+    ${rm.connect||rm.handicap||s.ooo?`<section class="rps rpinfo">${rm.connect?`<div>${ic('link2',15)} Connecting with room ${esc(rm.connect)}</div>`:''}${rm.handicap?`<div>${ic('access',15)} Handicap room</div>`:''}${s.ooo?`<div>${ic('warn',15)} Out of ${s.ooo==='OI'?'inventory':'order'}: ${esc(rm.ooo.reason)} until ${fd(rm.ooo.to)}</div>`:''}</section>`:''}
    </div>
-   <div class="rpfoot"><div class="rpleft">${s.dtype?`<button class="btn red" id="rpDc">Close ${s.dtype} discrepancy</button>`:''}${s.occ?`<button class="btn ghost" id="rpF">Folio</button><button class="btn ghost" id="rpRs">Reservation</button>`:s.arr?`<button class="btn ghost" id="rpRs">Reservation</button>`:''}<button class="btn ghost" id="rpOO">Out of order…</button></div><button class="btn gold rpsave" id="rpS" ${d}>Save</button></div></div>`,{w:860});
+   <div class="rpfoot"><button type="button" class="btn ghost sm" id="rpLg">User logs</button>${s.dtype?`<button class="btn red sm" id="rpDc">Close ${s.dtype} discrepancy</button>`:''}<span class="fsp"></span><button type="button" class="wcancel" id="rpX">${nfi('x')}Cancel</button><button type="button" class="wsave" id="rpS" ${d}>${nfi('save')}Save</button></div></div>`,{w:640});
   const st={hk:rm.hk,hkOcc:rm.hkOcc||'',dnd:rm.dnd||''};
   const seg=(attr,key)=>$$(`[${attr}]`,m).forEach(b=>b.onclick=()=>{st[key]=b.getAttribute(attr);$$(`[${attr}]`,m).forEach(x=>x.setAttribute('aria-pressed',x===b))});
-  seg('data-rh','hk');seg('data-ro','hkOcc');seg('data-rd','dnd');
-  if($('#rpF',m))$('#rpF',m).onclick=()=>{closeModal(m);go('bill.open',s.occ.id)};if($('#rpRs',m))$('#rpRs',m).onclick=()=>{closeModal(m);go('res.open',(s.occ||s.arr).id)};
-  $('#rpOO',m).onclick=()=>{closeModal(m);go('rm.ooo')};if($('#rpDc',m))$('#rpDc',m).onclick=()=>closeDiscrepancy(no,()=>{closeModal(m);refresh()});
+  seg('data-rh','hk');seg('data-rd','dnd');$('#rpX',m).onclick=()=>closeModal(m);$('#rpLg',m).onclick=()=>{const rows=(rm.hist||[]).slice().sort((a,b)=>b.at-a.at);modal('User LOGs – Room '+rm.no,`<div class="scroll" style="max-height:60vh"><table class="grid"><tr><th>When</th><th>User</th><th>Shift</th><th>What happened</th></tr>${rows.length?rows.map(h=>`<tr><td>${fdt(h.at)}</td><td>${esc(h.user||'')}</td><td>${esc(sh1(h.shift||''))}</td><td>${esc(h.what||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nothing recorded yet.</td></tr>'}</table></div>`,{w:700})};
+  if($('#rpDc',m))$('#rpDc',m).onclick=()=>closeDiscrepancy(no,()=>{closeModal(m);refresh()});
   $('#rpS',m).onclick=()=>{if(!need('hk'))return;const ch=[];
-    if(st.hk!==rm.hk){rm.hk=st.hk;ch.push('status '+st.hk)}if(st.hkOcc!==(rm.hkOcc||'')){rm.hkOcc=st.hkOcc||null;ch.push('found '+(st.hkOcc||'not checked'))}if(st.dnd!==(rm.dnd||'')){rm.dnd=st.dnd||null;ch.push('DND '+(st.dnd||'off'))}
-    const t=$('#rpT',m).value,n=$('#rpN',m).value.trim(),sb=$('#rpSB',m).checked;if(t!==(rm.cleanAt||'')){rm.cleanAt=t||null;ch.push('clean time '+(t||'none'))}if(n!==(rm.hkNote||'')){rm.hkNote=n;ch.push('note')}if(sb!==!!rm.softBlock){rm.softBlock=sb;ch.push(sb?'soft block':'soft block removed')}
-    if(!ch.length){closeModal(m);return}log(`Room ${no}: ${ch.join(', ')}`);closeModal(m);refresh();toast(`Room ${no} updated`)}}
+    if(st.hk!==rm.hk){const o0=rm.hk;rm.hk=st.hk;ch.push('housekeeping status '+o0+' → '+st.hk)}if(st.dnd!==(rm.dnd||'')){const o1=rm.dnd||'off';rm.dnd=st.dnd||null;ch.push('do not disturb '+o1+' → '+(st.dnd||'off'))}
+    const t=$('#rpT',m).value;if(t!==(rm.cleanAt||'')){rm.cleanAt=t||null;ch.push('clean time '+(t||'none'))}
+    if(!ch.length){closeModal(m);return}{const sh=curShift();rm.hist=rm.hist||[];ch.forEach(w=>{rm.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:sh?sh.name:'',what:w});if(s.occ)histB(s.occ,'Room '+no+': '+w)})}log(`Room ${no}: ${ch.join(', ')}`);closeModal(m);refresh();toast(`Room ${no} updated`)}}
 
 /* ================= Provider console (the "backend" setup, prototype) ================= */
 const CUR_WORDS={THB:['BAHT','SATANG','Thailand'],MMK:['KYATS','PYAS','Myanmar'],USD:['US DOLLARS','CENTS',''],SGD:['SINGAPORE DOLLARS','CENTS','Singapore'],
@@ -16546,12 +16544,12 @@ const SEC={
     save:d=>{H.roomTypes=d.map(t=>Object.assign({},H.roomTypes.find(o=>o.code===String(t.code).toUpperCase())||{},{code:String(t.code).toUpperCase(),name:t.name,base:Math.max(0,+t.base||0),max:+t.max||2,allot:Math.max(0,Math.floor(+t.allot||0))}));ensureDummyBooking(H);provLog(`Room types saved for ${H.code}`);saved()}})},
  rooms(box){box.innerHTML=secHead('6. Rooms','Room number, room type and floor. Connecting room and handicap room are shown on the floor plan.')+`<div class="panel pad rbulk"><b>Add many rooms at once</b><div class="row gap">${fld('From room no.',`<input id="rb_f" style="width:110px">`)}${fld('To room no.',`<input id="rb_t" style="width:110px">`)}${fld('Room type',`<select id="rb_ty">${H.roomTypes.filter(t=>!t.dummy).map(t=>opt(t.code,t.code)).join('')}</select>`)}${fld('Floor',`<input id="rb_fl" style="width:90px">`)}<button class="btn" id="rb_go">Add range</button></div></div>`;
    const floorsOpt=()=>{const fs=(H.floors&&H.floors.length?H.floors.map(f=>[f.id,f.name]):[...new Set(H.rooms.map(r=>r.floor))].map(f=>[f,'Floor '+f]));return [['','—'],...fs]};
-   listEditor(box,{rows:H.rooms.filter(r=>!r.dummy).map(r=>({no:r.no,type:r.type,floor:r.floor,order:r.order==null?'':r.order,connect:r.connect||'',handicap:!!r.handicap,_old:true})),
-    cols:[{k:'no',h:'Room no.',ro:true,w:'100px'},{k:'type',h:'Room type',opts:()=>[['','—'],...H.roomTypes.filter(t=>!t.dummy).map(t=>[t.code,t.code+' – '+t.name])]},{k:'floor',h:'Floor',opts:floorsOpt},{k:'order',h:'Order on dashboard',type:'number',w:'130px'},{k:'connect',h:'Connecting with',w:'110px'},{k:'handicap',h:'Handicap',type:'check'}],
-    blank:()=>({no:'',type:(H.roomTypes.find(t=>!t.dummy)||{}).code||'',floor:'',order:'',connect:'',handicap:false}),
+   listEditor(box,{rows:H.rooms.filter(r=>!r.dummy).map(r=>({no:r.no,type:r.type,floor:r.floor,order:r.order==null?'':r.order,connect:r.connect||'',handicap:!!r.handicap,show:!!r.show,_old:true})),
+    cols:[{k:'no',h:'Room no.',ro:true,w:'100px'},{k:'type',h:'Room type',opts:()=>[['','—'],...H.roomTypes.filter(t=>!t.dummy).map(t=>[t.code,t.code+' – '+t.name])]},{k:'floor',h:'Floor',opts:floorsOpt},{k:'order',h:'Order on dashboard',type:'number',w:'130px'},{k:'connect',h:'Connecting with',w:'110px'},{k:'handicap',h:'Handicap',type:'check'},{k:'show',h:'Show room',type:'check'}],
+    blank:()=>({no:'',type:(H.roomTypes.find(t=>!t.dummy)||{}).code||'',floor:'',order:'',connect:'',handicap:false,show:false}),
     validate:d=>{if(!H.roomTypes.filter(t=>!t.dummy).length)return 'Add room types first (section 5).';if(d.some(r=>!r.no||!r.type||!r.floor))return 'Every room needs a number, room type and floor.';if(new Set(d.map(r=>r.no)).size!==d.length)return 'Room numbers must be different.';
       const busy=H.rooms.filter(r=>!r.dummy&&!d.some(x=>x.no===r.no)&&allBookingsH(H).some(b=>b.room===r.no&&['confirmed','tentative','inhouse'].includes(b.status)));return busy.length?`Room ${busy.map(r=>r.no).join(', ')} has bookings and cannot be deleted.`:''},
-    save:d=>{const old={};H.rooms.forEach(r=>old[r.no]=r);const dums=H.rooms.filter(r=>r.dummy&&r.no!=='D999');H.rooms=d.map(r=>Object.assign(old[r.no]||{hk:'clean',ooo:null},{no:String(r.no),type:r.type,floor:String(r.floor),order:(r.order===''||r.order==null||!isFinite(+r.order))?null:+r.order,connect:r.connect||null,handicap:!!r.handicap})).concat(dums);ensureDummyBooking(H);provLog(`Rooms saved for ${H.code} (${H.rooms.filter(r=>!r.dummy).length} for sale)`);saved()}});
+    save:d=>{const old={};H.rooms.forEach(r=>old[r.no]=r);const dums=H.rooms.filter(r=>r.dummy&&r.no!=='D999');H.rooms=d.map(r=>Object.assign(old[r.no]||{hk:'clean',ooo:null},{no:String(r.no),type:r.type,floor:String(r.floor),order:(r.order===''||r.order==null||!isFinite(+r.order))?null:+r.order,connect:r.connect||null,handicap:!!r.handicap,show:!!r.show})).concat(dums);ensureDummyBooking(H);provLog(`Rooms saved for ${H.code} (${H.rooms.filter(r=>!r.dummy).length} for sale)`);saved()}});
    roomChips(box);
    box.insertAdjacentHTML('beforeend',dummyRoomsHtml());bindDummyAdd(box,true);
    $('#rb_go',box).onclick=()=>{if(!provOnly())return;const f=parseInt($('#rb_f',box).value),t=parseInt($('#rb_t',box).value),ty=$('#rb_ty',box).value,fl=$('#rb_fl',box).value.trim();
