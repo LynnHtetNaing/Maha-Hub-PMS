@@ -8235,9 +8235,9 @@ function roomBlockModal(no,pre){
     <div class="err" id="oe"></div><div class="btns"><button class="btn gold" id="os">Save</button></div>`,{w:560});
   $('#os',m).onclick=()=>{const reason=$('#or',m).value.trim(),f=$('#of',m).value,t=$('#ot',m).value,kind=$('#ok',m).value;if(!reason){$('#oe',m).textContent='Give a reason.';return}if(!f||!t||t<f){$('#oe',m).textContent='The end date is before the start date.';return}
     const rm=RM(no);
-    if(kind==='SB'){rm.softHold={from:f,to:t,reason};rm.softBlock=true;log(`Room ${no} soft block ${fd(f)}–${fd(t)}: ${reason}`);closeModal(m);refresh();toast(`Room ${no} soft blocked. It stays in inventory.`);return}
+    if(kind==='SB'){rm.softHold={from:f,to:t,reason};rm.softBlock=true;rmHist(rm,`Soft block set ${fd(f)} – ${fd(t)}: ${reason}`);log(`Room ${no} soft block ${fd(f)}–${fd(t)}: ${reason}`);closeModal(m);refresh();toast(`Room ${no} soft blocked. It stays in inventory.`);return}
     if(allBookings().some(x=>x.room===no&&['confirmed','tentative','inhouse'].includes(x.status)&&overlaps(f,addD(t,1),x.arr,x.dep))){$('#oe',m).textContent='A booking uses this room in those dates. Move it first.';return}
-    rm.ooo={from:f,to:t,reason,kind};log(`Room ${no} set ${kind}`);closeModal(m);refresh()}}
+    rm.ooo={from:f,to:t,reason,kind};rmHist(rm,`${kind==='OI'?'Out of inventory':'Out of order'} set ${fd(f)} – ${fd(t)}: ${reason}`);log(`Room ${no} set ${kind}`);closeModal(m);refresh()}}
 function rgNewReservationPopup(no,from,last){
   const m=modal('New Reservation','<div id="rgNr"></div>',{w:1180});let touched=false;
   const ask=async()=>{if(touched&&!await dlgConfirm('Close without saving?\n\nThe details you entered will be lost.'))return;closeModal(m)};
@@ -8265,15 +8265,89 @@ function rgCellMenu(no,from,last){
   $('[data-m=res]',menu).onclick=()=>{if(!need('res.create'))return;if(past){toast('Bookings cannot start before the business date.');return}if(!roomFree(no,from,addD(last,1))){toast(`Room ${no} is not free from ${fd(from)} to ${fd(last)}.`);return}close();rgNewReservationPopup(no,from,last)};
   $('[data-m=sb]',menu).onclick=()=>{if(past){toast('The first day cannot be before the business date.');return}close();roomBlockModal(no,{kind:'SB',from,to:last})};
   $('[data-m=oo]',menu).onclick=()=>{if(past){toast('The first day cannot be before the business date.');return}close();roomBlockModal(no,{kind:'OO',from,to:last})}}
+/* ---------- Out of Order page: set a room status (OO / OI / Soft block / Show room), Room view, User logs ---------- */
+const OOS={tab:'1',sel:null,stat:'',filt:'',sort:'',dir:1,q:'',rvf:'',room:'',from:'',to:'',rem:''};
+const OOT={OO:['OO','Out of order','Cannot be used or sold','#e5312f'],OI:['OI','Out of inventory','Taken out of the room count','#3d454c'],SB:['SB','Soft block','Held, still in inventory','#d99a1c'],SH:['SH','Show room','Shown, not sold','#9b5a1a'],NO:['','Normal','Clear the status','#15803d']};
+const OOSV={SB:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',SH:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',NO:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M13 7l4 4" stroke-width="3"/><path d="M18 3v3M16.5 4.5h3M20.5 10v2M19.5 11h2M8 4v2M7 5h2" stroke-width="1.6"/></svg>'};
+const OOPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/></svg>';
+const ooIcon=k=>OOSV[k]||`<b>${OOT[k][0]}</b>`;
+function ooEntries(){const out=[];H.rooms.filter(r=>!r.dummy).forEach(r=>{
+  if(r.ooo)out.push({room:r.no,kind:r.ooo.kind==='OI'?'OI':'OO',from:r.ooo.from,to:r.ooo.to,rem:r.ooo.reason||'',pic:r.ooo.pic||''});
+  if(r.softHold||r.softBlock){const h=r.softHold||{};out.push({room:r.no,kind:'SB',from:h.from||'',to:h.to||'',rem:h.reason||'',pic:h.pic||''})}
+  if(r.show)out.push({room:r.no,kind:'SH',from:'',to:'',rem:r.showNote||'',pic:r.showPic||''})});return out}
+function rmHist(rm,what){const sh=curShift();rm.hist=rm.hist||[];rm.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:sh?sh.name:'',what})}
+function ooPicRead(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.72))};im.onerror=()=>toast('This file is not a picture.');im.src=rd.result};rd.readAsDataURL(file)}
+function ooSetPic(e,url){const r=RM(e.room);if(e.kind==='SH')r.showPic=url;else if(e.kind==='SB')r.softHold=Object.assign(r.softHold||{from:'',to:'',reason:''},{pic:url});else if(r.ooo)r.ooo.pic=url}
+function ooClear(e){const r=RM(e.room);
+  if(e.kind==='SH'){r.show=false;r.showNote='';r.showPic=''}
+  else if(e.kind==='SB'){r.softHold=null;r.softBlock=false}
+  else{r.ooo=null;r.hk='dirty'}
+  rmHist(r,`${OOT[e.kind][1]} cleared`);log(`Room ${r.no} ${OOT[e.kind][1]} cleared`)}
+function ooReset(){OOS.sel=null;OOS.stat='';OOS.filt='';OOS.room='';OOS.from='';OOS.to='';OOS.rem=''}
+function ooSave(){
+  if(!need('hk'))return;
+  const no=(OOS.room||'').trim(),rm=H.rooms.find(r=>!r.dummy&&r.no===no);
+  if(!no||!rm){toast('Choose a room.');return}
+  if(!OOS.stat){toast('Choose a status.');return}
+  const sel=OOS.sel&&OOS.sel.room===no?OOS.sel:null;
+  if(OOS.stat==='NO'){const l=ooEntries().filter(x=>x.room===no),e=sel||(l.length===1?l[0]:null);if(!e){toast('Select a line in the list to clear.');return}ooClear(e);ooReset();refresh();toast(`Room ${no} is back to normal.`);return}
+  const f=OOS.from,t=OOS.to,reason=(OOS.rem||'').trim(),k=OOS.stat;
+  if(k!=='SH'&&(!f||!t||t<f)){toast('Check the From and To dates.');return}
+  if(!reason){toast('Type a remark.');return}
+  if((k==='OO'||k==='OI')&&allBookings().some(x=>x.room===no&&['confirmed','tentative','inhouse'].includes(x.status)&&overlaps(f,addD(t,1),x.arr,x.dep))){toast('A booking uses this room in those dates. Move it first.');return}
+  const was=sel&&sel.kind===k;
+  if(sel&&sel.kind!==k)ooClear(sel);
+  if(k==='SH'){rm.show=true;rm.showNote=reason}
+  else if(k==='SB'){rm.softHold=Object.assign({},rm.softHold,{from:f,to:t,reason});rm.softBlock=true}
+  else rm.ooo=Object.assign({},rm.ooo&&rm.ooo.kind===k?rm.ooo:{},{from:f,to:t,reason,kind:k});
+  const what=`${OOT[k][1]} ${was?'changed':'set'}${k==='SH'?'':' '+fd(f)+' – '+fd(t)}: ${reason}`;
+  rmHist(rm,what);log(`Room ${no} ${what}`);ooReset();refresh();toast(`Room ${no}: ${OOT[k][1]} saved.`)}
 VIEWS['rm.ooo']=el=>{
-  const bits=(r,fn)=>[r.ooo?fn(r.ooo):'',r.softHold?fn(r.softHold):''].filter(Boolean).join('<br>');
-  el.innerHTML=pageHead('Out of Order / Out of Inventory')+`<p class="sub">Soft block holds a room for someone coming later. The room stays in inventory. Out of order and out of inventory still need the room empty.</p><div class="panel scroll"><table class="grid"><tr><th>Room</th><th>Type</th><th>Status</th><th>From</th><th>To</th><th>Reason</th><th></th></tr>
-  ${H.rooms.map(r=>{const sb=!!(r.softHold||r.softBlock);const st=[r.ooo?`<span class="pill k">${esc(r.ooo.kind)}</span>`:'',sb?'<span class="pill y">SB</span>':''].filter(Boolean).join(' ')||'In service';
-    const act=[r.ooo?`<button class="btn sm ghost" data-back="${r.no}">Back in service</button>`:`<button class="btn sm ghost" data-oo="${r.no}">Set OO / OI / SB</button>`,sb?`<button class="btn sm ghost" data-sbx="${r.no}">Clear soft block</button>`:''].filter(Boolean).join(' ');
-    return `<tr><td><b>${r.no}</b></td><td>${r.type}</td><td>${st}</td><td>${bits(r,x=>fd(x.from))}</td><td>${bits(r,x=>fd(x.to))}</td><td>${bits(r,x=>esc(x.reason))}</td><td class="nowrap">${act}</td></tr>`}).join('')}</table></div>`;
-  $$('[data-back]',el).forEach(b=>b.onclick=()=>{if(!need('hk'))return;const r=RM(b.dataset.back);r.ooo=null;r.hk='dirty';log('Room '+r.no+' back in service');refresh()});
-  $$('[data-sbx]',el).forEach(b=>b.onclick=()=>{if(!need('hk'))return;const r=RM(b.dataset.sbx);r.softHold=null;r.softBlock=false;log('Room '+r.no+' soft block cleared');refresh();toast(`Soft block cleared on room ${r.no}. The room was not marked dirty.`)});
-  $$('[data-oo]',el).forEach(x=>x.onclick=()=>roomBlockModal(x.dataset.oo));
+  const ents=ooEntries(),T=OOS.tab,sorters={room:(a,b)=>String(a.room).localeCompare(String(b.room),undefined,{numeric:true}),from:(a,b)=>String(a.from).localeCompare(b.from),to:(a,b)=>String(a.to).localeCompare(b.to),kind:(a,b)=>a.kind.localeCompare(b.kind),rem:(a,b)=>a.rem.localeCompare(b.rem)};
+  const tabs=`<div class="oo-tbs">${[['1','Set status','grid'],['2','Room view','plan'],['3','User logs','log']].map(([k,l,i])=>`<button type="button" class="oo-tb${T===k?' on':''}" data-oot="${k}">${ic(i,16)}<span>${l}</span></button>`).join('')}</div>`;
+  let body='';
+  if(T==='1'){
+    let rows=ents.filter(e=>(!OOS.filt||e.kind===OOS.filt)&&(!OOS.q||(e.room+e.rem+OOT[e.kind][1]).toLowerCase().includes(OOS.q.toLowerCase())));
+    if(OOS.sort){rows=rows.slice().sort(sorters[OOS.sort]);if(OOS.dir<0)rows.reverse()}
+    const th=(k,l)=>`<th data-oos="${k}">${l}<span class="oo-so">&#8645;</span></th>`;
+    const sel=OOS.sel;
+    body=`<div class="panel oo-form"><div class="oo-cards">${['OO','OI','SB','SH','NO'].map(k=>`<div class="oo-sc${OOS.stat===k?' on':''}" data-oosc="${k}"><span class="oo-ic" style="background:${OOT[k][3]}">${ooIcon(k)}</span><span><b>${OOT[k][1]}</b><small>${OOT[k][2]}</small></span></div>`).join('')}</div>
+     <div class="oo-r2"><div class="oo-fr"><label>Room#</label><input id="ooRm" list="ooRl" placeholder="Room" value="${esc(OOS.room)}"><datalist id="ooRl">${H.rooms.filter(r=>!r.dummy).map(r=>`<option value="${esc(r.no)}">`).join('')}</datalist></div>
+      <div class="oo-fd"><label>From</label><input type="date" id="ooFr" value="${esc(OOS.from)}"></div><div class="oo-fd"><label>To</label><input type="date" id="ooTo" value="${esc(OOS.to)}"></div>
+      <div class="oo-fx"><label>Remark</label><input id="ooRem" value="${esc(OOS.rem)}"></div>
+      <div class="oo-fb"><button type="button" class="wcancel" id="ooX">${nfi('x')}Cancel</button><button type="button" class="wsave" id="ooS">${nfi('save')}Save</button></div></div></div>
+     <div class="panel oo-list"><div class="oo-lh"><b>Current room statuses</b><span class="fsp"></span><input id="ooQ" placeholder="Search" value="${esc(OOS.q)}"></div>
+     <div class="scroll"><table class="grid oo-t"><tr><th class="oo-g">${ic('gear',14)}</th>${th('room','Room#')}${th('from','Start')}${th('to','End')}${th('kind','Status')}<th>Picture</th>${th('rem','Remark')}</tr>
+     ${rows.map(e=>{const on=sel&&sel.room===e.room&&sel.kind===e.kind;return `<tr class="${on?'sel':''}" data-ooe="${esc(e.room)}|${e.kind}"><td class="oo-g"><span class="oo-rd${on?' on':''}"></span></td><td><b>${esc(e.room)}</b></td><td>${e.from?fd(e.from):''}</td><td>${e.to?fd(e.to):''}</td><td><span class="oo-pill" style="background:${OOT[e.kind][3]}">${OOT[e.kind][1]}</span></td><td>${e.pic?`<span class="oo-pi" data-oop="${esc(e.room)}|${e.kind}" title="Show the picture">${OOPH}</span>`:`<button type="button" class="oo-pb" data-ooa="${esc(e.room)}|${e.kind}">${nfi('plus',12)}Picture</button>`}</td><td>${esc(e.rem)}</td></tr>`}).join('')||`<tr><td colspan="7" class="empty">Nothing set.</td></tr>`}</table></div>
+     <div class="oo-ft">Showing ${rows.length} of ${ents.length} entries</div><input type="file" id="ooPf" accept="image/*" style="display:none"></div>`}
+  else if(T==='2'){
+    const rooms=H.rooms.filter(r=>!r.dummy),info=r=>{const s=roomState(r),oc=!!s.occ,cl=!!s.clean,code=(oc?'o':'v')+(cl?'c':'d'),sp=r.ooo?(r.ooo.kind==='OI'?'OI':'OO'):(r.softHold||r.softBlock)?'SB':r.show?'SH':'';return {r,s,code,sp,g:s.occ?gName(G(s.occ.guestId)):''}};
+    const all=rooms.map(info),cnt={};all.forEach(x=>{cnt[x.code]=(cnt[x.code]||0)+1;if(x.sp)cnt[x.sp]=(cnt[x.sp]||0)+1});
+    const chips=[['vc','Vacant clean',HKCOL.vc,'VC'],['vd','Vacant dirty',HKCOL.vd,'VD'],['oc','Occupied clean',HKCOL.oc,'OC'],['od','Occupied dirty',HKCOL.od,'OD'],['OO','Out of order',OOT.OO[3],'OO'],['OI','Out of inventory',OOT.OI[3],'OI'],['SB','Soft block',OOT.SB[3],'SB'],['SH','Show room',OOT.SH[3],'SH']];
+    const bd=(c,t,n)=>`<span class="oo-cd" style="background:${c}" title="${esc(n||'')}">${t}</span>`;
+    body=`<div class="oo-chips">${chips.map(c=>`<div class="oo-chip${OOS.rvf===c[0]?' on':''}" data-oorf="${c[0]}">${bd(c[2],c[3])}${c[1]} <b>${cnt[c[0]]||0}</b></div>`).join('')}</div>
+     ${floorsList().map(f=>{const rs=all.filter(x=>String(x.r.floor)===String(f)).sort((a,b)=>hkRoomOrder(a.r,b.r));return rs.length?`<div class="oo-fl"><div class="oo-lab">${esc(floorName(f))}<small>${rs.length} rooms</small><small>${rs.filter(x=>x.s.occ).length} occupied</small></div><div class="oo-rooms">${rs.map(x=>{const hide=OOS.rvf&&OOS.rvf!==x.code&&OOS.rvf!==x.sp;return `<button type="button" class="oo-rt${x.g?' occ':''}${hide?' hide':''}" data-oorm="${esc(x.r.no)}"><b>${esc(x.r.no)}</b><span class="oo-bd">${x.sp?bd(OOT[x.sp][3],OOT[x.sp][0],OOT[x.sp][1]):''}${bd(HKCOL[x.code],HKCODE[x.code],HKS.find(k=>k[0]===x.code)[1])}</span><small>${esc(x.r.type)}</small>${x.g?`<span class="oo-gn">${esc(x.g)}</span>`:''}</button>`}).join('')}</div></div>`:''}).join('')}`}
+  else{
+    const lg=[];H.rooms.filter(r=>!r.dummy).forEach(r=>(r.hist||[]).forEach(h=>lg.push({room:r.no,h})));lg.sort((a,b)=>b.h.at-a.h.at);
+    const q=OOS.q.toLowerCase(),rows=lg.filter(x=>!q||(x.room+(x.h.user||'')+(x.h.what||'')).toLowerCase().includes(q));
+    body=`<div class="panel oo-list"><div class="oo-lh"><b>User logs</b><span class="fsp"></span><input id="ooQ" placeholder="Search room or user" value="${esc(OOS.q)}"></div><div class="scroll"><table class="grid oo-t"><tr><th>When</th><th>User</th><th>Shift</th><th>Room</th><th>What happened</th></tr>${rows.map(x=>`<tr><td>${fdt(x.h.at)}</td><td>${esc(x.h.user||'')}</td><td>${esc(sh1(x.h.shift||''))}</td><td><b>${esc(x.room)}</b></td><td>${esc(x.h.what||'')}</td></tr>`).join('')||`<tr><td colspan="5" class="empty">Nothing recorded yet.</td></tr>`}</table></div></div>`}
+  el.innerHTML=pageHead('Out of Order',tabs)+body;
+  $$('[data-oot]',el).forEach(b=>b.onclick=()=>{OOS.tab=b.dataset.oot;OOS.q='';render()});
+  $$('[data-oorf]',el).forEach(b=>b.onclick=()=>{OOS.rvf=OOS.rvf===b.dataset.oorf?'':b.dataset.oorf;render()});
+  $$('[data-oorm]',el).forEach(b=>b.onclick=()=>{const no=b.dataset.oorm,e=ooEntries().filter(x=>x.room===no)[0];OOS.tab='1';if(e){OOS.sel={room:e.room,kind:e.kind};OOS.stat=e.kind;OOS.room=e.room;OOS.from=e.from;OOS.to=e.to;OOS.rem=e.rem}else{ooReset();OOS.room=no;OOS.from=H.set.bd}render()});
+  const q=$('#ooQ',el);if(q)q.oninput=()=>{OOS.q=q.value;const p=q.selectionStart;render();const n=$('#ooQ');if(n){n.focus();n.setSelectionRange(p,p)}};
+  if(T!=='1')return;
+  const keep=()=>{OOS.room=$('#ooRm',el).value;OOS.from=$('#ooFr',el).value;OOS.to=$('#ooTo',el).value;OOS.rem=$('#ooRem',el).value};
+  ['#ooRm','#ooFr','#ooTo','#ooRem'].forEach(s=>{$(s,el).oninput=keep});
+  $$('[data-oosc]',el).forEach(c=>c.onclick=()=>{keep();const k=c.dataset.oosc;OOS.stat=OOS.stat===k?'':k;OOS.filt=OOS.stat&&OOS.stat!=='NO'?OOS.stat:'';if(!OOS.from&&OOS.stat&&OOS.stat!=='NO')OOS.from=H.set.bd;render()});
+  $('#ooX',el).onclick=()=>{ooReset();render()};
+  $('#ooS',el).onclick=()=>{keep();ooSave()};
+  $$('[data-oos]',el).forEach(h=>h.onclick=()=>{const k=h.dataset.oos;if(OOS.sort===k)OOS.dir=-OOS.dir;else{OOS.sort=k;OOS.dir=1}render()});
+  $$('[data-ooe]',el).forEach(tr=>tr.onclick=ev=>{const a=ev.target.closest('[data-ooa]'),p=ev.target.closest('[data-oop]');const [no,kind]=tr.dataset.ooe.split('|');
+    if(a){OOS.picFor={room:no,kind};$('#ooPf',el).click();return}
+    if(p){const e=ents.find(x=>x.room===no&&x.kind===kind);modal(`Room ${no} – ${OOT[kind][1]}`,`<img src="${e.pic}" alt="" style="display:block;max-width:100%;border-radius:8px">`,{w:560});return}
+    const e=ents.find(x=>x.room===no&&x.kind===kind);if(!e)return;OOS.sel={room:no,kind};OOS.stat=kind;OOS.room=no;OOS.from=e.from;OOS.to=e.to;OOS.rem=e.rem;OOS.filt='';render()});
+  const pf=$('#ooPf',el);pf.onchange=()=>{const f=pf.files[0],e=OOS.picFor;pf.value='';if(!f||!e)return;if(!need('hk'))return;ooPicRead(f,url=>{ooSetPic(e,url);const r=RM(e.room);rmHist(r,`${OOT[e.kind][1]}: picture added`);log(`Room ${e.room} ${OOT[e.kind][1]}: picture added`);refresh();toast(`Picture added to room ${e.room}.`)})};
 };
 
 /* ---------- inquiry ---------- */
