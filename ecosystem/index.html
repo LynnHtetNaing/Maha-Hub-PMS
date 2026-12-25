@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="8198ecc129">
+<meta name="maha-build" content="6d0141a176">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3287,6 +3287,7 @@ html[data-mode=dark] .fptb{background:#1c3a3a;border-color:#2a4a4a;color:#e6eef0
 html[data-mode=dark] .oo-rd.on,html[data-skin="modern"][data-mode=dark] .oo-rd.on{border-color:#2dd4a4;background:radial-gradient(circle,#2dd4a4 0 4px,transparent 5px)}
 .dft.wide .hkt .tsb{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:20px;width:100%;margin-top:5px}.dft.wide .hkt .tsb .tmk{margin:0;line-height:1}.tmk.win{color:#e437e0}
 .dft.wide .hkt:has(.tsb) .tcr{flex-direction:row;align-items:center;gap:5px}.dft.wide .hkt .tsb .tsg:not(.hrt){background:none;color:#ffd23f;padding:0}.dft.wide .hkt .tsb .tec{background:none;padding:0}
+.fpcanvas .hkt{container-type:inline-size;padding:9px 8px}.fpcanvas .hkt .tn{font-size:clamp(15px,36cqw,24px)}
 /* Button feedback: every button answers the mouse (hover), the press (active) and the keyboard (focus ring) */
 button:not(:disabled):not(.hkt):not(.mx),[role=button]:not([aria-disabled=true]):not(.hkt),a.btn,.btn:not(:disabled){transition:box-shadow .12s,transform .08s}
 @media (hover:hover){button:not(:disabled):not(.hkt):not(.mx):hover,[role=button]:not([aria-disabled=true]):not(.hkt):hover,a.btn:hover{box-shadow:inset 0 0 0 999px rgba(14,138,130,.13)}
@@ -11194,15 +11195,16 @@ async function checkOut(B){
   B.status='out';B.statusDate=H.set.bd;B.checkoutTime=Date.now();const rm=RM(B.room);if(rm){rm.hk='dirty';rm.hkOcc='vac';rm.hkNote='Vacant dirty after check-out';rmHist(rm,'Check-out: vacant dirty (VD) (RSVN '+res.no+')')}
   histB(B,'Checked out – room vacant dirty (VD)');log(`Checked out RSVN ${res.no} room ${B.room} (vacant dirty)`,B.id);saveDB();toast(`Checked out (O). Room ${B.room} is vacant dirty (VD).`);return true}
 function canCheckBack(B){return !!(B&&B.status==='out'&&B.statusDate===H.set.bd&&!isLocked(B.statusDate)&&ruleOn(H,'allowCheckBackSameDay'))}
-function checkBackIn(B){
+async function checkBackIn(B){
   if(!need('checkin'))return false;const res=resOf(B);
   if(!ruleOn(H,'allowCheckBackSameDay')){toast('Check-back after check-out is turned off for this hotel (provider Rules).');return false}
   if(!canCheckBack(B)){toast('A guest can be checked back in only on the day they checked out, before Close Day.');return false}
   if(!B.room){toast('This guest had no room, so there is no room to go back to.');return false}
   if(allBookings().some(x=>x.id!==B.id&&x.room===B.room&&x.status==='inhouse')||!roomFree(B.room,H.set.bd,B.dep>H.set.bd?B.dep:addD(H.set.bd,1),B.id)){toast(`Room ${B.room} is not vacant now, so the guest cannot go back into it.`);return false}
+  if(!await dlgConfirm(`Check ${gName(G(B.guestId))} back in to room ${B.room}?\n\nThe guest goes back into the same room as before. The room was marked vacant dirty (VD) after check-out, so please recheck its housekeeping status afterwards.`,{title:'Check back in',danger:false}))return false;
   B.status='inhouse';B.statusDate=H.set.bd;B.checkoutTime=null;const rm=RM(B.room);if(rm){rm.hkOcc='occ';rm.hkNote=''}
   histB(B,'Checked back in to room '+(B.room||''));log(`Checked back in RSVN ${res.no} room ${B.room}`,B.id);saveDB();
-  dlgAlert(`Checked in again.\n${gName(G(B.guestId))} is back in room ${B.room}, the same room as before.\n\nThe room was marked vacant dirty (VD) after check-out. Please recheck its housekeeping status.`,'Checked in again');return true}
+  toast(`${gName(G(B.guestId))} is back in room ${B.room}.`);return true}
 
 /* ---------- Hotel status (landing) ---------- */
 /* ---------- Hotel Status (Inquiry / Hotel Status) ---------- */
@@ -11693,7 +11695,7 @@ function sideList(list,sel,mode){
 function bindSide(el,mode,rerender){
   $$('[data-sort]',el).forEach(h=>h.onclick=()=>{const k=h.dataset.sort;LSORT=LSORT.k===k?{k,d:-LSORT.d}:{k,d:1};rerender()});
   $$('[data-prc]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();if(need('print'))printRegCard(bookingById(b.dataset.prc))});
-  $$('[data-back]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();if(checkBackIn(bookingById(b.dataset.back)))rerender()});
+  $$('[data-back]',el).forEach(b=>b.onclick=async e=>{e.stopPropagation();if(await checkBackIn(bookingById(b.dataset.back)))rerender()});
   $$('[data-ci]',el).forEach(b=>b.onclick=async e=>{e.stopPropagation();if(await checkInUI(bookingById(b.dataset.ci)))rerender()});
   $$('[data-exp]',el).forEach(b=>b.onclick=async e=>{e.stopPropagation();if(await checkInFlow(bookingById(b.dataset.exp),true))rerender()});
   $$('[data-co2]',el).forEach(b=>b.onclick=async e=>{e.stopPropagation();const B=bookingById(b.dataset.co2);if(ruleOn(H,'requireZeroBalanceCheckout')&&Math.abs(bal(B))>0.004){go('bill.open',B.id);toast('Settle the folio to 0.00, then check out.');return}if(await checkOut(B))rerender()});
@@ -12491,7 +12493,7 @@ Reason (kept in the amendment log):`);if(!why||!why.trim())return;
   mealBind(q,'b','bAd','bCh','bRc',B,E('pax'));
   if(q('#aAC'))q('#aAC').onclick=()=>additionalCharge(B,reopen);
   if(q('#aReinst'))q('#aReinst').onclick=()=>{if(!need('res.cancel'))return;if(B.room&&!roomFree(B.room,B.arr,B.dep,B.id))B.room=null;B.status='confirmed';B.statusDate=H.set.bd;histB(B,'Reinstated');log('Reinstated RSVN '+r.no);reopen()};
-  if(q('#aBack'))q('#aBack').onclick=()=>{if(checkBackIn(B))reopen()};
+  if(q('#aBack'))q('#aBack').onclick=async()=>{if(await checkBackIn(B))reopen()};
   if(q('#aMail'))q('#aMail').onclick=e=>bkpMail(B,e.currentTarget);
   if(q('#bDnm')){const sync=()=>{const on=!!B.roomBlock;q('#bDnm').setAttribute('aria-pressed',on);q('#bDnmSign').hidden=!on;q('#bDnmSign').title=on?'Do not move: '+(B.roomBlock.reason||''):'';q('#bRoom').disabled=on||!E('room')};q('#bDnm').onclick=()=>dnmToggle(B,sync);q('#bDnmSign').onclick=()=>dnmInfo(B,sync)}
   q('#bTypeRm').onchange=()=>{if(B.roomBlock){q('#bTypeRm').value=B.type;toast(`Do not move is on for room ${B.room}: ${B.roomBlock.reason}. Turn Do not move off first.`);return}const t=q('#bTypeRm').value;q('#bRoom').innerHTML='<option value=""></option>'+H.rooms.filter(x=>x.type===t&&!x.dummy).map(x=>`<option value="${x.no}" ${!roomFree(x.no,q('#bArr').value,q('#bDep').value,B.id)?'disabled':''}>${x.no}</option>`).join('')};
@@ -13090,7 +13092,7 @@ VIEWS['bill.inquiry']=el=>{
    `<h3 class="mt">Dummy account history</h3><p class="sub">A dummy account (such as D999) moves here three closed days after ABF - Revenue brings it back to 0.00. Open a line to see its folios. History only; nothing can be changed.</p><div class="panel scroll"><table class="grid"><tr><th>Cleared on</th><th>Room</th><th>Period</th><th class="n">Lines</th><th class="n">Balance</th><th></th></tr>${dh.map(e=>`<tr><td>${fd(e.bd)}</td><td>${esc(e.room)}</td><td>${fd(e.from)} - ${fd(e.to)}</td><td class="n">${e.lines.length}</td><td class="n">${m2(sum(e.lines,l=>l.amt))}</td><td><button class="btn sm" data-dh="${e.id}">Open</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No history yet.</td></tr>'}</table></div>`;
   $$('[data-fol]',el).forEach(r=>r.onclick=e=>{if(e.target.closest('[data-back]'))return;go('bill.open',r.dataset.fol)});
   bfSearchBar($('#fiSearch',el),()=>[],()=>{},FI,()=>VIEWS['bill.inquiry'](el));
-  $$('[data-back]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();if(checkBackIn(bookingById(b.dataset.back)))render()});
+  $$('[data-back]',el).forEach(b=>b.onclick=async e=>{e.stopPropagation();if(await checkBackIn(bookingById(b.dataset.back)))render()});
   $$('[data-dh]',el).forEach(b=>b.onclick=()=>dummyHistModal(b.dataset.dh));
 };
 function dummyHistModal(id){const e=(H.dummyHist||[]).find(x=>x.id===id);if(!e)return;
@@ -13234,7 +13236,7 @@ function folioPane(el,id,onRe){
   ;($('#fNot',el)||{}).onclick=()=>notifForm(r);($('#fLog',el)||{}).onclick=()=>folioLogs(B);
   ;($('#fOut',el)||{}).onclick=async()=>{if(await checkOut(B))reopen()};
   {const mb=$('#fMoreB',el),mm=$('#fMoreM',el);if(mb&&mm){const close=()=>{mm.hidden=true;mb.setAttribute('aria-expanded','false')};mb.onclick=e=>{e.stopPropagation();if(mm.hidden){mm.hidden=false;placeFmm(mb,mm);mb.setAttribute('aria-expanded','true')}else close()};mm.addEventListener('click',close);document.addEventListener('click',function fx(e){if(!mb.isConnected){document.removeEventListener('click',fx);return}if(!mm.contains(e.target))close()});document.addEventListener('keydown',function fk(e){if(!mb.isConnected){document.removeEventListener('keydown',fk);return}if(e.key==='Escape')close()})}}
-  if($('#fBack',el))$('#fBack',el).onclick=()=>{if(checkBackIn(B))reopen()};
+  if($('#fBack',el))$('#fBack',el).onclick=async()=>{if(await checkBackIn(B))reopen()};
   if($('#fCCI',el))$('#fCCI',el).onclick=async()=>{if(await cancelCheckIn(B))go('res.open',B.id)};
 
   showNotifs(r,'Billing / Folio');
@@ -15916,9 +15918,9 @@ const HKCODE={vc:'VC',vd:'VD',oc:'OC',od:'OD',dayuse:'DU',show:'SH',oo:'OO',oi:'
    cw / ch = the space for the plan in pixels. Every room box sits in a slot with a clear gap around it; the boxes never go below about 84 px wide. */
 function autoPlan(floor,cw,ch){const rms=H.rooms.filter(r=>r.floor===floor).sort((a,b)=>String(a.no).localeCompare(String(b.no),undefined,{numeric:true})),n=rms.length;
   const SW=11,BW=9,CHu=11,PAIR=CHu+8+CHu,SEP=5,T=(cw&&ch)?Math.min(3.2,Math.max(1.4,cw/ch)):2.2,pxW=cw||1000;
-  const dims=banks=>{const cols=Math.max(1,Math.ceil((n+2)/banks)),W=cols*SW+1,pairs=Math.floor(banks/2),Hh=banks===1?3+CHu+3:3+pairs*PAIR+(pairs-1)*SEP+(banks%2?SEP+CHu:0)+3;return {banks,cols,W,H:Hh,r:W/Hh,box:pxW*BW/W}};
+  const dims=banks=>{const cols=Math.max(1,Math.ceil((n+2)/banks)),W=cols*SW+1,pairs=Math.floor(banks/2),Hh=banks===1?3+CHu+3:3+pairs*PAIR+(pairs-1)*SEP+(banks%2?SEP+CHu:0)+3;return {banks,cols,W,H:Hh,r:W/Hh,box:pxW*(BW-1.6)/W}};
   const cand=[1,2,4,6,8,10,12].filter(k=>k===1||n>=k*2).map(dims);
-  const ok=cand.filter(c=>c.box>=84),pool=ok.length?ok:[cand.reduce((x,y)=>y.box>x.box?y:x)];
+  const ok=cand.filter(c=>c.box>=66),pool=ok.length?ok:[cand.reduce((x,y)=>y.box>x.box?y:x)];
   const best=pool.reduce((x,y)=>Math.abs(Math.log(y.r/T))<Math.abs(Math.log(x.r/T))?y:x);
   const {banks,cols,W,H:Hh}=best,pos={},feat=[],corr=[];
   const bankY=bi=>{if(banks===1)return 3;const p=Math.floor(bi/2);return 3+p*(PAIR+SEP)+(bi%2?CHu+8:0)};
@@ -15947,7 +15949,7 @@ VIEWS['rm.hkstatus']=el=>{
   const tile=(x,style)=>{const a=at(x);return `<button class="hkt ${HKF.hi===x.rm.no?'hi':''} ${(!x.s.clean&&!x.s.ooo)?'isd':''}" data-rm="${x.rm.no}" style="${style};--d:${((parseInt(x.rm.no,10)||0)%7)*.37}s;background:${HKCOL[x.s.key]}" title="Room ${x.rm.no} – ${HKS.find(s=>s[0]===x.s.key)[1]} ${HKS.find(s=>s[0]===x.s.key)[2]}"><span class="tn">${x.rm.no}</span><span class="tt">${x.rm.type}</span><span class="tbot"><span class="tat">${a.top}</span><span class="tlo">${a.low}</span></span></button>`};
   if(HKF.floor==='dash'){
     R.innerHTML=`<div class="hkdashb">${fl.map(f=>{const rs=shown.filter(x=>x.rm.floor===f).sort((x,y)=>hkRoomOrder(x.rm,y.rm));return `<div class="dfl"><button class="dfh" data-gofl="${f}">${esc(floorName(f))} <span>${rs.length} rooms · ${rs.filter(x=>!x.rm.dummy&&x.s.occ).length} occupied · ${rs.filter(x=>!x.rm.dummy&&!x.s.clean&&!x.s.ooo).length} dirty</span></button><div class="dft">${rs.map(x=>tile(x,'position:relative')).join('')}</div></div>`}).join('')}</div>`}
-  else{const f=HKF.floor,p=planFor(f,Math.max(400,(el.clientWidth||1000)-70),Math.max(340,innerHeight-420)),rs=shown.filter(x=>x.rm.floor===f);
+  else{const f=HKF.floor,p=planFor(f,Math.max(400,((el.clientWidth||($("#view")||{}).clientWidth||innerWidth-280)-150)),Math.max(340,innerHeight-420)),rs=shown.filter(x=>x.rm.floor===f);
     const pct=(v,t)=>(v/t*100).toFixed(3)+'%';
     const cells=rs.map(x=>{const q=p.rooms[x.rm.no];if(!q)return '';return tile(x,`left:${pct(q.x+.8,p.W)};top:${pct(q.y+.4,p.H)};width:${pct(q.w-1.6,p.W)};height:${pct(q.h-.8,p.H)}`)}).join('');
     const feats=p.feat.map(ft=>{const box=`left:${pct(ft.x,p.W)};top:${pct(ft.y,p.H)};width:${pct(ft.w,p.W)};height:${pct(ft.h,p.H)}`;
