@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="13d4d05ef8">
+<meta name="maha-build" content="a8a715401e">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -6424,7 +6424,7 @@ const RULE_META=[
   {k:'blockClosedShiftReopen',title:'Block closed-shift reopen',blurb:'A closed shift for the same day cannot be opened again unless the provider allows it in Security Center.'},
   {k:'requireOtherCashiersClosedForCloseDay',title:'Cashiers closed before Close Day',blurb:'Close Day waits until other open cashier shifts are closed.'},
   {k:'requireVCForCheckIn',title:'Vacant-clean room for check-in',blurb:'Check-in requires a vacant clean (VC) room — not dirty, inspected-only, OOO or occupied.'},
-  {k:'confirmEarlyLate',title:'Early check-in and late check-out',blurb:'A check-in before the hotel check-in time, and a check-out after the hotel check-out time, asks Charge or Free with a reason. The room shows ECI or LCO.'},
+  {k:'confirmEarlyLate',title:'Early check-in and late check-out',blurb:'A check-in before the hotel check-in time, and a check-out after the hotel check-out time (both set in the hotel profile), asks Charge or Free with a reason. The room shows ECI or LCO.'},
   {k:'blockFutureArrivalCheckIn',title:'Block early check-in without amend',blurb:'Arrival must be on or before business date; early arrival needs an amendment first.'},
   {k:'closeDayNightOnly',title:'Close Day on Night shift only',blurb:'Post room and Close Day run only when signed in on the Night shift (provider in-hotel still allowed).'},
   {k:'requireFullNewReservation',title:'New Reservation: all key boxes required',blurb:'Save is refused until Title, Last name, BK source, Company, Market, Booking type, Rate code, Rate per night and Pax are filled; missing boxes get a red outline. Room may stay blank for a normal reservation; only a walk-in must have a room. Off: only last name, valid dates and a valid rate are required.'},
@@ -11131,7 +11131,8 @@ async function cancelCheckIn(B){
   toast(`Check-in cancelled. Room ${B.room} is vacant dirty (VD). Make it VC when it is ready.`);return true}
 /* ---- end Cancel check-in ---- */
 /* ---------- Early check-in / Late check-out: the hotel's own clock decides; staff choose Charge or Free and write a reason ---------- */
-const ciTimeH=()=>(H.set.ciTime||'14:00'),coTimeH=()=>(H.set.coTime||'12:00');
+const hmOf=(v,d)=>{const m=String(v||'').match(/(\d{1,2})[:.](\d{2})/);return m?m[1].padStart(2,'0')+':'+m[2]:d};
+const ciTimeH=()=>hmOf(H.set.checkIn,'14:00'),coTimeH=()=>hmOf(H.set.checkOut,'12:00');
 function hotelClock(){const p=tzp(Date.now(),H.set.tz||'Asia/Bangkok');return {date:p.y+'-'+p.m+'-'+p.d,time:p.h+':'+p.mi}}
 function isEarlyCI(B){if(!H||!B||!ruleOn(H,'confirmEarlyLate'))return false;const c=hotelClock();return B.arr===H.set.bd&&c.date===H.set.bd&&c.time<ciTimeH()}
 function isLateCO(B){if(!H||!B||!ruleOn(H,'confirmEarlyLate')||B.status!=='inhouse'||B.dep>H.set.bd)return false;const c=hotelClock();return c.date>H.set.bd||(c.date===H.set.bd&&c.time>=coTimeH())}
@@ -15973,21 +15974,24 @@ function roomPopup(no){const rm=RM(no),s=roomState(rm),E=can('hk')&&!user().prov
   const g=s.occ?G(s.occ.guestId):s.arr?G(s.arr.guestId):null;
   const segs=(attr,cur,items)=>`<div class="rpsegs">${items.map(v=>`<button type="button" ${attr}="${v[0]}" aria-pressed="${cur===v[0]}" ${d}>${v[1]}</button>`).join('')}</div>`;
   const bkg=s.occ||s.arr,badge=bkg?stBadge(bkg):'';
+  const foOcc=!!s.occ,ho0=(rm.hkOcc===(foOcc?'occ':'vac')||!rm.hkOcc)?'sys':rm.hkOcc;
   const m=modal(`Room ${rm.no} – ${esc(RT(rm.type).name)}`,`<div class="rpop">
    <div class="rpst" style="border-left-color:${HKCOL[s.key]}"><span class="rpdot" style="background:${HKCOL[s.key]}"></span><b>${HKS.find(x=>x[0]===s.key)[1]}${HKS.find(x=>x[0]===s.key)[2]?' · '+HKS.find(x=>x[0]===s.key)[2]:''}</b>${bkg?`<span class="rpgst">${esc(gName(g))} · ${fd(bkg.arr)} – ${fd(bkg.dep)}</span>${badge}`:''}</div>
    <div class="rpg">
     <section class="rps"><h4>Housekeeping status</h4>${segs('data-rh',rm.hk,[['dirty','Dirty'],['clean','Clean'],['inspected','Inspected']])}</section>
     <section class="rps"><h4>Special cleaning time</h4><input type="time" id="rpT" value="${esc(rm.cleanAt||'')}" ${d}></section>
+    <section class="rps"><h4>Housekeeping found</h4>${segs('data-ro',ho0,[['sys','As system'],['occ','Occupied'],['vac','Vacant']])}</section>
     <section class="rps"><h4>Do not disturb</h4>${segs('data-rd',rm.dnd||'',[['','Off'],['yes','DND'],['tel','DND (tel.)']])}</section>
     ${rm.connect||rm.handicap||s.ooo?`<section class="rps rpinfo">${rm.connect?`<div>${ic('link2',15)} Connecting with room ${esc(rm.connect)}</div>`:''}${rm.handicap?`<div>${ic('access',15)} Handicap room</div>`:''}${s.ooo?`<div>${ic('warn',15)} Out of ${s.ooo==='OI'?'inventory':'order'}: ${esc(rm.ooo.reason)} until ${fd(rm.ooo.to)}</div>`:''}</section>`:''}
    </div>
    <div class="rpfoot"><button type="button" class="btn ghost sm" id="rpLg">User logs</button>${s.dtype?`<button class="btn red sm" id="rpDc">Close ${s.dtype} discrepancy</button>`:''}<span class="fsp"></span><button type="button" class="wcancel" id="rpX">${nfi('x')}Cancel</button><button type="button" class="wsave" id="rpS" ${d}>${nfi('save')}Save</button></div></div>`,{w:640});
-  const st={hk:rm.hk,hkOcc:rm.hkOcc||'',dnd:rm.dnd||''};
+  const st={hk:rm.hk,ho:ho0,dnd:rm.dnd||''};
   const seg=(attr,key)=>$$(`[${attr}]`,m).forEach(b=>b.onclick=()=>{st[key]=b.getAttribute(attr);$$(`[${attr}]`,m).forEach(x=>x.setAttribute('aria-pressed',x===b))});
-  seg('data-rh','hk');seg('data-rd','dnd');$('#rpX',m).onclick=()=>closeModal(m);$('#rpLg',m).onclick=()=>{const rows=(rm.hist||[]).slice().sort((a,b)=>b.at-a.at);modal('User LOGs – Room '+rm.no,`<div class="scroll" style="max-height:60vh"><table class="grid"><tr><th>When</th><th>User</th><th>Shift</th><th>What happened</th></tr>${rows.length?rows.map(h=>`<tr><td>${fdt(h.at)}</td><td>${esc(h.user||'')}</td><td>${esc(sh1(h.shift||''))}</td><td>${esc(h.what||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nothing recorded yet.</td></tr>'}</table></div>`,{w:700})};
+  seg('data-rh','hk');seg('data-rd','dnd');seg('data-ro','ho');$('#rpX',m).onclick=()=>closeModal(m);$('#rpLg',m).onclick=()=>{const rows=(rm.hist||[]).slice().sort((a,b)=>b.at-a.at);modal('User LOGs – Room '+rm.no,`<div class="scroll" style="max-height:60vh"><table class="grid"><tr><th>When</th><th>User</th><th>Shift</th><th>What happened</th></tr>${rows.length?rows.map(h=>`<tr><td>${fdt(h.at)}</td><td>${esc(h.user||'')}</td><td>${esc(sh1(h.shift||''))}</td><td>${esc(h.what||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nothing recorded yet.</td></tr>'}</table></div>`,{w:700})};
   if($('#rpDc',m))$('#rpDc',m).onclick=()=>closeDiscrepancy(no,()=>{closeModal(m);refresh()});
   $('#rpS',m).onclick=()=>{if(!need('hk'))return;const ch=[];
     if(st.hk!==rm.hk){const o0=rm.hk;rm.hk=st.hk;ch.push('housekeeping status '+o0+' → '+st.hk)}if(st.dnd!==(rm.dnd||'')){const o1=rm.dnd||'off';rm.dnd=st.dnd||null;ch.push('do not disturb '+o1+' → '+(st.dnd||'off'))}
+    if(st.ho!==ho0){rm.hkOcc=st.ho==='sys'?(foOcc?'occ':'vac'):st.ho;ch.push('housekeeping found '+(st.ho==='sys'?'as system':st.ho==='occ'?'occupied':'vacant'))}
     const t=$('#rpT',m).value;if(t!==(rm.cleanAt||'')){rm.cleanAt=t||null;ch.push('clean time '+(t||'none'))}
     if(!ch.length){closeModal(m);return}{const sh=curShift();rm.hist=rm.hist||[];ch.forEach(w=>{rm.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:sh?sh.name:'',what:w});if(s.occ)histB(s.occ,'Room '+no+': '+w)})}log(`Room ${no}: ${ch.join(', ')}`);closeModal(m);refresh();toast(`Room ${no} updated`)}}
 
@@ -16191,11 +16195,11 @@ VIEWS['prov.rules']=el=>{
      <div class="panel mt"><div class="ph">Rules for <b>${esc(H?H.code:'')}</b></div><div class="pad" id="rlBox"></div>
      <div class="btns pad"><button class="btn gold" id="rlSave">Save rules</button><button class="btn ghost" id="rlReset">Restore defaults</button><button class="btn ghost" id="rlSystems">← Systems</button></div></div>`;
   const paint=()=>{const box=$('#rlBox',el);if(!box||!H)return;shapeHotel(H);
-    box.innerHTML=`<div class="featgrid">${RULE_META.map(r=>`<label class="chk" title="${esc(r.blurb)}"><input type="checkbox" data-rule="${r.k}" ${(r.off?H.set.rules[r.k]===true:H.set.rules[r.k]!==false)?'checked':''}> <span><b>${esc(r.title)}</b><div class="sub">${esc(r.blurb)}${(r.k in SIMPLE_FORCED)&&simpleShifts(H)?' <i>(not used while Simple shifts is on)</i>':''}</div></span></label>`).join('')}</div><div class="ecltm"><label>Hotel check-in time<input type="time" id="rlCi" value="${esc(H.set.ciTime||'14:00')}"></label><label>Hotel check-out time<input type="time" id="rlCo" value="${esc(H.set.coTime||'12:00')}"></label></div>`;
+    box.innerHTML=`<div class="featgrid">${RULE_META.map(r=>`<label class="chk" title="${esc(r.blurb)}"><input type="checkbox" data-rule="${r.k}" ${(r.off?H.set.rules[r.k]===true:H.set.rules[r.k]!==false)?'checked':''}> <span><b>${esc(r.title)}</b><div class="sub">${esc(r.blurb)}${(r.k in SIMPLE_FORCED)&&simpleShifts(H)?' <i>(not used while Simple shifts is on)</i>':''}</div></span></label>`).join('')}</div>`;
   };
   paint();
   $('#rlHotel',el).onchange=()=>{openHotel($('#rlHotel',el).value);paint()};
-  $('#rlSave',el).onclick=()=>{if(!H)return;shapeHotel(H);RULE_META.forEach(r=>{H.set.rules[r.k]=!!$('[data-rule="'+r.k+'"]',el).checked});H.set.ciTime=($('#rlCi',el).value||'14:00');H.set.coTime=($('#rlCo',el).value||'12:00');
+  $('#rlSave',el).onclick=()=>{if(!H)return;shapeHotel(H);RULE_META.forEach(r=>{H.set.rules[r.k]=!!$('[data-rule="'+r.k+'"]',el).checked});
     provLog('Updated system rules for '+H.code);saveDB();toast('Rules saved for '+H.code);paint()};
   $('#rlReset',el).onclick=async ()=>{if(!H||!await dlgConfirm('Restore default rules for '+H.code+'?'))return;H.set.rules=Object.assign({},DEFAULT_RULES);provLog('Reset system rules for '+H.code);saveDB();paint();toast('Defaults restored')};
   $('#rlSystems',el).onclick=()=>go('prov.systems');
