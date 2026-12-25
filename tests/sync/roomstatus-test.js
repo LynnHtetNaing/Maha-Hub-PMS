@@ -16,7 +16,7 @@ const html = build(H, s => String(s), () => ['2', '3'], f => 'Floor ' + f, b => 
 const at = (s, i) => html.indexOf(s, i);
 T('each floor is its own block, in floor order', at('Floor 2') > -1 && at('Floor 3') > at('Floor 2'));
 T('rooms of a floor are in room order', at('>201<') > -1 && at('>201<') < at('>202<'));
-T('a due out room has the green @ mark and a room checked in today has the navy @ mark, same as Room Status', html.includes('class="at dep" title="Due out today"') && html.includes('class="at arr" title="Checked in today"'));
+T("the in house list uses the same @ marks and names as Room Status: Expect departure (red) and Expect arrival (navy)", html.includes("class=\"at dep\" title=\"Expect departure today\"") && html.includes("class=\"at arr\" title=\"Expect arrival today\""));
 T('a house account with no real room goes to Other', !html.includes('>D1<') && !html.includes('Other'));
 T('In House boxes use the Housekeeping dashboard look (dark floor blocks, tiles) in one colour (occupied)', html.includes('class="hkt ihT" data-ores=') && html.includes('background:#3d7de0') && html.includes('class="fbk"') && !html.includes('class="dfl"'));
 
