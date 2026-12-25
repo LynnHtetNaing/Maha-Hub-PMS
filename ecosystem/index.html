@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="e616e50d66">
+<meta name="maha-build" content="39c7577857">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3328,6 +3328,8 @@ html[data-mode=dark] .rpop .rps h4{background:#1d3a30;color:#cfe9dd}html[data-mo
 .fpcanvas .hkt.fpt .fpt2 .tec{font-size:11px;font-weight:800;padding:3px 6px}
 .fpcanvas .hkt.fpt .fpt2.many{gap:3px}.fpcanvas .hkt.fpt .fpt2.many svg{width:12px;height:12px}.fpcanvas .hkt.fpt .fpt2.many>*{padding:2px 3px}.fpcanvas .hkt.fpt .fpt2.many .tec{font-size:9.5px;padding:2px 3px}
 .occr{display:flex;gap:8px;align-items:center;min-width:0}.occr select{width:auto!important;flex:none;max-width:60%}.occr input{flex:1;min-width:0;width:auto!important}
+/* Floor plan editor (Provider console): room boxes look like the hotel-side boxes */
+.fpi.room{background:#3aa845;border:1px solid #fff;border-radius:6px;align-items:flex-start;justify-content:flex-start;padding:4px 6px;gap:1px}.fpi.room b{font-size:15px;line-height:1.1}.fpi.room span{font-size:10px;opacity:.9}
 /* Button feedback: every button answers the mouse (hover), the press (active) and the keyboard (focus ring) */
 button:not(:disabled):not(.hkt):not(.mx),[role=button]:not([aria-disabled=true]):not(.hkt),a.btn,.btn:not(:disabled){transition:box-shadow .12s,transform .08s}
 @media (hover:hover){button:not(:disabled):not(.hkt):not(.mx):hover,[role=button]:not([aria-disabled=true]):not(.hkt):hover,a.btn:hover{box-shadow:inset 0 0 0 999px rgba(14,138,130,.13)}
@@ -16032,7 +16034,7 @@ function autoPlan(floor,cw,ch){const rms=H.rooms.filter(r=>r.floor===floor).sort
   const SW=11,BW=10,CHu=8,PAIR=CHu+8+CHu,SEP=5,T=(cw&&ch)?Math.min(3.2,Math.max(1.4,cw/ch)):2.2,pxW=cw||1000;
   const dims=banks=>{const cols=Math.max(1,Math.ceil((n+2)/banks)),W=cols*SW+1,pairs=Math.floor(banks/2),Hh=banks===1?3+CHu+3:3+pairs*PAIR+(pairs-1)*SEP+(banks%2?SEP+CHu:0)+3;return {banks,cols,W,H:Hh,r:W/Hh,box:pxW*(BW-1.6)/W}};
   const cand=[1,2,4,6,8,10,12].filter(k=>k===1||n>=k*2).map(dims);
-  const ok=cand.filter(c=>c.box>=76),pool=ok.length?ok:[cand.reduce((x,y)=>y.box>x.box?y:x)];
+  const big=cand.filter(c=>c.box>=76),ok=big.filter(c=>c.box<=150),pool=ok.length?ok:big.length?[big.reduce((x,y)=>y.box<x.box?y:x)]:[cand.reduce((x,y)=>y.box>x.box?y:x)];
   const best=pool.reduce((x,y)=>Math.abs(Math.log(y.r/T))<Math.abs(Math.log(x.r/T))?y:x);
   const {banks,cols,W,H:Hh}=best,pos={},feat=[],corr=[];
   const bankY=bi=>{if(banks===1)return 3;const p=Math.floor(bi/2);return 3+p*(PAIR+SEP)+(bi%2?CHu+8:0)};
@@ -16070,7 +16072,7 @@ VIEWS['rm.hkstatus']=el=>{
     /* connecting rooms: a door marker between the two rooms (both on this floor) */
     const links=[];rs.forEach(x=>{const o=x.rm.connect;if(!o||x.rm.no>o)return;const a=p.rooms[x.rm.no],b=p.rooms[o];if(!a||!b)return;
       const cx=((a.x+a.w/2)+(b.x+b.w/2))/2,cy=((a.y+a.h/2)+(b.y+b.h/2))/2;links.push(`<div class="fplink" style="left:${pct(cx,p.W)};top:${pct(cy,p.H)}" title="Connecting rooms ${esc(x.rm.no)} – ${esc(o)}">${ic('link2',16)}</div>`)});
-    R.innerHTML=`<div class="fpc0"><div class="fpcanvas" style="aspect-ratio:${p.W}/${p.H};width:${p.auto?'100%':`min(100%,calc((100vh - 440px)*${(p.W/p.H).toFixed(3)}))`};min-width:560px;margin:0 auto">${feats}${cells}${links.join('')}${p.auto?(p.corr||[]).map(c=>`<div class="fpcorr" style="top:${pct(c.y,p.H)};height:${pct(c.h,p.H)}"></div>`).join(''):''}</div></div>`}
+    R.innerHTML=`<div class="fpc0"><div class="fpcanvas" style="aspect-ratio:${p.W}/${p.H};width:${p.auto?`min(100%,${Math.round(p.W*150/8.4)}px)`:`min(100%,calc((100vh - 440px)*${(p.W/p.H).toFixed(3)}))`};min-width:560px;margin:0 auto">${feats}${cells}${links.join('')}${p.auto?(p.corr||[]).map(c=>`<div class="fpcorr" style="top:${pct(c.y,p.H)};height:${pct(c.h,p.H)}"></div>`).join(''):''}</div></div>`}
   $('#hkFl',el).onchange=e=>{HKF.floor=e.target.value;HKF.hi=null;render()};
   $$('[data-gofl]',el).forEach(b=>b.onclick=()=>{HKF.floor=b.dataset.gofl;render()});
   HKF.mode='view';
@@ -17597,7 +17599,7 @@ function floorPlanEditor(box){const fl=floorsList();if(!fl.length){box.innerHTML
    `<div class="row gap fperow">${fld('Floor',`<select id="fpF">${fl.map(x=>opt(x,floorName(x)+(H.rooms.some(r=>r.floor===x)?'':' (facilities only)'),f)).join('')}</select>`)}
     ${plan?`<select id="fpFac" class="fpfac"><option value="">+ Add facility…</option>${Object.entries(FAC).map(([k,v])=>opt(k,v[0])).join('')}</select>
      <button class="btn ghost" data-add="stairs">+ Stairs</button><button class="btn ghost" data-add="lift">+ Lift</button><button class="btn ghost" data-add="exit">+ Exit</button><button class="btn ghost" data-add="corridor">+ Corridor</button><button class="btn ghost" data-add="block">+ Wall</button>
-     <span class="sp"></span><button class="btn ghost" id="fpReset">Reset</button><button class="btn gold" id="fpSave">Save floor plan</button>`:`<button class="btn" id="fpStart">${floorRooms.length?'Start from automatic layout':'Start this floor'}</button>${floorRooms.length?'<button class="btn ghost" id="fpEmpty">Start empty</button>':''}`}</div>
+     <span class="sp"></span><button class="btn ghost" id="fpStd" title="Every room box gets the standard size (10 × 8), keeping its centre">Standard room size</button><button class="btn ghost" id="fpFit" title="Cut the empty space around the plan">Fit to content</button><button class="btn ghost" id="fpReset">Reset</button><button class="btn gold" id="fpSave">Save floor plan</button>`:`<button class="btn" id="fpStart">${floorRooms.length?'Start from automatic layout':'Start this floor'}</button>${floorRooms.length?'<button class="btn ghost" id="fpEmpty">Start empty</button>':''}`}</div>
    <div class="fpeg"><div id="fpWrap"></div><div id="fpSel"></div></div>`;
   $('#fpF',box).onchange=e=>{FPE.floor=e.target.value;FPE.sel=null;render()};
   if(!plan){$('#fpWrap',box).innerHTML=`<div class="empty">${floorRooms.length?'This floor uses the automatic layout. Start from it, or start empty, to place rooms and facilities in their real positions.':'This floor has no rooms. Start it to add facilities such as a lobby, restaurant, pool or parking.'}</div>`;
@@ -17630,7 +17632,7 @@ function floorPlanEditor(box){const fl=floorsList();if(!fl.length){box.innerHTML
       provLog(`Room ${rm.no} connecting ${to||'removed'} at ${H.code}`);saveDB();paint();toast(to?`Rooms ${rm.no} and ${to} connected`:'Connection removed')};
     if($('#fpDel',box))$('#fpDel',box).onclick=()=>{plan.feat.splice(+sel.id,1);FPE.sel=null;paint()};
     if($('#fpUnplace',box))$('#fpUnplace',box).onclick=()=>{delete plan.rooms[sel.id];FPE.sel=null;paint()};
-    $$('[data-place]',box).forEach(b=>b.onclick=()=>{plan.rooms[b.dataset.place]={x:1,y:1,w:10,h:12};FPE.sel='room:'+b.dataset.place;paint()});
+    $$('[data-place]',box).forEach(b=>b.onclick=()=>{plan.rooms[b.dataset.place]={x:1,y:1,w:10,h:8};FPE.sel='room:'+b.dataset.place;paint()});
     $('#fpW',box).onchange=e=>{plan.W=Math.max(20,+e.target.value||plan.W);paint()};$('#fpH',box).onchange=e=>{plan.H=Math.max(16,+e.target.value||plan.H);paint()};
     $$('.fpi',box).forEach(el=>{el.onpointerdown=e=>{e.preventDefault();const [kind,id]=el.dataset.it.split(':');FPE.sel=el.dataset.it;const it=items.find(x=>x.kind===kind&&x.id===id),t=target(it);
       const resize=e.target.classList.contains('rsz');const sx=e.clientX,sy=e.clientY,ox=t.x,oy=t.y,ow=t.w,oh=t.h;el.setPointerCapture&&el.setPointerCapture(e.pointerId);$$('.fpi.sel',box).forEach(x=>x.classList.remove('sel'));el.classList.add('sel');
@@ -17641,6 +17643,11 @@ function floorPlanEditor(box){const fl=floorsList();if(!fl.length){box.innerHTML
   paint();
   $('#fpFac',box).onchange=e=>{const k=e.target.value;if(!k)return;plan.feat.push({t:'fac',kind:k,x:1,y:1,w:12,h:10,label:''});FPE.sel='feat:'+(plan.feat.length-1);e.target.value='';paint()};
   $$('[data-add]',box).forEach(b=>b.onclick=()=>{const t=b.dataset.add,sz={stairs:[10,12],lift:[10,12],exit:[4,3],corridor:[plan.W,4],block:[4,4]}[t];plan.feat.push({t,x:0,y:0,w:sz[0],h:sz[1]});FPE.sel='feat:'+(plan.feat.length-1);paint()});
+  $('#fpStd',box).onclick=async()=>{if(!provOnly())return;if(!await dlgConfirm('Give every room on this floor the standard box (10 × 8)? Each room keeps its centre. Check the layout afterwards.'))return;
+    Object.values(plan.rooms).forEach(q=>{const cx=q.x+q.w/2,cy=q.y+q.h/2;q.w=10;q.h=8;q.x=Math.max(0,Math.round(cx-5));q.y=Math.max(0,Math.round(cy-4))});
+    plan.W=Math.max(plan.W,...Object.values(plan.rooms).map(q=>q.x+q.w));plan.H=Math.max(plan.H,...Object.values(plan.rooms).map(q=>q.y+q.h));paint()};
+  $('#fpFit',box).onclick=()=>{const all=[...plan.feat,...Object.values(plan.rooms)];if(!all.length)return;const mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),dx=2-mx,dy=3-my;
+    all.forEach(q=>{q.x+=dx;q.y+=dy});plan.W=Math.max(20,Math.max(...all.map(q=>q.x+q.w))+2);plan.H=Math.max(16,Math.max(...all.map(q=>q.y+q.h))+3);paint()};
   $('#fpReset',box).onclick=async ()=>{if(!provOnly())return;if(!await dlgConfirm('Remove this floor plan and go back to the automatic layout?'))return;delete H.floorPlans[f];saved('Floor plan reset')};
   $('#fpSave',box).onclick=()=>{if(!provOnly())return;H.floorPlans[f]=plan;provLog(`Floor plan saved for ${H.code} ${floorName(f)}`);saved('Floor plan saved')};
 }
