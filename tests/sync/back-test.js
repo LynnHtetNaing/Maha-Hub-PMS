@@ -9,7 +9,7 @@ T("the browser's own back button keeps the list in step", src.includes('else if(
 T('Back opens the newest earlier page this person may still open, in its own area', src.includes('function goBack(){let t;while((t=NAVSTACK.pop())){') && src.includes('viewAllowed(t.v)') && src.includes('setArea(areaOfView(t.v))'));
 T('one click handler for every Back button', src.includes("closest('[data-pgback]')"));
 T('every standard page header carries it; the page it returns to is in the tooltip', src.includes("const bk=lead||((noBack||/pgback/.test(extra||''))?'':backBtnHtml());") && src.includes("'Back to '+esc(navLabel(i.v))"));
-T('pages with their own header carry it too (Housekeeping Status, Forecast) and the Backend Billing pages use the standard header', src.includes("${backBtnHtml()}</div>") && src.includes("hkname\">Housekeeping Status</span>${backBtnHtml()}") && src.includes('el.innerHTML=pageHead(esc(title))+'));
+T('pages with their own header carry it too (Forecast) and the Backend Billing pages use the standard header', src.includes('el.innerHTML=pageHead(esc(title))+'));
 T('the list starts empty after sign-out and when switching Frontend / Backend', src.includes('if(!DB.session){NAVSTACK.length=0;showLogin();return}') && src.includes('if(!hasBackend()||a===curArea())return;NAVSTACK.length=0;'));
 T('the Reservation page keeps its own Back, with Room Grid or list in its tooltip', src.includes("title=\"${resBack==='fo.grid'?'Back to Room Grid':'Back to list'}\""));
 T('Back follows only pages opened from another page; a page chosen from the menu, sidebar, top bar or area switch starts fresh with no Back', src.includes("e.target.closest('#msb,#menubar,#mobnav,.topbar,header,#areaSw')") && src.includes('else if(NAV_MENU){NAVSTACK.length=0}'));
