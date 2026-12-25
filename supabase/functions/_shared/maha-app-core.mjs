@@ -11901,8 +11901,8 @@ function roomState(rm){const bd=H.set.bd,occ=allBookings().find(b=>b.room===rm.n
   return {occ,arr,dep:occ&&occ.dep<=bd?occ:null,walkin:occ&&(occ.market==='WIN'||occ.source==='WALK-IN'),clean,insp:rm.hk==='inspected',ooo,dtype,key,
     msgs:occ?openMsgs(occ):arr?openMsgs(arr):0,dnm:!!(occ&&(occ.dnm||occ.roomBlock))||!!(arr&&arr.roomBlock)}}
 const HKS=[['vc','Vacant room','Clean','#3aa845','cln'],['vd','Vacant room','Dirty','#1b6b2f','drt'],['dayuse','Day use room','','#1bb6b6'],['show','Show room','','#9b5a1a'],
-  ['oc','Occupied room','Clean','#3d7de0','cln'],['od','Occupied room','Dirty','#1f4aa0','drt'],['oo','Out of order','OO','#e5312f','oo'],['oi','Out of inventory room','OI','#e5312f','oo'],
-  ['sleep','Discrepancy - Sleep','','#5b5f63'],['skip','Discrepancy - Skip','','#e27ad8']];
+  ['oc','Occupied room','Clean','#3d7de0','cln'],['od','Occupied room','Dirty','#1f4aa0','drt'],['oo','Out of order','OO','#e5312f','oo'],['oi','Out of inventory room','OI','#3d454c','oi'],
+  ['sleep','Discrepancy - Sleep','','#aeb5ba'],['skip','Discrepancy - Skip','','#e27ad8']];
 const HKCOL=Object.fromEntries(HKS.map(s=>[s[0],s[3]]));
 function autoPlan(floor){const rms=H.rooms.filter(r=>r.floor===floor).sort((a,b)=>String(a.no).localeCompare(String(b.no),undefined,{numeric:true}));const n=rms.length,top=Math.ceil(n/2),bot=n-top;
   const cols=Math.max(top,bot+2),W=cols*10+2,Hh=42,pos={},feat=[];
