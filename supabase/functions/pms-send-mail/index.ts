@@ -44,15 +44,16 @@ const HOURLY_LIMIT = 40;
 // The shared-document table accepts up to 6,000,000; this stays comfortably under that.
 const DOC_HTML_MAX = 3_000_000;
 
-type Stay = { rsvn: string; room: string; arr: string; dep: string };
+type Stay = { rsvn: string; room: string; arr: string; dep: string; name: string; type: string; amt: string };
 
 /* the guest's own reservation facts sent along with a document (Tax Invoice, Credit Note, Deposit, Guest Folio): all optional, never trusted beyond a short clip */
 function cleanStay(s: unknown): Stay | null {
   if (!s || typeof s !== "object") return null;
   const o = s as Record<string, unknown>;
   const rsvn = clip(o.rsvn, 40).trim(), room = clip(o.room, 20).trim(), arr = clip(o.arr, 40).trim(), dep = clip(o.dep, 40).trim();
-  if (!rsvn && !room && !arr && !dep) return null;
-  return { rsvn, room, arr, dep };
+  const name = clip(o.name, 120).trim(), type = clip(o.type, 120).trim(), amt = clip(o.amt, 60).trim();
+  if (!rsvn && !room && !arr && !dep && !name && !type && !amt) return null;
+  return { rsvn, room, arr, dep, name, type, amt };
 }
 /* the guest-facing heading: a Guest Folio's title carries an internal " · folio N" suffix meant for the PMS screen, not the guest, so it is dropped here only -
    the document itself (its own printed heading) and the subject's own fallback keep the full title */
@@ -69,8 +70,11 @@ function docMailHtml(hotelName: string, docTitle: string, link: string, guestNam
     `<tr><td style="padding:8px 14px;background:#f7f9f8;font-size:12.5px;color:${MUTED};border-bottom:1px solid #eef1ef;white-space:nowrap">${esc(label)}</td><td style="padding:8px 14px;font-size:13.5px;font-weight:600;border-bottom:1px solid #eef1ef">${esc(value)}</td></tr>`;
   const rows = stay ? [
     stay.rsvn ? row("Reservation No.", stay.rsvn) : "",
+    stay.name ? row("Name", stay.name) : "",
+    stay.type ? row("Room type", stay.type) : "",
     stay.room ? row("Room", stay.room) : "",
     (stay.arr || stay.dep) ? row("Stay", [stay.arr, stay.dep].filter(Boolean).join(" – ")) : "",
+    stay.amt ? row("Amount", stay.amt) : "",
   ].filter(Boolean).join("") : "";
   const stayBox = rows ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:8px 0 20px;border:1px solid #e3e8e5;border-radius:10px;overflow:hidden">${rows}</table>` : "";
   return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#eef2f0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:${INK}">
@@ -149,8 +153,11 @@ const handle = async (req: Request): Promise<Response> => {
     const greetLine = guest ? `Dear ${guest},` : "Dear Guest,";
     const stayLines = stay ? [
       stay.rsvn ? `Reservation No.: ${stay.rsvn}` : "",
+      stay.name ? `Name: ${stay.name}` : "",
+      stay.type ? `Room type: ${stay.type}` : "",
       stay.room ? `Room: ${stay.room}` : "",
       (stay.arr || stay.dep) ? `Stay: ${[stay.arr, stay.dep].filter(Boolean).join(" - ")}` : "",
+      stay.amt ? `Amount: ${stay.amt}` : "",
     ].filter(Boolean).join("\n") + "\n\n" : "";
     const logoUrl = await hotelLogoUrl(admin, SB, prop.id);
     const ok = await send(subject, docMailHtml(hotelName, docTitle, link, guest, stay, logoUrl),
