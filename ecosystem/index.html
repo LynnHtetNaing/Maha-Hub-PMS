@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="d8ee336ba3">
+<meta name="maha-build" content="0c93cbc54c">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3333,6 +3333,15 @@ html[data-mode=dark] .rpop .rps h4{background:#1d3a30;color:#cfe9dd}html[data-mo
 .fbi{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:0;background:#2f6fd6;color:#fff;cursor:pointer;padding:0;flex:none}.fbi svg{width:14px;height:14px}.fbi:hover{background:#2459b0}
 html[data-mode=dark] .fbi{background:#4b8bf0;color:#fff}
 .rsinfo{display:flex;flex-direction:column;gap:16px}.rsinfo .rssig{margin:0;padding:0;border:0}
+/* Room Status: a card with a soft shade for each floor, and shaded status buttons */
+.fbk.rsfl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;box-shadow:0 5px 14px rgba(26,39,47,.10),0 1px 2px rgba(26,39,47,.06)}
+.fbk.rsfl .fbh{margin:0 2px 10px}
+.rsf .rsc{box-shadow:0 2px 0 rgba(26,39,47,.14),0 3px 7px rgba(26,39,47,.10);transition:box-shadow .12s,transform .12s}
+.rsf .rsc:hover{box-shadow:0 3px 0 rgba(26,39,47,.16),0 5px 10px rgba(26,39,47,.12);transform:translateY(-1px)}
+.rsf .rsc:active,.rsf .rsc[aria-pressed=true]{box-shadow:inset 0 2px 3px rgba(26,39,47,.18);transform:translateY(1px)}
+html[data-mode=dark] .fbk.rsfl{box-shadow:0 6px 16px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3)}
+html[data-mode=dark] .rsf .rsc{box-shadow:0 2px 0 rgba(0,0,0,.45),0 3px 7px rgba(0,0,0,.35)}
+html[data-mode=dark] .rsf .rsc:active,html[data-mode=dark] .rsf .rsc[aria-pressed=true]{box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
 /* Button feedback: every button answers the mouse (hover), the press (active) and the keyboard (focus ring) */
 button:not(:disabled):not(.hkt):not(.mx),[role=button]:not([aria-disabled=true]):not(.hkt),a.btn,.btn:not(:disabled){transition:box-shadow .12s,transform .08s}
 @media (hover:hover){button:not(:disabled):not(.hkt):not(.mx):hover,[role=button]:not([aria-disabled=true]):not(.hkt):hover,a.btn:hover{box-shadow:inset 0 0 0 999px rgba(14,138,130,.13)}
@@ -11994,7 +12003,7 @@ VIEWS['rm.roomstatus']=el=>{
     const rsAt=s=>(s.dep?'<b class="at dep" title="Expect departure today">@</b>':'')+(s.arr?'<b class="at arr" title="Expect arrival today">@</b>':'')+(s.walkin?'<b class="at win" title="Walk-in guest">@</b>':'');
     const tile=x=>{const s=x.s,rm=x.rm,h=HKS.find(k=>k[0]===s.key),g=s.occ?G(s.occ.guestId):s.arr?G(s.arr.guestId):null,B=s.occ||s.arr;
     return `<button type="button" class="hkt" data-rm="${esc(rm.no)}" style="background:${HKCOL[s.key]}" title="Room ${esc(rm.no)} – ${esc(h[1])} ${esc(h[2])}"><span class="tcr">${rsAt(s)}<b class="lbl" title="${esc(h[1])} ${esc(h[2])}">${HKCODE[s.key]}</b></span><span class="tn">${esc(rm.no)}</span><span class="trow"><span class="tt">${esc(rm.type)}${B?' · '+paxTxt(B):''}</span></span><span class="tg">${g?esc(gName(g)):esc(h[1])}</span><span class="td${s.key==='vd'?' tdirty':''}">${B?stayDates(B):(s.key==='vc'||s.key==='vd'?'':esc(h[2]||h[1]))}</span>${(sg=>`<span class="tsb${sg.length>4?' many':''}">${sg.join('')}</span>`)(rsSigns(x))}</button>`};
-  const blocks=fl.map(f=>{const rs=list.filter(x=>String(x.rm.floor)===String(f)).sort((a,b)=>hkRoomOrder(a.rm,b.rm));return rs.length?`<div class="fbk"><div class="fbh">${esc(floorName(f))} <span>${rs.length} rooms · ${rs.filter(x=>x.s.occ).length} occupied · ${rs.filter(x=>!x.s.clean&&!x.s.ooo).length} dirty</span>${infoBtn()}</div><div class="dft wide">${rs.map(tile).join('')}</div></div>`:''}).join('');
+  const blocks=fl.map(f=>{const rs=list.filter(x=>String(x.rm.floor)===String(f)).sort((a,b)=>hkRoomOrder(a.rm,b.rm));return rs.length?`<div class="fbk rsfl"><div class="fbh">${esc(floorName(f))} <span>${rs.length} rooms · ${rs.filter(x=>x.s.occ).length} occupied · ${rs.filter(x=>!x.s.clean&&!x.s.ooo).length} dirty</span>${infoBtn()}</div><div class="dft wide">${rs.map(tile).join('')}</div></div>`:''}).join('');
   el.innerHTML=pageHead('Room Status',`<div class="fptb fplow"><select id="rsFl" aria-label="Floor"><option value="">All floors</option>${fl.map(f=>opt(f,floorName(f),RSF.fl)).join('')}</select><span class="fptt">Total: <b>${list.length}</b> rooms</span><span class="fptt"><b class="at dep">@</b> Expect departure today</span><span class="fptt"><b class="at arr">@</b> Expect arrival today</span></div>`,'act',true)+`<div class="rsf"><div class="rschips fplg">${['vc','vd','oc','od','dayuse','show','oo','oi','sleep','skip'].map(key=>{const k=HKS.find(y=>y[0]===key);return `<button type="button" class="rsc" data-k="${key}" aria-pressed="${RSF.s===key}" title="${esc(k[1])}${k[2]?' - '+esc(k[2]):''}"><b class="lbl" style="background:${k[3]};color:${key==='sleep'?'#1a272f':'#fff'}">${HKCODE[key]}</b>${esc(k[1])}${k[2]&&k[2]!==HKCODE[key]?' - '+esc(k[2]):''} <b>${cnt(key)}</b></button>`}).join('')}</div></div>
    <div class="rsl"><span>Right-click a room (press and hold on a tablet) to change its housekeeping status.</span></div>
    <div class="hkdashb">${blocks||'<div class="panel pad"><div class="empty">No room matches.</div></div>'}</div>`;
