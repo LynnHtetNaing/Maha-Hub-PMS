@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="0c93cbc54c">
+<meta name="maha-build" content="8024cbc563">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -3342,6 +3342,9 @@ html[data-mode=dark] .fbi{background:#4b8bf0;color:#fff}
 html[data-mode=dark] .fbk.rsfl{box-shadow:0 6px 16px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3)}
 html[data-mode=dark] .rsf .rsc{box-shadow:0 2px 0 rgba(0,0,0,.45),0 3px 7px rgba(0,0,0,.35)}
 html[data-mode=dark] .rsf .rsc:active,html[data-mode=dark] .rsf .rsc[aria-pressed=true]{box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
+.rsf{background:transparent;border:0;padding:2px 0 6px;box-shadow:none}
+.fbk.rsfl .fbh{margin:-2px -4px 14px;padding:7px 10px;border-radius:10px;background:linear-gradient(180deg,rgba(26,39,47,.055),rgba(26,39,47,.02));box-shadow:0 3px 6px -3px rgba(26,39,47,.18)}
+html[data-mode=dark] .fbk.rsfl .fbh{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));box-shadow:0 3px 6px -3px rgba(0,0,0,.5)}
 /* Button feedback: every button answers the mouse (hover), the press (active) and the keyboard (focus ring) */
 button:not(:disabled):not(.hkt):not(.mx),[role=button]:not([aria-disabled=true]):not(.hkt),a.btn,.btn:not(:disabled){transition:box-shadow .12s,transform .08s}
 @media (hover:hover){button:not(:disabled):not(.hkt):not(.mx):hover,[role=button]:not([aria-disabled=true]):not(.hkt):hover,a.btn:hover{box-shadow:inset 0 0 0 999px rgba(14,138,130,.13)}
@@ -12005,7 +12008,7 @@ VIEWS['rm.roomstatus']=el=>{
     return `<button type="button" class="hkt" data-rm="${esc(rm.no)}" style="background:${HKCOL[s.key]}" title="Room ${esc(rm.no)} – ${esc(h[1])} ${esc(h[2])}"><span class="tcr">${rsAt(s)}<b class="lbl" title="${esc(h[1])} ${esc(h[2])}">${HKCODE[s.key]}</b></span><span class="tn">${esc(rm.no)}</span><span class="trow"><span class="tt">${esc(rm.type)}${B?' · '+paxTxt(B):''}</span></span><span class="tg">${g?esc(gName(g)):esc(h[1])}</span><span class="td${s.key==='vd'?' tdirty':''}">${B?stayDates(B):(s.key==='vc'||s.key==='vd'?'':esc(h[2]||h[1]))}</span>${(sg=>`<span class="tsb${sg.length>4?' many':''}">${sg.join('')}</span>`)(rsSigns(x))}</button>`};
   const blocks=fl.map(f=>{const rs=list.filter(x=>String(x.rm.floor)===String(f)).sort((a,b)=>hkRoomOrder(a.rm,b.rm));return rs.length?`<div class="fbk rsfl"><div class="fbh">${esc(floorName(f))} <span>${rs.length} rooms · ${rs.filter(x=>x.s.occ).length} occupied · ${rs.filter(x=>!x.s.clean&&!x.s.ooo).length} dirty</span>${infoBtn()}</div><div class="dft wide">${rs.map(tile).join('')}</div></div>`:''}).join('');
   el.innerHTML=pageHead('Room Status',`<div class="fptb fplow"><select id="rsFl" aria-label="Floor"><option value="">All floors</option>${fl.map(f=>opt(f,floorName(f),RSF.fl)).join('')}</select><span class="fptt">Total: <b>${list.length}</b> rooms</span><span class="fptt"><b class="at dep">@</b> Expect departure today</span><span class="fptt"><b class="at arr">@</b> Expect arrival today</span></div>`,'act',true)+`<div class="rsf"><div class="rschips fplg">${['vc','vd','oc','od','dayuse','show','oo','oi','sleep','skip'].map(key=>{const k=HKS.find(y=>y[0]===key);return `<button type="button" class="rsc" data-k="${key}" aria-pressed="${RSF.s===key}" title="${esc(k[1])}${k[2]?' - '+esc(k[2]):''}"><b class="lbl" style="background:${k[3]};color:${key==='sleep'?'#1a272f':'#fff'}">${HKCODE[key]}</b>${esc(k[1])}${k[2]&&k[2]!==HKCODE[key]?' - '+esc(k[2]):''} <b>${cnt(key)}</b></button>`}).join('')}</div></div>
-   <div class="rsl"><span>Right-click a room (press and hold on a tablet) to change its housekeeping status.</span></div>
+   
    <div class="hkdashb">${blocks||'<div class="panel pad"><div class="empty">No room matches.</div></div>'}</div>`;
   $('#rsFl',el).onchange=e=>{RSF.fl=e.target.value;render()};
   $$('[data-info]',el).forEach(b=>b.onclick=showRoomInfo);
@@ -12263,6 +12266,8 @@ function ooEntries(){const out=[];H.rooms.filter(r=>!r.dummy).forEach(r=>{
   if(r.ooo)out.push({room:r.no,kind:r.ooo.kind==='OI'?'OI':'OO',from:r.ooo.from,to:r.ooo.to,rem:r.ooo.reason||'',pic:r.ooo.pic||''});
   if(r.softHold||r.softBlock){const h=r.softHold||{};out.push({room:r.no,kind:'SB',from:h.from||'',to:h.to||'',rem:h.reason||'',pic:h.pic||''})}
   if(r.show)out.push({room:r.no,kind:'SH',from:'',to:'',rem:r.showNote||'',pic:r.showPic||''})});return out}
+/* The room's own history window shows the last 3 stays: from the 3rd latest check-in until now (every action in between is shown, also after the last check-out). Nothing is deleted: User Logs keep every line. */
+function rmHistWindow(rm){const all=(rm.hist||[]).slice().sort((a,b)=>a.at-b.at),ci=[];all.forEach((h,i)=>{if(/^Check-in/i.test(h.what||''))ci.push(i)});const from=ci.length>3?ci[ci.length-3]:0;return all.slice(from).reverse()}
 function rmHist(rm,what){const sh=curShift();rm.hist=rm.hist||[];rm.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:sh?sh.name:'',what})}
 function ooPicRead(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.72))};im.onerror=()=>toast('This file is not a picture.');im.src=rd.result};rd.readAsDataURL(file)}
 function ooSetPic(e,url){const r=RM(e.room);if(e.kind==='SH')r.showPic=url;else if(e.kind==='SB')r.softHold=Object.assign(r.softHold||{from:'',to:'',reason:''},{pic:url});else if(r.ooo)r.ooo.pic=url}
@@ -16132,7 +16137,7 @@ function roomPopup(no){const rm=RM(no),s=roomState(rm),E=can('hk')&&!user().prov
    <div class="rpfoot"><button type="button" class="btn ghost sm" id="rpLg">${ic('log',14)} User logs</button>${s.dtype?`<button class="btn red sm" id="rpDc">${ic('warn',14)} Close ${s.dtype} discrepancy</button>`:''}<span class="fsp"></span><button type="button" class="wcancel" id="rpX">${nfi('x')}Cancel</button><button type="button" class="wsave" id="rpS" ${d}>${nfi('save')}Save</button></div></div>`,{w:640});
   const st={hk:rm.hk,ho:ho0,dnd:rm.dnd||''};
   const seg=(attr,key)=>$$(`[${attr}]`,m).forEach(b=>b.onclick=()=>{st[key]=b.getAttribute(attr);$$(`[${attr}]`,m).forEach(x=>x.setAttribute('aria-pressed',x===b))});
-  seg('data-rh','hk');seg('data-rd','dnd');seg('data-ro','ho');$('#rpX',m).onclick=()=>closeModal(m);$('#rpLg',m).onclick=()=>{const rows=(rm.hist||[]).slice().sort((a,b)=>b.at-a.at);modal('User LOGs – Room '+rm.no,`<div class="scroll" style="max-height:60vh"><table class="grid"><tr><th>When</th><th>User</th><th>Shift</th><th>What happened</th></tr>${rows.length?rows.map(h=>`<tr><td>${fdt(h.at)}</td><td>${esc(h.user||'')}</td><td>${esc(sh1(h.shift||''))}</td><td>${esc(h.what||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nothing recorded yet.</td></tr>'}</table></div>`,{w:700})};
+  seg('data-rh','hk');seg('data-rd','dnd');seg('data-ro','ho');$('#rpX',m).onclick=()=>closeModal(m);$('#rpLg',m).onclick=()=>{const rows=rmHistWindow(rm);modal('User LOGs – Room '+rm.no,`<div class="scroll" style="max-height:60vh"><table class="grid"><tr><th>When</th><th>User</th><th>Shift</th><th>What happened</th></tr>${rows.length?rows.map(h=>`<tr><td>${fdt(h.at)}</td><td>${esc(h.user||'')}</td><td>${esc(sh1(h.shift||''))}</td><td>${esc(h.what||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nothing recorded yet.</td></tr>'}</table></div>`,{w:700})};
   if($('#rpDc',m))$('#rpDc',m).onclick=()=>closeDiscrepancy(no,()=>{closeModal(m);refresh()});
   $('#rpS',m).onclick=()=>{if(!need('hk'))return;const ch=[];
     if(st.hk!==rm.hk){const o0=rm.hk;rm.hk=st.hk;ch.push('housekeeping status '+o0+' → '+st.hk)}if(st.dnd!==(rm.dnd||'')){const o1=rm.dnd||'off';rm.dnd=st.dnd||null;ch.push('do not disturb '+o1+' → '+(st.dnd||'off'))}
