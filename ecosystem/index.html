@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="6d7ea39e42">
+<meta name="maha-build" content="047e3e3a1b">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -12277,6 +12277,8 @@ function ooEntries(){const out=[];H.rooms.filter(r=>!r.dummy).forEach(r=>{
 /* The room's own history window shows the last 3 stays: from the 3rd latest check-in until now (every action in between is shown, also after the last check-out). Nothing is deleted: User Logs keep every line. */
 function rmHistWindow(rm){const all=(rm.hist||[]).slice().sort((a,b)=>a.at-b.at),ci=[];all.forEach((h,i)=>{if(/^Check-in/i.test(h.what||''))ci.push(i)});const from=ci.length>3?ci[ci.length-3]:0;return all.slice(from).reverse()}
 function rmHist(rm,what){const sh=curShift();rm.hist=rm.hist||[];rm.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:sh?sh.name:'',what})}
+/* QR pictures are shrunk to a small size when they are added, so they never fill the browser storage. */
+function qrShrink(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,420/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.onerror=()=>toast('This picture could not be read.');im.src=rd.result};rd.onerror=()=>toast('This picture could not be read.');rd.readAsDataURL(file)}
 function ooPicRead(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.72))};im.onerror=()=>toast('This file is not a picture.');im.src=rd.result};rd.readAsDataURL(file)}
 function ooSetPic(e,url){const r=RM(e.room);if(e.kind==='SH')r.showPic=url;else if(e.kind==='SB')r.softHold=Object.assign(r.softHold||{from:'',to:'',reason:''},{pic:url});else if(r.ooo)r.ooo.pic=url}
 function ooClear(e){const r=RM(e.room);
@@ -13392,7 +13394,7 @@ function pfAuto(B,arr,dep){
   return out}
 function pfPlan(B){const rt=(H.roomTypes||[]).find(t=>t.code===B.type),rc=(H.rateCodes||[]).find(x=>x.code===B.rateCode);return ((rt&&rt.name)||B.type||'Room')+(rc&&rc.meal==='ABF'?' with Breakfast':' Only')}
 function pfLetter(pf,B){
-  const r=resOf(B),nts=Math.max(1,dates(pf.arr,pf.dep).length),bk=pf.bank&&(pf.bank.bank||pf.bank.name||pf.bank.no)?pf.bank:null,
+  const r=resOf(B),nts=Math.max(1,dates(pf.arr,pf.dep).length),bk=pf.bank&&(pf.bank.bank||pf.bank.name||pf.bank.no)?pf.bank:null,pfQ=pf.qr||(pfBankOf()||{}).qr||'',
    rows=pf.lines.map(x=>`<tr><td>${esc(x.d)}${x.s?`<br><span class="pfxs">${esc(x.s)}</span>`:''}</td><td class="r">${x.q||''}</td><td class="r">${x.rt?m2(x.rt):''}</td><td class="r">${m2(x.a)}</td></tr>`).join('');
   return `<div class="ppage port inv pfx"><div class="pfxh"><img src="${docLogo()}" class="pfxlogo" alt=""><div class="pfxhn"><b>${esc(H.set.name)}</b><span>${esc(H.set.addr||'')}${H.set.phone?' · '+esc(H.set.phone):''}${H.set.email?' · '+esc(H.set.email):''}</span></div><div class="pfxt">Proforma invoice<small>${fd(pf.bd)} · ${esc(pf.no)}</small></div></div>
    <div class="pfxm"><span>Hotel confirmation no.: <b>${esc(String(r.no))}</b></span><span>Reservation name: <b>${esc(pf.rname)}</b></span><span>Arrival: <b>${fd(pf.arr)}</b></span><span>Departure: <b>${fd(pf.dep)} (${nts} night${nts===1?'':'s'})</b></span><span class="w">Room type and plan: <b>${esc(pf.plan)}</b></span></div>
@@ -13400,7 +13402,7 @@ function pfLetter(pf,B){
    <p>Thank you for choosing ${esc(H.set.name)}. We are pleased to confirm your stay from <b>${fd(pf.arr)}</b> to <b>${fd(pf.dep)}</b> (${nts} night${nts===1?'':'s'}).</p>
    ${pf.mode==='detail'?`<table class="pfxl"><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>${rows}<tr class="tot"><td colspan="3">Total</td><td class="r">${m2(pf.total)} ${esc(pf.cur)}</td></tr>${pf.paid?`<tr><td colspan="3">Deposit received</td><td class="r">-${m2(pf.paid)}</td></tr>`:''}</table>`:`<p>The total for your stay is <b>${m2(pf.total)} ${esc(pf.cur)}</b>${pf.paid?`, of which ${m2(pf.paid)} has been received`:''}.</p>`}
    <p>The amount owed to us is <span class="pfxo">${m2(pf.owed)} ${esc(pf.cur)}</span>${pf.by?`, please pay by <b>${fd(pf.by)}</b>`:''}.</p>
-   ${(bk||pf.qr)?`<div class="pfxb"><div><b>Bank transfer</b>${bk&&bk.bank?'<br>Bank: '+esc(bk.bank):''}${bk&&bk.name?'<br>Account name: '+esc(bk.name):''}${bk&&bk.no?'<br>Account no.: <b class="pfxn">'+esc(bk.no)+'</b>':''}<br>Reference: ${esc(pf.no)}</div>${pf.qr?`<img src="${pf.qr}" alt="QR code">`:''}</div>`:''}
+   ${(bk||pfQ)?`<div class="pfxb"><div><b>Bank transfer</b>${bk&&bk.bank?'<br>Bank: '+esc(bk.bank):''}${bk&&bk.name?'<br>Account name: '+esc(bk.name):''}${bk&&bk.no?'<br>Account no.: <b class="pfxn">'+esc(bk.no)+'</b>':''}<br>Reference: ${esc(pf.no)}</div>${pfQ?`<img src="${pfQ}" alt="QR code">`:''}</div>`:''}
    ${pf.note?`<p>${esc(pf.note).replace(/\n/g,'<br>')}</p>`:''}
    <p>We look forward to welcoming you.<br>${esc(H.set.name)}</p>
    ${pf.terms?`<div class="pfxr"><b>Terms and conditions</b><ol>${String(pf.terms).split('\n').filter(Boolean).map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>`:''}<div class="pfxbar"></div></div>`}
@@ -13437,7 +13439,7 @@ function proformaModal(B){
      <div class="pfg pfdo"><label>Deposit received<input class="n" readonly value="${m2(dep0)}"></label><label>Amount owed (${esc(cur)})<input id="pfOw" class="n" readonly></label></div></div>
      <div class="pfbk"><div class="pfbf">${ro?`<div class="pfkv"><small>Bank</small>${esc(S.bank.bank)}</div><div class="pfkv"><small>Account name</small>${esc(S.bank.name)}</div><div class="pfkv"><small>Account no.</small><b class="pfno">${esc(S.bank.no)}</b></div>`
        :`<label>Bank<input id="pfBk" placeholder="e.g. Kasikorn Bank" value="${esc(S.bank.bank)}"></label><label>Account name<input id="pfAn" placeholder="e.g. Your Hotel Co., Ltd." value="${esc(S.bank.name)}"></label><label>Account no.<input id="pfAc" placeholder="e.g. 123-4-56789-0" value="${esc(S.bank.no)}"></label>`}</div>
-      ${ro?`<div class="pfqb">${S.qr?`<img src="${S.qr}" alt="QR code">`:''}</div>`:`<label class="pfph" for="pfQf">${S.qr?`<img src="${S.qr}" alt="QR code" id="pfQ">`:`<span class="pfphi">${nfi('plus')}Add QR code</span>`}<input type="file" id="pfQf" accept="image/*" hidden></label>`}</div>
+      ${ro?`<div class="pfqb">${S.qr?`<img src="${S.qr}" alt="QR code">`:''}</div>`:`<label class="pfph" for="pfQf">${S.qr?`<img src="${S.qr}" alt="QR code" id="pfQ">`:`<span class="pfphi">${nfi('plus')}Add QR code</span>`}<input type="file" id="pfQf" accept="image/*" hidden></label><button type="button" class="btn sm red" id="pfQx"${S.qr?'':' hidden'}>Remove QR</button>`}</div>
      <label class="pfn">Note (optional)<textarea id="pfN" rows="2" placeholder="Extra sentence for the letter">${esc(S.note)}</textarea></label>
      <div class="wfoot"><span class="fsp"></span><button type="button" class="wsave" id="pfS">${nfi('save')}Save</button>${list().length?`<button type="button" class="wcancel" id="pfX">${nfi('x')}Cancel</button>`:''}</div>`;
     const paintL=()=>{const A=auto();$('#pfL',host).innerHTML='<table class="pfa2 pfe"><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th><th></th></tr>'
@@ -13453,9 +13455,9 @@ function proformaModal(B){
     $$('[data-pm]',host).forEach(b=>b.onclick=()=>{S.mode=b.dataset.pm;$$('[data-pm]',host).forEach(x=>x.classList.toggle('on',x===b))});
     $('#pfA',host).onchange=e=>{S.arr=e.target.value;if(S.arr&&!pf){S.by=pfBy(S.arr);$('#pfBy',host).value=S.by}if(S.arr&&S.dep>S.arr)paintL()};
     $('#pfD',host).onchange=e=>{S.dep=e.target.value;if(S.arr&&S.dep>S.arr)paintL()};
-    const qrPick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>400000){toast('The picture is too big. Use one under 400 KB.');return}
-      const rd=new FileReader();rd.onload=()=>{S.qr=String(rd.result);$('.pfph',host).innerHTML='<img src="'+S.qr+'" alt="QR code" id="pfQ"><input type="file" id="pfQf" accept="image/*" hidden>';$('#pfQf',host).onchange=qrPick};rd.readAsDataURL(f)};
-    if(!ro)$('#pfQf',host).onchange=qrPick;
+    const qrPick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>8e6){toast('The picture is too big. Use one under 8 MB.');return}
+      qrShrink(f,u=>{S.qr=u;$('.pfph',host).innerHTML='<img src="'+S.qr+'" alt="QR code" id="pfQ"><input type="file" id="pfQf" accept="image/*" hidden>';$('#pfQf',host).onchange=qrPick;$('#pfQx',host).hidden=false})};
+    if(!ro){$('#pfQf',host).onchange=qrPick;$('#pfQx',host).onclick=()=>{S.qr='';$('.pfph',host).innerHTML='<span class="pfphi">'+nfi('plus')+'Add QR code</span><input type="file" id="pfQf" accept="image/*" hidden>';$('#pfQf',host).onchange=qrPick;$('#pfQx',host).hidden=true}}
     if($('#pfX',host))$('#pfX',host).onclick=showList;
     $('#pfS',host).onclick=()=>{
       const arr=$('#pfA',host).value,dep=$('#pfD',host).value;if(!arr||!dep||dep<=arr){toast('Check the arrival and departure dates.');return}
@@ -13465,7 +13467,7 @@ function proformaModal(B){
       const A=auto(),man=S.man.filter(x=>String(x.d).trim()||pfNum(x.a)).map(x=>({d:x.d.trim()||'Other',s:'',q:1,rt:pfNum(x.a),a:pfNum(x.a),auto:false})),lines=A.concat(man);
       if(!lines.length){toast('There is nothing to put on the proforma invoice.');return}
       const total=r2(sum(lines,x=>x.a)),rec={to:$('#pfTo',host).value.trim()||gName(g),by:$('#pfBy',host).value,arr,dep,mode:S.mode,lines,paid:dep0,total,owed:r2(total-dep0),note:$('#pfN',host).value.trim(),cur,
-        bank:{...S.bank},qr:S.qr,terms:String(H.set.pfTerms||PF_TERMS_DEFAULT),plan:pfPlan(B),rname:r.contact||gName(g),bookingId:B.id};
+        bank:{...S.bank},qr:ro?'':S.qr,terms:String(H.set.pfTerms||PF_TERMS_DEFAULT),plan:pfPlan(B),rname:r.contact||gName(g),bookingId:B.id};
       if(pf){Object.assign(pf,rec);hist('Proforma invoice '+pf.no+' edited ('+m2(pf.owed)+' owed)');sel=pf.id}
       else{const n=list().reduce((a,x)=>Math.max(a,x.n),0)+1,np=Object.assign({id:'pf'+uid(),n,no:'PF-'+r.no+'-'+n,at:Date.now(),bd:H.set.bd,user:user().name},rec);list().push(np);sel=np.id;
         hist('Proforma invoice '+np.no+' saved ('+m2(np.owed)+' owed)')}
@@ -14245,12 +14247,12 @@ function pfSetupEditor(box){
   const paint=()=>{const b=H.set.pfBank||{},t=String(H.set.pfTerms||PF_TERMS_DEFAULT);
     box.innerHTML=`<div class="panel pad mt"><h3>Proforma invoice</h3>
       <div class="form2"><div>${fld('Bank',`<input id="pbB" placeholder="e.g. Kasikorn Bank" value="${esc(b.bank||'')}">`)}${fld('Account name',`<input id="pbN" placeholder="e.g. Your Hotel Co., Ltd." value="${esc(b.name||'')}">`)}${fld('Account no.',`<input id="pbA" placeholder="e.g. 123-4-56789-0" value="${esc(b.no||'')}">`)}</div>
-      <div>${fld('QR code',`<label class="pfsph" for="pbQf">${qr?`<img src="${qr}" alt="QR code">`:`<span class="pfphi">${nfi('plus')}Add QR code</span>`}<input type="file" id="pbQf" accept="image/*" hidden></label>`)}</div></div>
+      <div>${fld('QR code',`<label class="pfsph" for="pbQf">${qr?`<img src="${qr}" alt="QR code">`:`<span class="pfphi">${nfi('plus')}Add QR code</span>`}<input type="file" id="pbQf" accept="image/*" hidden></label><button type="button" class="btn sm red" id="pbQx"${qr?'':' hidden'}>Remove QR</button>`)}</div></div>
       ${fld('Terms - one clause per line (printed at the bottom of the proforma invoice)',`<textarea id="pbT" rows="7">${esc(t)}</textarea>`)}
       <div class="btns"><button class="btn gold" id="pbS">Save proforma invoice setup</button><button class="btn ghost" id="pbR">Restore standard terms</button></div></div>`;
-    const pick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>400000){toast('The picture is too big. Use one under 400 KB.');return}
-      const rd=new FileReader();rd.onload=()=>{qr=String(rd.result);const l=$('.pfsph',box);l.innerHTML='<img src="'+qr+'" alt="QR code"><input type="file" id="pbQf" accept="image/*" hidden>';$('#pbQf',box).onchange=pick};rd.readAsDataURL(f)};
-    $('#pbQf',box).onchange=pick;
+    const pick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>8e6){toast('The picture is too big. Use one under 8 MB.');return}
+      qrShrink(f,u=>{qr=u;const l=$('.pfsph',box);l.innerHTML='<img src="'+qr+'" alt="QR code"><input type="file" id="pbQf" accept="image/*" hidden>';$('#pbQf',box).onchange=pick;$('#pbQx',box).hidden=false})};
+    $('#pbQf',box).onchange=pick;$('#pbQx',box).onclick=()=>{qr='';$('.pfsph',box).innerHTML='<span class="pfphi">'+nfi('plus')+'Add QR code</span><input type="file" id="pbQf" accept="image/*" hidden>';$('#pbQf',box).onchange=pick;$('#pbQx',box).hidden=true};
     $('#pbS',box).onclick=()=>{if(!provOnly())return;const bank=$('#pbB',box).value.trim(),name=$('#pbN',box).value.trim(),no=$('#pbA',box).value.trim(),tv=$('#pbT',box).value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n');
       if(!tv){toast('The terms cannot be empty. Use Restore standard terms to go back to the standard wording.');return}
       if(bank||name||no||qr)H.set.pfBank={bank,name,no,qr};else delete H.set.pfBank;
