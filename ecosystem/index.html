@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="light dark" id="csMeta">
 <title>maha-hub / solutions</title>
 <meta name="maha-notice" content="0">
-<meta name="maha-build" content="6d7ea39e42">
+<meta name="maha-build" content="1f0d33be4d">
 <link rel="canonical" href="/solutions">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0A3020">
@@ -12277,6 +12277,8 @@ function ooEntries(){const out=[];H.rooms.filter(r=>!r.dummy).forEach(r=>{
 /* The room's own history window shows the last 3 stays: from the 3rd latest check-in until now (every action in between is shown, also after the last check-out). Nothing is deleted: User Logs keep every line. */
 function rmHistWindow(rm){const all=(rm.hist||[]).slice().sort((a,b)=>a.at-b.at),ci=[];all.forEach((h,i)=>{if(/^Check-in/i.test(h.what||''))ci.push(i)});const from=ci.length>3?ci[ci.length-3]:0;return all.slice(from).reverse()}
 function rmHist(rm,what){const sh=curShift();rm.hist=rm.hist||[];rm.hist.push({at:Date.now(),bd:H.set.bd,user:user().name,shift:sh?sh.name:'',what})}
+/* QR pictures are shrunk to a small size when they are added, so they never fill the browser storage. */
+function qrShrink(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,420/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.onerror=()=>toast('This picture could not be read.');im.src=rd.result};rd.onerror=()=>toast('This picture could not be read.');rd.readAsDataURL(file)}
 function ooPicRead(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.72))};im.onerror=()=>toast('This file is not a picture.');im.src=rd.result};rd.readAsDataURL(file)}
 function ooSetPic(e,url){const r=RM(e.room);if(e.kind==='SH')r.showPic=url;else if(e.kind==='SB')r.softHold=Object.assign(r.softHold||{from:'',to:'',reason:''},{pic:url});else if(r.ooo)r.ooo.pic=url}
 function ooClear(e){const r=RM(e.room);
@@ -13453,8 +13455,8 @@ function proformaModal(B){
     $$('[data-pm]',host).forEach(b=>b.onclick=()=>{S.mode=b.dataset.pm;$$('[data-pm]',host).forEach(x=>x.classList.toggle('on',x===b))});
     $('#pfA',host).onchange=e=>{S.arr=e.target.value;if(S.arr&&!pf){S.by=pfBy(S.arr);$('#pfBy',host).value=S.by}if(S.arr&&S.dep>S.arr)paintL()};
     $('#pfD',host).onchange=e=>{S.dep=e.target.value;if(S.arr&&S.dep>S.arr)paintL()};
-    const qrPick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>400000){toast('The picture is too big. Use one under 400 KB.');return}
-      const rd=new FileReader();rd.onload=()=>{S.qr=String(rd.result);$('.pfph',host).innerHTML='<img src="'+S.qr+'" alt="QR code" id="pfQ"><input type="file" id="pfQf" accept="image/*" hidden>';$('#pfQf',host).onchange=qrPick};rd.readAsDataURL(f)};
+    const qrPick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>8e6){toast('The picture is too big. Use one under 8 MB.');return}
+      qrShrink(f,u=>{S.qr=u;$('.pfph',host).innerHTML='<img src="'+S.qr+'" alt="QR code" id="pfQ"><input type="file" id="pfQf" accept="image/*" hidden>';$('#pfQf',host).onchange=qrPick})};
     if(!ro)$('#pfQf',host).onchange=qrPick;
     if($('#pfX',host))$('#pfX',host).onclick=showList;
     $('#pfS',host).onclick=()=>{
@@ -14248,8 +14250,8 @@ function pfSetupEditor(box){
       <div>${fld('QR code',`<label class="pfsph" for="pbQf">${qr?`<img src="${qr}" alt="QR code">`:`<span class="pfphi">${nfi('plus')}Add QR code</span>`}<input type="file" id="pbQf" accept="image/*" hidden></label>`)}</div></div>
       ${fld('Terms - one clause per line (printed at the bottom of the proforma invoice)',`<textarea id="pbT" rows="7">${esc(t)}</textarea>`)}
       <div class="btns"><button class="btn gold" id="pbS">Save proforma invoice setup</button><button class="btn ghost" id="pbR">Restore standard terms</button></div></div>`;
-    const pick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>400000){toast('The picture is too big. Use one under 400 KB.');return}
-      const rd=new FileReader();rd.onload=()=>{qr=String(rd.result);const l=$('.pfsph',box);l.innerHTML='<img src="'+qr+'" alt="QR code"><input type="file" id="pbQf" accept="image/*" hidden>';$('#pbQf',box).onchange=pick};rd.readAsDataURL(f)};
+    const pick=e=>{const f=e.target.files[0];if(!f)return;if(f.size>8e6){toast('The picture is too big. Use one under 8 MB.');return}
+      qrShrink(f,u=>{qr=u;const l=$('.pfsph',box);l.innerHTML='<img src="'+qr+'" alt="QR code"><input type="file" id="pbQf" accept="image/*" hidden>';$('#pbQf',box).onchange=pick})};
     $('#pbQf',box).onchange=pick;
     $('#pbS',box).onclick=()=>{if(!provOnly())return;const bank=$('#pbB',box).value.trim(),name=$('#pbN',box).value.trim(),no=$('#pbA',box).value.trim(),tv=$('#pbT',box).value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n');
       if(!tv){toast('The terms cannot be empty. Use Restore standard terms to go back to the standard wording.');return}
