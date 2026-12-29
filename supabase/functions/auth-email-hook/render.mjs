@@ -11,7 +11,7 @@ export const SYSTEMS = {
   default: { ...LOOK, name: "Maha Hub", page: "Maha Hub sign-in page" },
 };
 
-const HOSTS = { "pms.maha-hub.com": "pms", "console.maha-hub.com": "console", "crm.maha-hub.com": "crm", "sales.maha-hub.com": "crm" };
+const HOSTS = { "pms.maha-hub.com": "pms", "rebrand.maha-hub.com": "pms", "console.maha-hub.com": "console", "crm.maha-hub.com": "crm", "sales.maha-hub.com": "crm" };
 export const systemOf = (...urls) => {
   for (const u of urls) { try { const h = new URL(String(u || "")).hostname.toLowerCase(); if (HOSTS[h]) return HOSTS[h]; } catch { /* not an address */ } }
   return "default";

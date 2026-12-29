@@ -661,7 +661,7 @@ const MAHA_AUTH_CONFIG={
   enabled:true,                                    /* username + password sign-in with cloud sync (all tests passed on staging and on the main project) */
   url:'https://wragaoglvksbbgmfjyzp.supabase.co',  /* main project: MAHA-HUB Project */
   publishableKey:'sb_publishable_ZBa3rioiS97esdCkJZjuYA_wVArOAnD', /* main project publishable key (public by design) */
-  liveHosts:['maha-hub.com','www.maha-hub.com','solutions.maha-hub.com','pms.maha-hub.com','sales.maha-hub.com','crm.maha-hub.com','console.maha-hub.com','connect.maha-hub.com','booking.maha-hub.com','reach.maha-hub.com']
+  liveHosts:['maha-hub.com','www.maha-hub.com','solutions.maha-hub.com','pms.maha-hub.com','rebrand.maha-hub.com','sales.maha-hub.com','crm.maha-hub.com','console.maha-hub.com','connect.maha-hub.com','booking.maha-hub.com','reach.maha-hub.com']
 };
 /* Where the live sign-in is kept. A computer keeps it for the tab (sessionStorage). A phone and the installed phone app keep it in the phone's storage, so closing the app or the phone freeing memory does not sign the person out:
    the same screen rules as on the computer then decide (15 quiet minutes = lock screen with the password, 1 hour = sign in again). Clearing the phone's site data signs the person out. */
@@ -1686,7 +1686,7 @@ const ProvAdmin={
   },
   async createHotel(o){
     const d=await this.call({action:'create_hotel',organization_name:o.name,property_name:o.name,property_code:o.code,username:o.user||undefined,email:o.email||undefined,role:'property_admin',chain_code:o.chain||undefined});
-    const h=emptyHotel({code:o.code,name:o.name,cur:o.cur,bd:o.bd,tz:o.tz});
+    const h=emptyHotel({code:o.code,name:o.name,cur:o.cur,bd:o.bd,tz:o.tz});if(o.brand)h.set.brand=o.brand;
     if(o.user)h.users.push(mkUser('u'+uid(),o.user,'Owner','Manager',randomSecret()));shapeHotel(h);DB.hotels[o.code]=h;
     await ProvSync.adopt(o.code,d.property_id);
     return d;
@@ -5741,7 +5741,8 @@ function sysSegment(kind){return {hub:'PMS',reach:'Reach',connect:'Connect',book
    A person signed in on one address arrives signed in on the next: the page hands the sign-in over in the # part of the address (a browser never sends it to any server),
    and the next page takes it and clears it at once. Addresses that are not in this list (a test copy, localhost) keep the old paths. */
 const SYS_HOSTS={main:'solutions.maha-hub.com',hub:'pms.maha-hub.com',sales:'sales.maha-hub.com',console:'console.maha-hub.com',connect:'connect.maha-hub.com',book:'booking.maha-hub.com',reach:'reach.maha-hub.com'};
-function hostRole(h){h=String(h||location.hostname||'').toLowerCase();for(const k in SYS_HOSTS)if(SYS_HOSTS[k]===h)return k;return ''}
+function hostRole(h){h=String(h||location.hostname||'').toLowerCase();if(h==='rebrand.maha-hub.com')return 'hub';   /* the OneHotel address of the same PMS */
+for(const k in SYS_HOSTS)if(SYS_HOSTS[k]===h)return k;return ''}
 function onSplitHost(){return !!hostRole()}
 function mainUrl(){return onSplitHost()?'https://'+SYS_HOSTS.main+'/':appPrefix()+'/solutions'}
 function takeHandover(){try{const raw=sessionStorage.getItem('maha.handover');if(!raw)return;sessionStorage.removeItem('maha.handover');const o=JSON.parse(raw)||{},st=loginStore();if(typeof o.s==='string')st.setItem(SESSKEY,o.s);if(typeof o.a==='string')st.setItem(SBAUTHKEY,o.a);if(o.e&&typeof o.e==='object')Object.keys(o.e).forEach(k=>{if(/^[a-z]+$/.test(k)&&typeof o.e[k]==='string')localStorage.setItem('mahahub.entry.'+k,o.e[k])})}catch(e){}}
@@ -5771,6 +5772,36 @@ function sysUrl(kind,h){entryTicket(kind,h);const q=h&&h.code?('?hotel='+encodeU
 function tabTitleFor(){const se=typeof DB!=='undefined'&&DB&&DB.session;
   if(se&&se.provider&&!se.inHotel)return 'Maha PMS - Provider console';
   return 'Maha PMS'}
+/* ---------- Brand of a property (Maha or OneHotel) ----------
+   The system, data and functions are the same for both. A OneHotel property only shows another logo, name and colours.
+   The provider chooses it (New property, or Hotel profile). The Provider console itself always stays Maha. */
+var BRANDS={onehotel:{name:'OneHotel',logo:'/brand/onehotel/mark-192.png',icon:'/brand/onehotel/mark-'}};
+var BRAND_KEY='',BRAND_WATCH=null;
+function brandKey(){try{
+  if(typeof hostRole==='function'&&hostRole()==='console')return '';
+  const se=typeof DB!=='undefined'&&DB&&DB.session;
+  if(se){if(se.provider&&!se.inHotel)return '';const k=(H&&H.set&&BRANDS[H.set.brand])?H.set.brand:'';localStorage.setItem('maha.brand',k);return k}
+  if(location.hostname==='rebrand.maha-hub.com')return 'onehotel';
+  const q=new URLSearchParams(location.search).get('brand');if(q!==null)localStorage.setItem('maha.brand',BRANDS[q]?q:'');
+  const k=localStorage.getItem('maha.brand')||'';return BRANDS[k]?k:''}catch(e){return ''}}
+/* "Maha PMS", "Maha Hub" ... on screen become the brand's name. The legal company name is left as it is. */
+function brandText(t){const b=BRANDS[BRAND_KEY];if(!b)return t;
+  return String(t).replace(/Maha Hub(?! Group)/g,b.name).replace(/MAHA HUB(?! GROUP)/g,b.name.toUpperCase())
+    .replace(/Maha (PMS|Solutions|Pay|Connect|Booking|Reach|Sales|HR|Account|Manage|POS|Stock)/g,b.name+' $1').replace(/MAHA (PMS|SOLUTIONS|BOOKING)/g,b.name.toUpperCase()+' $1')}
+function brandFix(n){const b=BRANDS[BRAND_KEY];if(!b||!n)return;
+  if(n.nodeType===3){const p=n.parentNode;if(p&&/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;if(/maha/i.test(n.nodeValue)){const v=brandText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}return}
+  if(n.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.nodeName))return;
+  if(n.nodeName==='IMG'&&/\/brand\/maha\/gate-(gold|small|bright)\.png/.test(n.getAttribute('src')||''))n.setAttribute('src',b.logo);
+  ['alt','title','aria-label','placeholder'].forEach(a=>{const v=n.getAttribute(a);if(v&&/maha/i.test(v)){const w=brandText(v);if(w!==v)n.setAttribute(a,w)}});
+  for(let c=n.firstChild;c;c=c.nextSibling)brandFix(c)}
+function brandIcons(){const b=BRANDS[BRAND_KEY];
+  document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]').forEach(l=>{const h=l.getAttribute('href')||'';if(b){if(h.indexOf(b.icon)===0||h.indexOf('data:')===0)return;if(!l.dataset.maha)l.dataset.maha=h;l.setAttribute('href',b.icon+(l.rel==='apple-touch-icon'?'192':'48')+'.png')}else if(l.dataset.maha){l.setAttribute('href',l.dataset.maha);delete l.dataset.maha}})}
+function brandApply(){try{const k=brandKey(),root=document.documentElement;BRAND_KEY=k;
+  if(k)root.setAttribute('data-brand',k);else root.removeAttribute('data-brand');
+  brandIcons();if(!k)return;
+  brandFix(document.head.querySelector('title'));brandFix(document.body);
+  if(!BRAND_WATCH&&typeof MutationObserver!=='undefined'){BRAND_WATCH=new MutationObserver(list=>{if(!BRAND_KEY)return;list.forEach(m=>{if(m.type==='childList')m.addedNodes.forEach(brandFix);else if(m.type==='characterData')brandFix(m.target);else brandFix(m.target)})});
+    BRAND_WATCH.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['src']})}}catch(e){}}
 function setTabIcons(kind){const pre=kind==='hub'?'/brand/maha/pms-icon-':'/brand/maha/icon-';document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(l=>{const m=(l.getAttribute('href')||'').match(/icon-(\d+)\.png/);if(m)l.setAttribute('href',pre+m[1]+'.png'+(kind==='hub'?'?v=gate4':''))})}
 /* a provider (admin) stays on the console's own address even while operating a hotel's PMS - only a real hotel-staff
    sign-in gets the /solutions-PMS address. Address bar only; the title and tab icon below still show PMS/the hotel. */
@@ -6322,7 +6353,7 @@ function renderShell(){
   if(/solutions-pms/i.test(location.pathname)){document.title=tabTitleFor();try{setTabIcons('hub')}catch(e){}}
   document.body.classList.remove('eco-noscroll');
   applyDensity(densityMode());
-  applySkin();
+  applySkin();brandApply();
   document.getElementById('app').innerHTML=shellHTML();
   try{limBadge()}catch(e){}
   if($('#tbProf'))$('#tbProf').onclick=e=>{e.stopPropagation();openAccountMenu($('#tbProf'))};
@@ -6579,7 +6610,7 @@ function showLogin(msg){
   /* no one is signed in: the sign-in page keeps its own light look, never the Dark theme - skinIsModern() is
      unconditional now, so drop the attributes directly instead of going through applySkin() */
   try{document.documentElement.removeAttribute('data-skin');document.documentElement.removeAttribute('data-mode');document.documentElement.removeAttribute('data-pal')}catch(e){}
-  forceLightMeta();
+  forceLightMeta();brandApply();
   if(/solutions-pms/i.test(location.pathname))document.title='Maha PMS';
   if(!lgTargetSys){const fromPath=sysFromPath();if(fromPath)lgTargetSys=fromPath}
   if(lgTargetSys==='sales'){if(!IS_APP){location.replace(salesUrl());return}lgTargetSys=null}   /* never a sign-in for the hotel Sales */
@@ -6593,7 +6624,7 @@ function showLogin(msg){
   /* The PMS address opens straight on its own sign-in: one big glass box, always Light, no "All systems" button. Every other address keeps its own sign-in. */
   const pmsOn=lgTargetSys==='hub'&&hostRole()!=='console'&&!lgProvider;
   const pmsIc=p=>`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const pmsLeft=pmsOn?`<div class="pmsl-left"><div class="pmsl-logo">${LOGO_TILE()}</div><div class="pmsl-t2">One Platform<i>-</i>Smarter Complete Hospitality</div><div class="pmsl-w1">WELCOME TO</div><div class="pmsl-w2">Property Management System</div><div class="pmsl-fts"><div class="pmsl-ft"><span>${pmsIc('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>')}</span>Reservations and check-in</div><div class="pmsl-ft"><span>${pmsIc('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')}</span>Folio, billing and payments</div><div class="pmsl-ft"><span>${pmsIc('<path d="M3 18v-6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 18h18M6 9V6h5v3"/>')}</span>Housekeeping and rooms</div><div class="pmsl-ft"><span>${pmsIc('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>')}</span>Daily reports and close day</div></div></div>`:'';
+  const pmsLeft=pmsOn?`<div class="pmsl-left">${BRAND_KEY==='onehotel'?'<div class="ohl"><img src="/brand/onehotel/mark-512.png" alt=""><b>ONEHOTEL</b><small>Unlocking hotel’s potential</small></div>':'<div class="pmsl-logo">'+LOGO_TILE()+'</div><div class="pmsl-t2">One Platform<i>-</i>Smarter Complete Hospitality</div>'}<div class="pmsl-w1">WELCOME TO</div><div class="pmsl-w2">Property Management System</div><div class="pmsl-fts"><div class="pmsl-ft"><span>${pmsIc('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>')}</span>Reservations and check-in</div><div class="pmsl-ft"><span>${pmsIc('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')}</span>Folio, billing and payments</div><div class="pmsl-ft"><span>${pmsIc('<path d="M3 18v-6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 18h18M6 9V6h5v3"/>')}</span>Housekeeping and rooms</div><div class="pmsl-ft"><span>${pmsIc('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>')}</span>Daily reports and close day</div></div></div>`:'';
   document.getElementById('app').innerHTML=`<div class="eco-shell${hostRole()==='console'?' eco-console':''}${lgOpen?' is-signin':''}${lgChosen?' is-chosen':''}${lgTargetSys==='book'?' is-booking-login':''}${pmsOn?' pms-sign':lgDark()?' eco-dk':''}">
   <section class="eco-hero" style="--eco-photo:url('${ECO_HERO}')" aria-label="Maha Hub ecosystem">
     <div class="eco-hero-bg" aria-hidden="true"></div>
@@ -6633,12 +6664,12 @@ function showLogin(msg){
         </div>
         <div class="eco-row auth-row"><label class="eco-check"><input type="checkbox" id="lgRemember"> Remember me</label><button type="button" class="eco-link gold" id="lgForgot">Forgot password?</button></div>
         <div class="eco-err" id="lgErr" role="alert"></div>
-        <button class="eco-btn gold" type="button" id="lgGo">Login →</button>
+        <button class="eco-btn gold" type="button" id="lgGo">${BRAND_KEY==='onehotel'?'Login to system':'Login →'}</button>
         <div class="eco-help">Need help? <button type="button" class="eco-link" id="lgSupport">Contact support</button></div>
         <div class="eco-demo" id="lgDemo"></div>
       </form>
       </div>
-      ${pmsOn?'<div class="pmsl-foot"><span>Copyright maha-hub.com</span><span class="pstripe" aria-label="Payments by Stripe">Payments by <svg viewBox="0 0 60 25" role="img" aria-label="Stripe"><text x="0" y="19" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="22" font-weight="800" letter-spacing="-1" fill="#635bff">stripe</text></svg></span></div>':''}
+      ${pmsOn&&BRAND_KEY==='onehotel'?'<div class="pmsl-foot ohfoot"><span>Copyright onehotel.asia</span><span class="ohpci"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span><b>PCI DSS</b><i>Compliant</i></span></span></div>':pmsOn?'<div class="pmsl-foot"><span>Copyright '+(BRAND_KEY==='onehotel'?'onehotel.asia':'maha-hub.com')+'</span><span class="pstripe" aria-label="Payments by Stripe">Payments by <svg viewBox="0 0 60 25" role="img" aria-label="Stripe"><text x="0" y="19" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="22" font-weight="800" letter-spacing="-1" fill="#635bff">stripe</text></svg></span></div>':''}
     </div>
   </aside></div>`;
   try{const rem=localStorage.getItem('maha.rememberUser');if(rem&&$('#lgRemember')){$('#lgRemember').checked=true;$('#lgUser').value=rem;const rp=localStorage.getItem('maha.rememberProp');if(rp&&$('#lgProp'))$('#lgProp').value=rp}}catch(e){}
@@ -6760,7 +6791,7 @@ function showLogin(msg){
     const f=findStaff($('#lgUser').value.trim().toLowerCase());const h=f&&f.h,u=f&&f.u;
     paintShiftOptions();$('#lgExtra').hidden=false;
     /* every sign-in is a new login: no "Continue" or "Open again" wording */
-    $('#lgGo').textContent='Login →';
+    $('#lgGo').textContent=BRAND_KEY==='onehotel'?'Login to system':'Login →';
   };
   $$('#lgCards [data-sys]').forEach(b=>b.onclick=()=>pickSys(b));
   {const mbs=$$('.eco-mode'),sh=document.querySelector('.eco-shell');const lab=()=>mbs.forEach(b=>{b.innerHTML=lgDark()?'☀ Light':'☾ Dark'});lab();mbs.forEach(b=>{if(IS_APP)b.hidden=true;b.onclick=()=>{setPreMode(lgDark()?'light':'dark');sh.classList.toggle('eco-dk',lgDark());lab()}})}
@@ -11273,7 +11304,7 @@ html .selpg.sp-expbg .sp-body{margin:auto!important;padding:0 0 200px!important;
 `;
 const spModeHtml=d=>'<span class="ic">'+(d?'☀':'☾')+'</span><span>'+(d?'Light':'Dark')+'</span>';
 function ensureFlowCss(){if(document.getElementById('flowCss'))return;const s=document.createElement('style');s.id='flowCss';s.textContent=FLOW_CSS;document.head.appendChild(s)}
-const loadDark=()=>{try{return selPrefs().mode==='dark'}catch(e){return false}},loadName=()=>{try{return DB&&DB.session&&DB.session.provider?'Maha Provider':isBookStandalone()?'Maha Booking':'Maha PMS'}catch(e){return 'Maha PMS'}};
+const loadDark=()=>{try{return selPrefs().mode==='dark'}catch(e){return false}},loadName=()=>{try{brandApply();return brandText(DB&&DB.session&&DB.session.provider&&!DB.session.inHotel?'Maha Provider':isBookStandalone()?'Maha Booking':'Maha PMS')}catch(e){return 'Maha PMS'}};
 /* the loading screen is the shared Maha loader (brand/maha/maha-loader.js): first opening of the session, then the quick one; the old screen below stays as the fallback if that file is missing */
 try{window.MahaLoader&&MahaLoader.config({dark:()=>loadDark()})}catch(e){}
 function loadingShow(msg,name){if(window.MahaLoader){MahaLoader.show({name:name||loadName(),dark:loadDark(),msg:msg||''});return}ensureFlowCss();let o=document.getElementById('mhLoad');if(!o){o=document.createElement('div');o.id='mhLoad';document.body.appendChild(o)}
@@ -12659,10 +12690,13 @@ VIEWS['prov.functions']=el=>{
 function newPropertyForm(){if(!provOnly())return;
   const m=modal('Create new property',`<div class="form2">${fld('Hotel code (unique, e.g. BKK02)',`<input id="npC" autocapitalize="characters" autofocus>`)}${fld('Hotel name',`<input id="npN">`)}
    ${fld('Currency',`<select id="npCur">${Object.keys(CUR_WORDS).map(c=>opt(c,c+(CUR_WORDS[c][2]?' – '+CUR_WORDS[c][2]:''),'THB')).join('')}</select>`)}${fld('First business date',`<input type="date" id="npBd" value="${todayZ()}">`)}${fld('Time zone',`<select id="npTz">${tzOptions('Asia/Bangkok')}</select>`)}${MahaAuth.on()?fld('Chain / Group (optional)',`<select id="npCh"><option value="">None (stand-alone hotel)</option></select>`):''}
+   ${fld('Brand (logo, name and colours)',`<select id="npBr"><option value="">Maha</option><option value="onehotel">OneHotel</option></select><span class="brprev" id="npBrPv"></span>`)}
    ${fld('Owner username',`<input id="npU" autocapitalize="none" placeholder="e.g. bkk02.manager">`)}${MahaAuth.on()?fld('Owner email',`<input id="npP" type="email" autocapitalize="none">`):fld('Owner password',`<input id="npP">`)}</div>
    <div class="err" id="npE"></div><div class="btns"><button class="btn gold" id="npS">Create property</button></div>`,{w:640});
   if($('#npCh',m))ChainInfo.load().then(info=>{$('#npCh',m).innerHTML='<option value="">None (stand-alone hotel)</option>'+info.chains.map(c=>opt(c.chain_code,chainLabel(c),'')).join('')},()=>{});
-  $('#npS',m).onclick=()=>{const c=$('#npC',m).value.trim().toUpperCase(),n=$('#npN',m).value.trim(),u=$('#npU',m).value.trim().toLowerCase(),p=$('#npP',m).value,e=$('#npE',m);
+  const brPv=()=>{const b=BRANDS[$('#npBr',m).value];$('#npBrPv',m).innerHTML='<img src="'+(b?b.logo:'/brand/maha/gate-gold.png')+'" alt=""><b style="color:'+(b?'#143d19':'#176B50')+'">'+(b?b.name:'Maha')+' PMS</b><i style="background:'+(b?'#143d19':'#184D3A')+'"></i><i style="background:'+(b?'#2f7d4f':'#C8A24A')+'"></i>'};
+  $('#npBr',m).onchange=brPv;brPv();
+  $('#npS',m).onclick=()=>{const br=$('#npBr',m).value;const c=$('#npC',m).value.trim().toUpperCase(),n=$('#npN',m).value.trim(),u=$('#npU',m).value.trim().toLowerCase(),p=$('#npP',m).value,e=$('#npE',m);
     if(!/^[A-Z0-9]{3,10}$/.test(c)){e.textContent='Hotel code: 3 to 10 letters or numbers.';return}if(DB.hotels[c]){e.textContent='This hotel code already exists.';return}
     if(!n){e.textContent='Enter the hotel name.';return}
     const noOwner=!u&&!p.trim();
@@ -12670,9 +12704,9 @@ function newPropertyForm(){if(!provOnly())return;
     if(!noOwner&&!/^[a-z0-9._-]{3,20}$/.test(u)){e.textContent='Username: 3 to 20 letters, numbers, dot, dash or underscore.';return}
     if(!noOwner&&usernameTaken(u)){e.textContent='This username is already used in another hotel.';return}if(MahaAuth.on()){if(!noOwner&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p)){e.textContent='Enter a valid email address for the owner / manager.';return}
       e.textContent='Creating the hotel and its login...';
-      ProvAdmin.createHotel({code:c,name:n,user:noOwner?'':u,email:noOwner?'':p.trim().toLowerCase(),cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value,chain:($('#npCh',m)&&$('#npCh',m).value)||''}).then(d=>{openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.su.profile');if(noOwner){toast(c+' created, no users yet. Add the first one under Staff & permissions.');return}if(d&&d.invitation_sent===false){toast(c+' created, but the email could not be sent now. Use Reset password on the owner login in a few minutes.');return}toast(`${c} created. A set-password email was sent to the owner / manager.`)},err=>{e.textContent=ProvAdmin.msg(err)});return}
+      ProvAdmin.createHotel({code:c,name:n,user:noOwner?'':u,email:noOwner?'':p.trim().toLowerCase(),cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value,chain:($('#npCh',m)&&$('#npCh',m).value)||'',brand:br}).then(d=>{openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.su.profile');if(noOwner){toast(c+' created, no users yet. Add the first one under Staff & permissions.');return}if(d&&d.invitation_sent===false){toast(c+' created, but the email could not be sent now. Use Reset password on the owner login in a few minutes.');return}toast(`${c} created. A set-password email was sent to the owner / manager.`)},err=>{e.textContent=ProvAdmin.msg(err)});return}
     if(!noOwner&&p.length<8){e.textContent='The password needs at least 8 characters.';return}
-    const h=emptyHotel({code:c,name:n,cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value});if(!noOwner)h.users.push(mkUser('u'+uid(),u,'Owner','Manager',p));shapeHotel(h);DB.hotels[c]=h;
+    const h=emptyHotel({code:c,name:n,cur:$('#npCur',m).value,bd:$('#npBd',m).value,tz:$('#npTz',m).value});if(br)h.set.brand=br;if(!noOwner)h.users.push(mkUser('u'+uid(),u,'Owner','Manager',p));shapeHotel(h);DB.hotels[c]=h;
     openHotel(c);provLog(`Created property ${c} (${n})`);closeModal(m);SET_SEC='profile';go('prov.su.profile');toast(`${c} created. Fill in property setup title by title. Access and other systems are under Setup.`)}}
 
 /* ---------- Setup checks (activation) ---------- */
@@ -12852,7 +12886,7 @@ const SEC={
    ${fld('Phone',`<input id="p_phone" value="${esc(s.phone||'')}" ${d}>`)}${fld('Fax',`<input id="p_fax" value="${esc(s.fax||'')}" ${d}>`)}${fld('Email',`<input id="p_email" value="${esc(s.email||'')}" ${d}>`)}
    ${fld('Website',`<input id="p_web" value="${esc(s.web||'')}" ${d}>`)}${fld('Country',`<input id="p_country" value="${esc(s.country||'')}" ${d}>`)}${fld('Local nationality (for government reports)',`<input id="p_nat" value="${esc(s.nat||'')}" ${d}>`)}
    ${fld('Check-in time',`<input id="p_ci" value="${esc(s.checkIn||'')}" ${d}>`)}${fld('Check-out time',`<input id="p_co" value="${esc(s.checkOut||'')}" ${d}>`)}${fld('Time zone (for times on logs, reports and documents)',`<select id="p_tz" ${d}>${tzOptions(s.tz)}</select>`)}
-   ${fld('Registration form code',`<input id="p_rc" value="${esc(s.formCode||'')}" ${d}>`)}${fld('Building (report header)',`<input id="p_bl" value="${esc(s.building||'')}" ${d}>`)}</div>
+   ${fld('Registration form code',`<input id="p_rc" value="${esc(s.formCode||'')}" ${d}>`)}${fld('Building (report header)',`<input id="p_bl" value="${esc(s.building||'')}" ${d}>`)}${prov?fld('Brand (logo, name and colours)',`<select id="p_brand"><option value="">Maha</option><option value="onehotel" ${s.brand==='onehotel'?'selected':''}>OneHotel</option></select>`):''}</div>
     <div class="logorow">${s.logo?`<img class="logoprev" src="${s.logo}" alt="Hotel logo">`:'<span class="logoph">Logo</span>'}
     ${E?`<label class="lnkb">Upload logo<input id="p_logo" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>${s.logo?'<button class="lnkb" id="p_logoX" type="button">Remove</button>':''}`:''}
     <span class="sub">Shown on the confirmation, registration card, receipt, folio and reports.</span></div></div>
@@ -12864,6 +12898,7 @@ const SEC={
    if($('#chBox',box))chainBlock($('#chBox',box));
    if(E){$('#pS',box).onclick=()=>{if(prov){if(!provOnly())return}else if(!need('setup'))return;
     Object.assign(s,{name:$('#p_name',box).value.trim()||s.name,legal:$('#p_legal',box).value.trim(),branch:$('#p_branch',box).value.trim(),addr:$('#p_addr',box).value.trim(),taxId:$('#p_taxId',box).value.trim(),phone:$('#p_phone',box).value.trim(),fax:$('#p_fax',box).value.trim(),email:$('#p_email',box).value.trim(),web:$('#p_web',box).value.trim(),country:$('#p_country',box).value.trim(),nat:$('#p_nat',box).value.trim(),checkIn:$('#p_ci',box).value.trim(),checkOut:$('#p_co',box).value.trim(),tz:$('#p_tz',box).value||'Asia/Bangkok',formCode:$('#p_rc',box).value.trim(),building:$('#p_bl',box).value.trim(),bfAdult:r2(+String($('#p_bf',box).value).replace(/,/g,'')),idleMin:Math.max(0,+$('#p_idle',box).value||0)});pushHotelEmail(H);
+    if(prov&&$('#p_brand',box))s.brand=$('#p_brand',box).value;
     const rb=H.rateCodes.find(r=>r.meal==='ABF');if(rb)rb.bfAdult=s.bfAdult;
     s.ulogFile=!!($('#p_ulf',box)&&$('#p_ulf',box).checked);
     if(prov)provLog(`Profile saved for ${H.code}`);else log('Hotel settings saved');
@@ -14680,7 +14715,7 @@ function renderReports(root,overlay){
   if(!can('reports')){root.innerHTML='<div class="rpempty"><h2>No permission</h2><p>Ask the provider to open Reports for your account.</p></div>';return}
   try{applySkin()}catch(e){}
   document.title='Reports – '+H.set.name;try{setTabIcons('hub')}catch(e){}
-  root.innerHTML=`<div class="rp" data-ms="list"><div class="rpmbar" id="rpmbar"><button type="button" class="mbb txt" id="rpmBack" aria-label="Back">&#8249; System</button><span class="mbt" id="rpmT">REPORTS</span><button type="button" class="mbb" id="rpmFil" aria-label="Show or fold the filters" title="Filters" hidden>&#9881;</button><button type="button" class="mbb" id="rpmMore" aria-label="Excel, PDF, Print" hidden>&#8943;</button><div class="rpmenu" id="rpmMenu" hidden><button type="button" data-rm="rpX">Excel</button><button type="button" data-rm="rpPdf">PDF</button><button type="button" data-rm="rpPr">Print</button></div></div><header class="rptop"><div class="rphl"><div class="tbbrand">${LOGO()}<span class="tbwm">MAHA PMS</span></div><div class="tbsep"></div><span class="rptitle">REPORTS</span></div><div class="rpmid"><div class="bdate">${fdWide(H.set.bd)}</div><div class="ver">Business date</div></div><div class="rpright"><div class="rpgsearch"><input type="text" id="rpGSearch" placeholder="Search reports" autocomplete="off"></div><button type="button" class="rpmodebtn" id="rpMode"></button><div class="tbhotel"><div class="tbhn">${esc(H.set.name)}</div><div class="tbus">${esc(user().name)}</div></div>${overlay?'<button class="btn sm ghost" id="rpClose">Close reports</button>':''}</div></header>
+  brandApply();root.innerHTML=`<div class="rp" data-ms="list"><div class="rpmbar" id="rpmbar"><button type="button" class="mbb txt" id="rpmBack" aria-label="Back">&#8249; System</button><span class="mbt" id="rpmT">REPORTS</span><button type="button" class="mbb" id="rpmFil" aria-label="Show or fold the filters" title="Filters" hidden>&#9881;</button><button type="button" class="mbb" id="rpmMore" aria-label="Excel, PDF, Print" hidden>&#8943;</button><div class="rpmenu" id="rpmMenu" hidden><button type="button" data-rm="rpX">Excel</button><button type="button" data-rm="rpPdf">PDF</button><button type="button" data-rm="rpPr">Print</button></div></div><header class="rptop"><div class="rphl"><div class="tbbrand">${LOGO()}<span class="tbwm">MAHA PMS</span></div><div class="tbsep"></div><span class="rptitle">REPORTS</span></div><div class="rpmid"><div class="bdate">${fdWide(H.set.bd)}</div><div class="ver">Business date</div></div><div class="rpright"><div class="rpgsearch"><input type="text" id="rpGSearch" placeholder="Search reports" autocomplete="off"></div><button type="button" class="rpmodebtn" id="rpMode"></button><div class="tbhotel"><div class="tbhn">${esc(H.set.name)}</div><div class="tbus">${esc(user().name)}</div></div>${overlay?'<button class="btn sm ghost" id="rpClose">Close reports</button>':''}</div></header>
    <div class="rpb"><aside class="rpl" id="rpl">${RG.map(g=>{const list=REPORTS.filter(r=>r.g===g).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));return `<div class="rgrp" data-rgrp="${esc(g)}"><button class="rgh" data-rg="${esc(g)}" aria-expanded="${!!RP.open[g]}" title="${esc(g)}"><span class="rgname">${esc(g)}</span><span class="car" aria-hidden="true">&#9662;</span></button>
      <div class="rgl" ${RP.open[g]?'':'hidden'}>${list.map(r=>`<button class="ritem ${RP.code===r.code?'on':''}" data-rc="${r.code}" data-rsrch="${esc((r.code+' '+r.title).toLowerCase())}" title="${esc(r.title)}"><b>${r.code}</b> <span class="rin">${esc(rtitleFit(r.title))}</span></button>`).join('')||'<div class="sub pad">No reports confirmed yet.</div>'}</div></div>`}).join('')}</aside>
    <section class="rpr"><div class="rptool" id="rptool"></div><div class="rpview" id="rpview"><div class="rpempty"><h2>Choose a report</h2><p>Open a group on the left and pick a report. It shows here as printed pages.</p></div></div></section></div></div>`;
