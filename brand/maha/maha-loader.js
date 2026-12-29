@@ -44,19 +44,24 @@
   var img = null, imgP = null, cache = {}, cur = null;
 
   function css() { if (document.getElementById('mahaLoaderCss')) return; var s = document.createElement('style'); s.id = 'mahaLoaderCss'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); }
+  /* a OneHotel property (see the PMS) shows its own logo and green on the loading screen */
+  var imgSrc = '';
+  function oneHotel() { return document.documentElement.getAttribute('data-brand') === 'onehotel'; }
   function loadImg() {
-    if (imgP) return imgP;
-    imgP = new Promise(function (res, rej) { var i = new Image(); i.onload = function () { img = i; res(i); }; i.onerror = function () { rej(new Error('logo')); }; i.src = LOGO; });
+    var src = oneHotel() ? '/brand/onehotel/mark-512.png' : LOGO;
+    if (imgP && imgSrc === src) return imgP;
+    imgSrc = src;
+    imgP = new Promise(function (res, rej) { var i = new Image(); i.onload = function () { img = i; res(i); }; i.onerror = function () { rej(new Error('logo')); }; i.src = src; });
     return imgP;
   }
   var keyOf = function (x, y, W, H) { return (1 - y / H) * 0.78 + (1 - Math.abs(x - W / 2) / (W / 2)) * 0.22; };   /* the base on both sides first, the spire last */
   function prep(data, W, H) { var key = new Float32Array(W * H); for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) key[y * W + x] = keyOf(x, y, W, H); return {data: data, W: W, H: H, key: key, out: new ImageData(W, H)}; }
   function prepare(mode, name) {
-    var k = mode + '|' + name; if (cache[k]) return cache[k];
+    var k = mode + '|' + name + '|' + oneHotel(); if (cache[k]) return cache[k];
     var P = PRESET[mode];
     cache[k] = loadImg().then(function (im) {
       var o = document.createElement('canvas'); o.width = LW; o.height = LH; var c = o.getContext('2d'); c.drawImage(im, 0, 0, LW, LH); c.globalCompositeOperation = 'source-in';
-      var gr = c.createLinearGradient(0, 0, 0, LH); gr.addColorStop(0, P.g[0]); gr.addColorStop(0.55, P.g[1]); gr.addColorStop(1, P.g[2]); c.fillStyle = gr; c.fillRect(0, 0, LW, LH);
+      var G = oneHotel() ? (mode === 'dark' ? ['#cfe8d8', '#8fc3a2', '#5fa57a'] : ['#3b7d57', '#1f4b24', '#14391b']) : P.g; var gr = c.createLinearGradient(0, 0, 0, LH); gr.addColorStop(0, G[0]); gr.addColorStop(0.55, G[1]); gr.addColorStop(1, G[2]); c.fillStyle = gr; c.fillRect(0, 0, LW, LH);
       var logo = prep(c.getImageData(0, 0, LW, LH).data, LW, LH), tint = o.toDataURL('image/png');
       var font = '800 ' + FS + 'px Inter, "Noto Sans", system-ui, sans-serif';
       var load = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('800 ' + FS + 'px Inter'), new Promise(function (r) { setTimeout(r, 700); })]).catch(function () {}) : Promise.resolve();

@@ -26,6 +26,8 @@ const SYSTEM_DOC = {
 const HOST_VARS = [
   ['MAIN_HOST', { doc: { file: APP_FILE } }],
   ['PMS_HOST', { doc: { file: APP_FILE } }],
+  /* the same PMS under OneHotel's own address (the page shows the OneHotel brand there) */
+  ['PMS_ONEHOTEL_HOST', { doc: { file: APP_FILE } }],
   ['CONSOLE_HOST', { doc: { file: APP_FILE } }],
   ['CRM_HOST', { doc: SYSTEM_DOC.crm }],
   /* reserved for the hotel Sales: nothing is served there until that system exists */
@@ -90,12 +92,17 @@ async function notPluggedIn(request, env) {
 }
 
 /* the app manifest for the PMS address: the same file, but the app starts at "/" (the PMS) and keeps its id, so an installed app keeps its identity */
-async function pmsManifest(request, env) {
+async function pmsManifest(request, env, oneHotel) {
   const res = await env.ASSETS.fetch(request);
   if (!res.ok) return res;
   const m = await res.json();
   m.start_url = '/?source=app';
   m.scope = '/';
+  if (oneHotel) {   /* the installed app carries the OneHotel name and logo */
+    m.name = 'OneHotel PMS';
+    m.short_name = 'OneHotel';
+    m.icons = [192, 512].map(n => ({ src: `/brand/onehotel/mark-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' }));
+  }
   const headers = new Headers({ 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' });
   return new Response(request.method === 'HEAD' ? null : JSON.stringify(m), { status: 200, headers });
 }
@@ -169,7 +176,7 @@ export default {
     /* a system's own address: "/" opens the system, no redirect; the files it needs load as usual */
     const own = hostDoc(host, env);
     /* the installed app: on the PMS and Main addresses the old start page /solutions-PMS is a 404, so the app starts at "/" there */
-    if (own && low === '/manifest.json' && (host === String(env.PMS_HOST || '').toLowerCase() || host === String(env.MAIN_HOST || '').toLowerCase())) return pmsManifest(request, env);
+    if (own && low === '/manifest.json' && (host === String(env.PMS_HOST || '').toLowerCase() || host === String(env.MAIN_HOST || '').toLowerCase() || host === String(env.PMS_ONEHOTEL_HOST || '').toLowerCase())) return pmsManifest(request, env, host === String(env.PMS_ONEHOTEL_HOST || '').toLowerCase());
     if (own) {
       if (own.reserved) return notPluggedIn(request, env);
       /* the Booking Engine's own API - real hotel data live from the cloud, never the local demo file

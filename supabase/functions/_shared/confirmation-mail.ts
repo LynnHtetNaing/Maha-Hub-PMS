@@ -61,7 +61,7 @@ function hotelHeaderCell(hotelName: string, logoUrl: string, bar: string): strin
   return `<tr><td style="background:${bar};padding:16px 28px"><table role="presentation" cellspacing="0" cellpadding="0"><tr>${tile}<td style="color:#ffffff;font-weight:bold;font-size:18px;letter-spacing:1px">${esc(hotelName || "Your hotel")}</td></tr></table></td></tr>`;
 }
 
-export function confirmationMail(c: Confirmation, logoUrl = ""): { html: string; text: string } {
+export function confirmationMail(c: Confirmation, logoUrl = "", brand = "Maha Hub"): { html: string; text: string } {
   const H = c.hotel, B = c.booking, M = c.money, cur = M.cur ? M.cur + " " : "";
   const name = c.guest.name;
   const maps = H.address ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(H.name + ", " + H.address) : "";
@@ -94,7 +94,7 @@ ${money ? section("Price and payment", priceTable) : ""}
 ${c.request.length ? section("Your Request", `<ul style="margin:10px 0 0;padding-left:20px;color:${INK}">${c.request.map((n) => `<li style="margin:4px 0">${esc(n)}</li>`).join("")}</ul>`) : ""}
 ${c.boxes.map((b) => section(b.title || "Terms and Conditions", bullets(b.text))).join("")}
 <tr><td style="padding:26px 28px 24px"><div style="color:${MUTED};font-size:13px">Please keep this mail for your records. If you need to change or ask about your booking, contact ${esc(H.name || "the hotel")} directly${H.phone ? " on " + esc(H.phone) : ""}.</div></td></tr>
-<tr><td style="background:#faf5ec;padding:14px 28px;color:#7a7468;font-size:12px">This is an automatic message from Maha Hub on behalf of ${esc(H.name || "the hotel")}. Please do not reply to it.</td></tr>
+<tr><td style="background:#faf5ec;padding:14px 28px;color:#7a7468;font-size:12px">This is an automatic message from ${esc(brand)} on behalf of ${esc(H.name || "the hotel")}. Please do not reply to it.</td></tr>
 </table></td></tr></table></body></html>`;
 
   const lines: string[] = [];
@@ -107,6 +107,6 @@ ${c.boxes.map((b) => section(b.title || "Terms and Conditions", bullets(b.text))
   if (maps) lines.push("", "Directions: " + maps);
   if (c.request.length) lines.push("", "Your Request", ...c.request.map((n) => "- " + n));
   c.boxes.forEach((b) => lines.push("", b.title || "Terms and Conditions", ...(b.text ? b.text.split("\n").map((x) => "- " + x) : ["-"])));
-  lines.push("", "This is an automatic message from Maha Hub on behalf of " + (H.name || "the hotel") + ". Please do not reply to it.");
+  lines.push("", "This is an automatic message from " + brand + " on behalf of " + (H.name || "the hotel") + ". Please do not reply to it.");
   return { html, text: lines.join("\n") };
 }

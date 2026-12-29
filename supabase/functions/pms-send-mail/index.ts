@@ -21,7 +21,7 @@ import { cleanConfirmation, confirmationMail, confirmationSubject, esc } from ".
 import { hotelLogoUrl, hotelHeaderCell } from "../_shared/hotel-logo.ts";
 
 const ALLOWED_ORIGINS = [...new Set([
-  "https://maha-hub.com", "https://www.maha-hub.com", "https://solutions.maha-hub.com", "https://pms.maha-hub.com", "https://console.maha-hub.com",
+  "https://maha-hub.com", "https://www.maha-hub.com", "https://solutions.maha-hub.com", "https://pms.maha-hub.com", "https://pms.onehotel.asia", "https://console.maha-hub.com",
   ...(Deno.env.get("MAHA_ALLOWED_ORIGIN") || "").split(",").map((x) => x.trim()).filter(Boolean),
 ])];
 const cors = (req: Request): Record<string, string> => {
@@ -61,7 +61,7 @@ const mailHeadingOf = (docTitle: string): string => docTitle.replace(/\s*·\s*fo
 
 /* the short branded mail for a document link: Maha Hub header and logo, a greeting and thank-you on the hotel's behalf, the reservation's own
    details (not an internal folio number) when given, and a rounded (not pill-shaped) View button */
-function docMailHtml(hotelName: string, docTitle: string, link: string, guestName: string, stay: Stay | null, logoUrl = ""): string {
+function docMailHtml(hotelName: string, docTitle: string, link: string, guestName: string, stay: Stay | null, logoUrl = "", brand = "Maha Hub"): string {
   const FOREST = "#0A3020", GOLD = "#D49A38", INK = "#1f2d36", MUTED = "#5b6a73";
   const LOGO = "https://maha-hub.com/brand/maha/gate-gold.png";
   const heading = mailHeadingOf(docTitle);
@@ -89,7 +89,7 @@ ${stayBox}
 <p style="margin:22px 0 0;color:${MUTED};font-size:13px">If the button does not work, copy this link into your browser:<br>${esc(link)}</p>
 <p style="margin:22px 0 0;color:${INK}">We hope to welcome you back again soon.<br>${esc(hotelName)}</p>
 </td></tr>
-<tr><td style="background:#faf5ec;padding:14px 28px;color:#7a7468;font-size:12px">This is an automatic message from Maha Hub on behalf of ${esc(hotelName)}. Please do not reply to it.</td></tr>
+<tr><td style="background:#faf5ec;padding:14px 28px;color:#7a7468;font-size:12px">This is an automatic message from ${esc(brand)} on behalf of ${esc(hotelName)}. Please do not reply to it.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -122,7 +122,10 @@ const handle = async (req: Request): Promise<Response> => {
   const { count } = await admin.from("maha_pms_mail_log").select("id", { count: "exact", head: true }).eq("sent_by", u.user.id).gte("created_at", since);
   if ((count || 0) >= HOURLY_LIMIT) return json(req, { error: "too_many" }, 429);
 
-  const FROM = { name: Deno.env.get("PMS_MAIL_FROM_NAME") || "Maha Hub", email: Deno.env.get("PMS_MAIL_FROM") || "noreply@maha-hub.com" };
+  /* a OneHotel property (the brand the provider chose) is named OneHotel in its mail */
+  const { data: br } = await admin.from("maha_records").select("brand:data->>v").eq("property_id", prop.id).eq("collection", "$set").eq("rec_key", "brand").eq("deleted", false).maybeSingle();
+  const brand = br && (br as any).brand === "onehotel" ? "OneHotel" : "Maha Hub";
+  const FROM = { name: brand === "OneHotel" ? brand : Deno.env.get("PMS_MAIL_FROM_NAME") || "Maha Hub", email: Deno.env.get("PMS_MAIL_FROM") || "noreply@maha-hub.com" };
   const send = async (subject: string, html: string, text: string, docName: string) => {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST", headers: { "api-key": BREVO, "content-type": "application/json", accept: "application/json" },
@@ -160,8 +163,8 @@ const handle = async (req: Request): Promise<Response> => {
       stay.amt ? `Amount: ${stay.amt}` : "",
     ].filter(Boolean).join("\n") + "\n\n" : "";
     const logoUrl = await hotelLogoUrl(admin, SB, prop.id);
-    const ok = await send(subject, docMailHtml(hotelName, docTitle, link, guest, stay, logoUrl),
-      `${greetLine}\n\nThank you for staying with ${hotelName}. Please find your ${heading.toLowerCase()} using the link below. You can view, print or save it.\n\n${stayLines}${heading}: ${link}\n\nWe hope to welcome you back again soon.\n${hotelName}\n\nThis is an automatic message from Maha Hub on behalf of ${hotelName}. Please do not reply to it.`, docTitle);
+    const ok = await send(subject, docMailHtml(hotelName, docTitle, link, guest, stay, logoUrl, brand),
+      `${greetLine}\n\nThank you for staying with ${hotelName}. Please find your ${heading.toLowerCase()} using the link below. You can view, print or save it.\n\n${stayLines}${heading}: ${link}\n\nWe hope to welcome you back again soon.\n${hotelName}\n\nThis is an automatic message from ${brand} on behalf of ${hotelName}. Please do not reply to it.`, docTitle);
     if (!ok) return json(req, { error: "send_failed" }, 502);
     return json(req, { sent: 1, link });
   }
@@ -171,7 +174,7 @@ const handle = async (req: Request): Promise<Response> => {
   const c = cleanConfirmation(b.data);
   if (!c.hotel.name || !c.booking.arrLabel) return json(req, { error: "bad_request" }, 400);
   const subject = clip(b.subject, 200).trim() || confirmationSubject(c);
-  const { html, text } = confirmationMail(c, await hotelLogoUrl(admin, SB, prop.id));
+  const { html, text } = confirmationMail(c, await hotelLogoUrl(admin, SB, prop.id), brand);
   const ok = await send(subject, html, text, "confirmation");
   if (!ok) return json(req, { error: "send_failed" }, 502);
   return json(req, { sent: 1 });
