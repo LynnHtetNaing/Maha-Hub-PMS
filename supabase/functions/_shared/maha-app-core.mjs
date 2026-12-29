@@ -661,7 +661,7 @@ const MAHA_AUTH_CONFIG={
   enabled:true,                                    /* username + password sign-in with cloud sync (all tests passed on staging and on the main project) */
   url:'https://wragaoglvksbbgmfjyzp.supabase.co',  /* main project: MAHA-HUB Project */
   publishableKey:'sb_publishable_ZBa3rioiS97esdCkJZjuYA_wVArOAnD', /* main project publishable key (public by design) */
-  liveHosts:['maha-hub.com','www.maha-hub.com','solutions.maha-hub.com','pms.maha-hub.com','pms.onehotel.asia','sales.maha-hub.com','crm.maha-hub.com','console.maha-hub.com','connect.maha-hub.com','booking.maha-hub.com','reach.maha-hub.com']
+  liveHosts:['maha-hub.com','www.maha-hub.com','solutions.maha-hub.com','pms.maha-hub.com','rebrand.maha-hub.com','sales.maha-hub.com','crm.maha-hub.com','console.maha-hub.com','connect.maha-hub.com','booking.maha-hub.com','reach.maha-hub.com']
 };
 /* Where the live sign-in is kept. A computer keeps it for the tab (sessionStorage). A phone and the installed phone app keep it in the phone's storage, so closing the app or the phone freeing memory does not sign the person out:
    the same screen rules as on the computer then decide (15 quiet minutes = lock screen with the password, 1 hour = sign in again). Clearing the phone's site data signs the person out. */
@@ -5741,7 +5741,7 @@ function sysSegment(kind){return {hub:'PMS',reach:'Reach',connect:'Connect',book
    A person signed in on one address arrives signed in on the next: the page hands the sign-in over in the # part of the address (a browser never sends it to any server),
    and the next page takes it and clears it at once. Addresses that are not in this list (a test copy, localhost) keep the old paths. */
 const SYS_HOSTS={main:'solutions.maha-hub.com',hub:'pms.maha-hub.com',sales:'sales.maha-hub.com',console:'console.maha-hub.com',connect:'connect.maha-hub.com',book:'booking.maha-hub.com',reach:'reach.maha-hub.com'};
-function hostRole(h){h=String(h||location.hostname||'').toLowerCase();if(h==='pms.onehotel.asia')return 'hub';   /* the OneHotel address of the same PMS */
+function hostRole(h){h=String(h||location.hostname||'').toLowerCase();if(h==='rebrand.maha-hub.com')return 'hub';   /* the OneHotel address of the same PMS */
 for(const k in SYS_HOSTS)if(SYS_HOSTS[k]===h)return k;return ''}
 function onSplitHost(){return !!hostRole()}
 function mainUrl(){return onSplitHost()?'https://'+SYS_HOSTS.main+'/':appPrefix()+'/solutions'}
@@ -5781,7 +5781,7 @@ function brandKey(){try{
   if(typeof hostRole==='function'&&hostRole()==='console')return '';
   const se=typeof DB!=='undefined'&&DB&&DB.session;
   if(se){if(se.provider&&!se.inHotel)return '';const k=(H&&H.set&&BRANDS[H.set.brand])?H.set.brand:'';localStorage.setItem('maha.brand',k);return k}
-  if(location.hostname==='pms.onehotel.asia')return 'onehotel';
+  if(location.hostname==='rebrand.maha-hub.com')return 'onehotel';
   const q=new URLSearchParams(location.search).get('brand');if(q!==null)localStorage.setItem('maha.brand',BRANDS[q]?q:'');
   const k=localStorage.getItem('maha.brand')||'';return BRANDS[k]?k:''}catch(e){return ''}}
 /* "Maha PMS", "Maha Hub" ... on screen become the brand's name. The legal company name is left as it is. */
