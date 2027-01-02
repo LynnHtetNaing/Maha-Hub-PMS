@@ -994,14 +994,16 @@ const MahaAuth={
     try{const lh=localStorage.getItem('maha.lastHotel.'+un);if(lh)props.sort((a,b)=>(a.code===lh?0:1)-(b.code===lh?0:1))}catch(e){}
     if(!props.length)return reject('unlinked','Your account is not linked to a hotel yet. Please contact Maha Hub support.');
     const userOf=h=>(h&&h.users||[]).find(x=>String(x&&x.username||'').toLowerCase()===un&&x.active!==false);
-    let unavailable=false,invalid=false,emptyCand=null;
+    let unavailable=false,invalid=false,emptyCand=null,otherBrand=false;
+    const wrongHere=x=>typeof brandBlocked==='function'&&brandBlocked(x);
     for(const p of props){
       let res;
       try{res=await MahaSync.open(p.code,p.id)}
       catch(e){if(e&&(e.status===401||e.status===403))continue;unavailable=true;continue}
-      if(res==='resumed'){const h=DB.hotels[p.code],u=userOf(h);if(u){MahaSync.start();return {ok:true,h,u}}continue}
+      if(res==='resumed'){const h=DB.hotels[p.code],u=userOf(h);if(u&&wrongHere(h)){otherBrand=true;continue}if(u){MahaSync.start();return {ok:true,h,u}}continue}
       if(res==='empty'){
         const lh=DB.hotels&&DB.hotels[p.code],lu=userOf(lh);
+        if(lu&&wrongHere(lh)){otherBrand=true;continue}
         if(lu&&!emptyCand)emptyCand={code:p.code,id:p.id,h:lh,u:lu};
         continue;
       }
@@ -1009,6 +1011,7 @@ const MahaAuth={
       const probe=msAssemble(res.records);
       if(String(probe.code||'').toUpperCase()!==p.code||!Array.isArray(probe.users)||!probe.set||typeof probe.set!=='object'){invalid=true;continue}
       if(!userOf(probe))continue;
+      if(wrongHere(probe)){otherBrand=true;continue}
       await snapshotBeforeAdopt(p.code);
       try{MahaSync.install(res)}catch(e){invalid=true;continue}                       /* the cloud copy cannot be read by this version: say so, do not call it an outage */
       try{await MahaSync.ensureLeases(true);MahaSync.persist()}catch(e){unavailable=true;continue}
@@ -1028,6 +1031,7 @@ const MahaAuth={
     }
     if(unavailable)return reject('unavailable','The hotel cloud copy could not be loaded, so sign-in was stopped. Nothing on this device or in the cloud was changed. Try again in a moment.');
     if(invalid)return reject('invalid-cloud','The hotel cloud copy could not be read safely. Nothing was changed. Please contact Maha Hub support.');
+    if(otherBrand)return reject('other-brand',BRAND_BLOCK_MSG);
     return reject('unlinked','Your account is not set up for a hotel yet. Please contact Maha Hub support.');
   },
   /* Calls a database function as the signed-in user (row-level security decides what they can touch). */
@@ -5777,11 +5781,19 @@ function tabTitleFor(){const se=typeof DB!=='undefined'&&DB&&DB.session;
    The provider chooses it (New property, or Hotel profile). The Provider console itself always stays Maha. */
 var BRANDS={onehotel:{name:'OneHotel',logo:'/brand/onehotel/mark-192.png',icon:'/brand/onehotel/mark-'}};
 var BRAND_KEY='',BRAND_WATCH=null;
+/* Each live PMS address lets in only its own brand's hotels: 'onehotel' on OneHotel's address, '' (Maha) on the Maha ones, null = no rule (test copies) */
+function hostBrandOnly(host){host=String(host===undefined?location.hostname:host).toLowerCase();
+  if(host==='rebrand.maha-hub.com')return 'onehotel';
+  return ['maha-hub.com','www.maha-hub.com','solutions.maha-hub.com','pms.maha-hub.com'].includes(host)?'':null}
+/* true when this hotel may not sign in to the PMS here (the other systems and the Provider are not limited) */
+function brandBlocked(h){if(typeof lgTargetSys!=='undefined'&&lgTargetSys&&lgTargetSys!=='hub')return false;
+  const only=hostBrandOnly();return only!==null&&((h&&h.set&&BRANDS[h.set.brand])?h.set.brand:'')!==only}
+const BRAND_BLOCK_MSG='This hotel cannot sign in at this address. Use your hotel’s own sign-in address.';
 function brandKey(){try{
   if(typeof hostRole==='function'&&hostRole()==='console')return '';
   const se=typeof DB!=='undefined'&&DB&&DB.session;
   if(se){if(se.provider&&!se.inHotel)return '';const k=(H&&H.set&&BRANDS[H.set.brand])?H.set.brand:'';localStorage.setItem('maha.brand',k);return k}
-  if(location.hostname==='rebrand.maha-hub.com')return 'onehotel';
+  const only=hostBrandOnly();if(only!==null)return only;
   const q=new URLSearchParams(location.search).get('brand');if(q!==null)localStorage.setItem('maha.brand',BRANDS[q]?q:'');
   const k=localStorage.getItem('maha.brand')||'';return BRANDS[k]?k:''}catch(e){return ''}}
 /* "Maha PMS", "Maha Hub" ... on screen become the brand's name. The legal company name is left as it is. */
@@ -6874,6 +6886,7 @@ function doLogin(){
   const f=findStaff(un);if(!f)return fail();const {h,u}=f;if(u.active===false||u.hash!==pwHash(u.salt,pw))return fail();
   offerSavePassword(un,pw);staffEnter(h,u);
   async function staffEnter(h,u){const hc=h.code;
+  if(brandBlocked(h)){if(MahaAuth.on())MahaAuth.signOut();err.textContent=BRAND_BLOCK_MSG;return}
   const propEl=$('#lgProp');   /* phone app: the Property ID must match the hotel of this username */
   if(propEl){const want=propEl.value.trim().toUpperCase();
     if(!want){if(MahaAuth.on())MahaAuth.signOut();err.textContent='Enter your Property ID.';return}
@@ -11535,6 +11548,7 @@ async function switchHotelCore(code,pid){
     const h=DB.hotels[code],u=h&&(h.users||[]).find(x=>String(x.username||'').toLowerCase()===un&&x.active!==false);
     if(!h||!u){await back();toast('You are not set up in hotel '+code+' yet. Ask the provider.');return}
     if(h.active===false){await back();toast('Hotel '+code+' is not active yet.');return}
+    if(brandBlocked(h)){await back();toast('Hotel '+code+' signs in at its own address. Sign out and open that address.');return}
     if(!shiftless(u)){await back();toast('In hotel '+code+' you sign in with a shift. Sign out and sign in again to open one.');return}
     log('Switched to another hotel ('+code+')');
     DB.session=stampSession({hotel:code,userId:u.id,noShift:true});H=h;applyHotelCodes();
